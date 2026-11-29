@@ -409,6 +409,7 @@
     .calendar-post-slot{padding:10px;border-radius:12px}
     .calendar-slot-dates{margin-bottom:10px}
     .calendar-slot-empty{color:#686e6a;min-height:46px}
+    .workspace-heading{display:flex;align-items:baseline;gap:14px;padding:8px 0 16px;border-bottom:1px solid #303039}.workspace-heading h1{font-size:clamp(24px,3vw,38px);font-weight:800}.workspace-heading span{color:#aaaab5}.visual-calendar .calendar-actions{position:sticky;bottom:0;background:#151517;padding:10px 0;z-index:4}
   </style>
 </head>
 <body>
@@ -784,32 +785,18 @@
     // Insert the selected video first; keep the remaining queue in its original order.
     // Only a collision starts a cascade. Posted videos and dates before it stay untouched.
     function scheduleVideo(items, selected, dateStr, allowExtraWeek = false) {
-      const date=parseDateKey(dateStr);
-      if(!date||(!POSTING_DAYS.has(date.getDay()) && !(allowExtraWeek && date.getDay()===5))||dateStr<localDateKey())
-        throw new Error("Escolha uma quarta, quinta, sábado ou domingo a partir de hoje.");
-      const weekKey=key=>localDateKey(getWeekMonday(parseDateKey(key)));
-      const firstWeek=weekKey(dateStr);
-      const queue=items.filter(v=>v.id!==selected.id&&!v.posted&&weekKey(getVideoScheduledDate(v))>=firstWeek)
-        .map((v,index)=>({v,index,date:getVideoScheduledDate(v)}))
-        .sort((a,b)=>a.date.localeCompare(b.date)||a.index-b.index);
-      const updates=new Map([[selected.id,withScheduledDate(selected,dateStr)]]);
-      const used=new Set([dateStr]),counts=new Map([[firstWeek,1]]),moves=[];
-      let cursor="";
-      for(const {v,date:original} of queue){
-        let target=original<cursor?cursor:original;
-        while(used.has(target)||(counts.get(weekKey(target))||0)>=(weekKey(target)===firstWeek&&allowExtraWeek?3:2)){
-          if((counts.get(weekKey(target))||0)>=(weekKey(target)===firstWeek&&allowExtraWeek?3:2)){
-            const monday=getWeekMonday(parseDateKey(target));monday.setDate(monday.getDate()+9);
-            target=localDateKey(monday);
-          } else target=nextPostingDate(target);
-        }
-        used.add(target);counts.set(weekKey(target),(counts.get(weekKey(target))||0)+1);
-        if(target!==original){updates.set(v.id,withScheduledDate(v,target));moves.push({id:v.id,title:v.titles?.find(Boolean)||"Vídeo sem título",from:original,to:target});}
-        cursor=target;
-      }
-      const result=items.map(v=>updates.get(v.id)||v);
-      if(!items.some(v=>v.id===selected.id))result.unshift(updates.get(selected.id));
-      return {videos:result,moves};
+      const date = parseDateKey(dateStr);
+      if (!date || dateStr < localDateKey()) throw new Error("Escolha uma data a partir de hoje.");
+      const monday = localDateKey(getWeekMonday(date));
+      const others = items.filter(item => item.id !== selected.id);
+      const week = others.filter(item => localDateKey(getWeekMonday(parseDateKey(getVideoScheduledDate(item)))) === monday);
+      const extra = allowExtraWeek || week.some(item => parseDateKey(getVideoScheduledDate(item)).getDay() === 5);
+      if (!POSTING_DAYS.has(date.getDay()) && !(extra && date.getDay() === 5)) throw new Error("Libere o vídeo extra para escolher sexta.");
+      if (week.some(item => getVideoScheduledDate(item) === dateStr)) throw new Error("Este dia já tem vídeo. Escolha outro.");
+      if (week.length >= (extra ? 3 : 2)) throw new Error(extra ? "As três vagas estão ocupadas." : "Libere um vídeo extra para esta semana.");
+      const updated = withScheduledDate(selected, dateStr);
+      const exists = items.some(item => item.id === selected.id);
+      return { videos: exists ? items.map(item => item.id === selected.id ? updated : item) : [updated, ...items], moves: [] };
     }
 
     function shortDate(value) {
@@ -817,19 +804,8 @@
     }
 
 
-    function mergeScheduledEdits(remote, local, base) {
-      let merged = mergeVideoEdits(remote, local, base);
-      const scheduledEdits = local.filter(v => !v.posted &&
-        (!base[v.id] || ["scheduledDate", "weekday", "weekOffset"].some(key => valueFingerprint(v[key]) !== base[v.id][key])))
-        .sort((a,b) => getVideoScheduledDate(b).localeCompare(getVideoScheduledDate(a)));
-      for (const video of scheduledEdits) {
-        const date = getVideoScheduledDate(video), parsed = parseDateKey(date);
-        if (parsed && date >= localDateKey() && POSTING_DAYS.has(parsed.getDay())) {
-          merged = scheduleVideo(merged, merged.find(v => v.id === video.id) || video, date).videos;
-        }
-      }
-      return merged;
-    }
+    // Dates are explicit user edits. Merging them must never reschedule another project.
+    const mergeScheduledEdits = mergeVideoEdits;
 
 
     function PostingCalendar({ videos, video, onSchedule, onCancel, onMoveVideo, isNew = false }) {
@@ -873,7 +849,10 @@
       let preview = null;
       const selectedWeekKey = selected ? localDateKey(getWeekMonday(parseDateKey(selected))) : "";
       const allowExtraWeek = selectedWeekKey ? extraWeekKeys.has(selectedWeekKey) : false;
-      try { if (selected) preview = scheduleVideo(videos, video, selected, allowExtraWeek); } catch {}
+      let selectionNotice = "";
+      try {
+        if (selected) preview = scheduleVideo(videos, video, selected, allowExtraWeek);
+      } catch (problem) { selectionNotice = problem.message; }
       const currentMonth = month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth();
       const monthNames = Array.from({length:12},(_,i) => new Date(2026,i,1).toLocaleDateString("pt-BR",{month:"long"}));
       const years = Array.from({length:Math.max(6, month.getFullYear() - now.getFullYear() + 2)},(_,i)=>now.getFullYear()+i);
@@ -960,9 +939,9 @@
               const chosenExtraDays=[...new Set([...(extraDaySelections[weekKeyValue] || existingExtraDays), ...existingExtraDays])];
               const extraDates=chosenExtraDays.map(day=>{const d=new Date(monday);d.setDate(d.getDate()+(day===0?6:day-1));return d;});
               const weekNumber=Math.round((monday.getTime()-getWeekMonday(new Date()).getTime())/(7*24*60*60*1000))+1;
-              const extraOpen = extraWeekKeys.has(weekKeyValue) || existingExtraDays.includes(5) || weekOwners.length >= 3 || weekHistory.length >= 3;
+              const extraOpen = extraWeekKeys.has(weekKeyValue) || existingExtraDays.includes(5) || weekOwners.length + weekHistory.length >= 3;
               return <section className="calendar-week paired-week" key={week}>
-                <div className="calendar-week-caption"><strong>Semana {weekNumber}</strong><span>{weekHistory.length>=2 ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); saveExtraLayout(next, extraDaySelections); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
+                <div className="calendar-week-caption"><strong>Semana {weekNumber}</strong><span>{weekHistory.length >= (extraOpen ? 3 : 2) ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); saveExtraLayout(next, extraDaySelections); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
                 <div className="calendar-pair" style={extraOpen?{display:"none"}:undefined}>
                   {[0,1].map(part=>{
                     const pair=weekDates.slice(part*2,part*2+2);
@@ -995,7 +974,7 @@
                       </div>
                       <div className="calendar-slot-videos">
                         {owners.map(({owner,key})=>{
-                          const title="POSTADO · "+(owner.titles?.find(Boolean)||"Vídeo sem título"),thumb=owner.thumbs?.find(Boolean);
+                          const title=(owner.titles?.find(Boolean)||"Vídeo sem título"),thumb=owner.thumbs?.find(Boolean);
                           return <button type="button" key={owner.id} data-posting-date={key}
                             className={"calendar-video-card"+(dragging===owner.id?" moving-video":"")}
                             title={title+" — arraste para outra data"} aria-label={"Mover "+title}
@@ -1017,7 +996,7 @@
                     </div>;
                   })}
                 </div>
-                {extraOpen && <><div style={{display:"flex",flexWrap:"wrap",gap:"6px",marginTop:"12px",padding:"9px",border:"1px dashed #579e72",borderRadius:"10px",background:"#10251d"}}><strong style={{width:"100%",color:"#a7f3d0",fontSize:"11px"}}>Escolha os dias dos 3 vídeos:</strong>{[3,4,5,6,0].map(day=>{const date=new Date(monday);date.setDate(date.getDate()+(day===0?6:day-1));const on=chosenExtraDays.includes(day);const hasOwner=existingExtraDays.includes(day);return <button type="button" key={day} onClick={()=>setExtraDaySelections(prev=>{const current=prev[weekKeyValue]||existingExtraDays;if(current.includes(day)){if(hasOwner)return prev;return {...prev,[weekKeyValue]:current.filter(item=>item!==day)};}if(current.length>=3)return prev;return {...prev,[weekKeyValue]:[...current,day].sort((a,b)=>[3,4,5,6,0].indexOf(a)-[3,4,5,6,0].indexOf(b))};})} style={{padding:"6px 10px",borderRadius:"8px",border:"1px solid #579e72",background:on?"#245d40":"#1c3328",color:"#d9ffe8",fontSize:"10px",fontWeight:800,cursor:hasOwner?"not-allowed":"pointer",opacity:hasOwner?1:.8}}>{date.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")} {date.getDate()}{hasOwner?" ✓":""}</button>})}</div><div className="calendar-extra-grid" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"12px",marginTop:"12px"}}>{extraDates.slice(0,3).map(date=>{const key=localDateKey(date);const owner=weekOwners.find(v=>getVideoScheduledDate(v)===key);const historyOwner=weekHistory.find(v=>getVideoScheduledDate(v)===key);const display=owner||historyOwner;const thumb=display?.thumbs?.find(Boolean);const title=display?.posted?"POSTADO · ":""+(display?.titles?.find(Boolean)||"Escolha este dia");return <div className="calendar-post-slot" key={key} data-posting-date={key} onPointerDown={e=>{if(owner&&e.button===0)startMove(e,owner)}} style={{borderColor:display?"#579e72":"#3d5f4c",background:display?"#19251f":"#14251e",cursor:owner?"grab":"default"}}><button type="button" data-posting-date={key} disabled={key<today} onClick={()=>{setSelected(key);setError("")}} className="slot-date" style={{width:"100%",minHeight:"48px",border:"1px solid #579e72",borderRadius:"10px",background:selected===key?"#245d40":"#1c3328",color:"#d9ffe8",cursor:key<today?"not-allowed":"pointer"}}><span>{date.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")}</span><strong>{date.getDate()}</strong></button><div className="calendar-slot-videos" style={{marginTop:"10px"}}>{display?(thumb?<img src={thumb} alt="" style={{width:"100%",aspectRatio:"16/9",objectFit:"cover",borderRadius:"8px",pointerEvents:"none"}}/>:<span className="calendar-card-placeholder">▶</span>):<div className="calendar-slot-empty">Sem vídeo</div>}<span className="calendar-card-title" style={{display:"block",marginTop:"8px",fontSize:"11px",color:display?"#fff":"#a7f3d0"}}>{title}</span></div></div>})}</div></>}
+                {extraOpen && <><div style={{display:"flex",flexWrap:"wrap",gap:"6px",marginTop:"12px",padding:"9px",border:"1px dashed #579e72",borderRadius:"10px",background:"#10251d"}}><strong style={{width:"100%",color:"#a7f3d0",fontSize:"11px"}}>Escolha os dias dos 3 vídeos:</strong>{[3,4,5,6,0].map(day=>{const date=new Date(monday);date.setDate(date.getDate()+(day===0?6:day-1));const on=chosenExtraDays.includes(day);const hasOwner=existingExtraDays.includes(day);return <button type="button" key={day} onClick={()=>setExtraDaySelections(prev=>{const current=prev[weekKeyValue]||existingExtraDays;if(current.includes(day)){if(hasOwner)return prev;return {...prev,[weekKeyValue]:current.filter(item=>item!==day)};}if(current.length>=3)return prev;return {...prev,[weekKeyValue]:[...current,day].sort((a,b)=>[3,4,5,6,0].indexOf(a)-[3,4,5,6,0].indexOf(b))};})} style={{padding:"6px 10px",borderRadius:"8px",border:"1px solid #579e72",background:on?"#245d40":"#1c3328",color:"#d9ffe8",fontSize:"10px",fontWeight:800,cursor:hasOwner?"not-allowed":"pointer",opacity:hasOwner?1:.8}}>{date.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")} {date.getDate()}{hasOwner?" ✓":""}</button>})}</div><div className="calendar-extra-grid" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"12px",marginTop:"12px"}}>{extraDates.slice(0,3).map(date=>{const key=localDateKey(date);const owner=weekOwners.find(v=>getVideoScheduledDate(v)===key);const historyOwner=weekHistory.find(v=>getVideoScheduledDate(v)===key);const display=owner||historyOwner;const thumb=display?.thumbs?.find(Boolean);const title=(display?.posted?"POSTADO · ":"")+(display?.titles?.find(Boolean)||"Escolha este dia");return <div className="calendar-post-slot" key={key} data-posting-date={key} onPointerDown={e=>{if(owner&&e.button===0)startMove(e,owner)}} style={{borderColor:display?"#579e72":"#3d5f4c",background:display?"#19251f":"#14251e",cursor:owner?"grab":"default"}}><button type="button" data-posting-date={key} disabled={key<today} onClick={()=>{setSelected(key);setError("")}} className="slot-date" style={{width:"100%",minHeight:"48px",border:"1px solid #579e72",borderRadius:"10px",background:selected===key?"#245d40":"#1c3328",color:"#d9ffe8",cursor:key<today?"not-allowed":"pointer"}}><span>{date.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")}</span><strong>{date.getDate()}</strong></button><div className="calendar-slot-videos" style={{marginTop:"10px"}}>{display?(thumb?<img src={thumb} alt="" style={{width:"100%",aspectRatio:"16/9",objectFit:"cover",borderRadius:"8px",pointerEvents:"none"}}/>:<span className="calendar-card-placeholder">▶</span>):<div className="calendar-slot-empty">Sem vídeo</div>}<span className="calendar-card-title" style={{display:"block",marginTop:"8px",fontSize:"11px",color:display?"#fff":"#a7f3d0"}}>{title}</span></div></div>})}</div></>}
               </section>;
             })}
           </div>
@@ -1027,7 +1006,7 @@
               {new Date(month.getFullYear(),month.getMonth()+1,1).toLocaleDateString("pt-BR",{month:"long"})} ›
             </button>
           </div>
-          {error && <p role="alert">{error}</p>}
+          {(error || selectionNotice) && <p role="alert">{error || selectionNotice}</p>}
           <div className="calendar-selection" aria-live="polite">
             {selectedDate ? selectedDate.toLocaleDateString("pt-BR",{day:"numeric",month:"long"}) : "Escolha o dia da publicação"}
           </div>
@@ -1282,115 +1261,6 @@
         saveTimerRef.current = setTimeout(() => saveToCloud(videos, revision), 1200);
         return () => clearTimeout(saveTimerRef.current);
       }, [videos, loaded, saveToCloud]);
-
-      useEffect(() => {
-        if (!loaded) return;
-        const cleanupKey = STORAGE_KEY + "_tarobinha_script_cleanup_v1";
-        try { if (localStorage.getItem(cleanupKey)) return; } catch {}
-        const hasTarobinhaScript = videos.some((video) =>
-          (video.titles || []).some((title) => /tarobinha/i.test(title || "")) && video.scriptPdf?.data
-        );
-        if (hasTarobinhaScript) {
-          setVideos((prev) => prev.map((video) =>
-            (video.titles || []).some((title) => /tarobinha/i.test(title || ""))
-              ? { ...video, scriptPdf: null }
-              : video
-          ));
-        }
-        try { localStorage.setItem(cleanupKey, "1"); } catch {}
-      }, [loaded]);
-
-      useEffect(() => {
-        if (!loaded) return;
-        const moveKey = STORAGE_KEY + "_tarobinha_friday_v1";
-        try { if (localStorage.getItem(moveKey)) return; } catch {}
-        let changed = false;
-        const next = videos.map((video) => {
-          if (video.posted || !(video.titles || []).some((title) => /tarobinha/i.test(title || ""))) return video;
-          const monday = getWeekMonday(parseDateKey(getVideoScheduledDate(video)));
-          const friday = new Date(monday);
-          friday.setDate(monday.getDate() + 4);
-          const fridayKey = localDateKey(friday);
-          if (getVideoScheduledDate(video) === fridayKey) return video;
-          changed = true;
-          return withScheduledDate(video, fridayKey);
-        });
-        if (changed) setVideos(next);
-        try { localStorage.setItem(moveKey, "1"); } catch {}
-      }, [loaded]);
-
-      useEffect(() => {
-        if (!loaded) return;
-        const fixKey = STORAGE_KEY + "_extra_week_layout_v1";
-        try { if (localStorage.getItem(fixKey)) return; } catch {}
-        const victor = videos.find(video => !video.posted && (video.titles || []).some(title => /victorando/i.test(title || "")));
-        if (!victor) return;
-        const previousMonday = getWeekMonday(parseDateKey(getVideoScheduledDate(victor)));
-        previousMonday.setDate(previousMonday.getDate() - 7);
-        const dayKey = (offset) => { const date = new Date(previousMonday); date.setDate(previousMonday.getDate() + offset); return localDateKey(date); };
-        let changed = false;
-        const next = videos.map(video => {
-          if (video.posted) return video;
-          const titles = (video.titles || []).join(" ");
-          let target = null;
-          if (/palmeiras/i.test(titles)) target = dayKey(5);
-          else if (/tulinho/i.test(titles)) target = dayKey(2);
-          else if (/tarobinha/i.test(titles)) target = dayKey(4);
-          if (!target || getVideoScheduledDate(video) === target) return video;
-          changed = true;
-          return withScheduledDate(video, target);
-        });
-        if (changed) setVideos(next);
-        try { localStorage.setItem(fixKey, "1"); } catch {}
-      }, [loaded, videos]);
-
-      useEffect(() => {
-        if (!loaded) return;
-        const fixKey = STORAGE_KEY + "_week_layout_v3";
-        try { if (localStorage.getItem(fixKey)) return; } catch {}
-        const victor = videos.find(video => (video.titles || []).some(title => /victorando/i.test(title || "")));
-        if (!victor) return;
-        const victorMonday = getWeekMonday(parseDateKey(getVideoScheduledDate(victor)));
-        const extraMonday = new Date(victorMonday);
-        extraMonday.setDate(extraMonday.getDate() - 7);
-        const makeDate = (offset) => { const date = new Date(extraMonday); date.setDate(extraMonday.getDate() + offset); return localDateKey(date); };
-        let changed = false;
-        const next = videos.map(video => {
-          const titles = (video.titles || []).join(" ");
-          let target = null;
-          if (/tulinho/i.test(titles)) target = makeDate(2);
-          else if (/tarobinha/i.test(titles)) target = makeDate(4);
-          else if (/palmeiras/i.test(titles)) target = makeDate(5);
-          if (!target || getVideoScheduledDate(video) === target) return video;
-          changed = true;
-          return withScheduledDate(video, target);
-        });
-        if (changed) setVideos(next);
-        try { localStorage.setItem(fixKey, "1"); } catch {}
-      }, [loaded, videos]);
-
-      useEffect(() => {
-        if (!loaded) return;
-        const fixKey = STORAGE_KEY + "_week_layout_v2";
-        try { if (localStorage.getItem(fixKey)) return; } catch {}
-        const monday = getWeekMonday(new Date());
-        const makeDate = (offset) => { const date = new Date(monday); date.setDate(monday.getDate() + offset); return localDateKey(date); };
-        let changed = false;
-        const next = videos.map(video => {
-          if (video.posted) return video;
-          const titles = (video.titles || []).join(" ");
-          let target = null;
-          if (/tulinho/i.test(titles)) target = makeDate(2);
-          else if (/tarobinha/i.test(titles)) target = makeDate(4);
-          else if (/palmeiras/i.test(titles)) target = makeDate(5);
-          else if (/victorando/i.test(titles)) target = makeDate(9);
-          if (!target || getVideoScheduledDate(video) === target) return video;
-          changed = true;
-          return withScheduledDate(video, target);
-        });
-        if (changed) setVideos(next);
-        try { localStorage.setItem(fixKey, "1"); } catch {}
-      }, [loaded, videos]);
 
       useEffect(() => {
         if (!loaded) return;
@@ -1744,12 +1614,13 @@
             <div className="schedule-dialog" role="dialog" aria-modal="true" aria-label="Agendar novo vídeo"
               onKeyDown={(e) => {if(e.key === "Escape") setNewVideo(null);}}>
               <button autoFocus type="button" className="dialog-close" aria-label="Fechar agendamento" onClick={() => setNewVideo(null)}>✕</button>
-              <PostingCalendar videos={videos} video={newVideo} onMoveVideo={moveCalendarVideo} isNew onCancel={() => setNewVideo(null)} onSchedule={(date) => handleDateChange(newVideo.id, date)} />
+              <PostingCalendar videos={videos} video={newVideo} onMoveVideo={moveCalendarVideo} isNew onCancel={() => setNewVideo(null)} onSchedule={(date, extra) => handleDateChange(newVideo.id, date, extra)} />
             </div>
           </div>}
           {scheduleNotice && <div className="schedule-notice" role="status"><span>{scheduleNotice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setScheduleNotice("")}>✕</button></div>}
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="flex-1 w-full max-w-[1920px] mx-auto p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto overflow-x-hidden bg-[#000000]">
+            <div className="workspace-heading"><h1>{activeTab === "producao" ? "Em produção" : "Postados"}</h1><span>{displayedVideos.length} projetos</span></div>
             {displayedVideos.length === 0 ? (
               <div className="text-center py-24 bg-[#080808] rounded-2xl border border-[#171717] p-8 max-w-xl mx-auto my-12">
                 <span className="text-4xl block mb-3 opacity-60">🎬</span>
@@ -1878,7 +1749,7 @@
                         {/* Painel Expansível de Configurações (Some quando fechado!) */}
                         {!video.posted && expandedDetails[video.id] && (
                           <div className="settings-panel">
-                            <PublicationDateControl videos={videos} video={video} onSchedule={(date) => handleDateChange(video.id, date)} onMoveVideo={moveCalendarVideo} />
+                            <PublicationDateControl videos={videos} video={video} onSchedule={(date, extra) => handleDateChange(video.id, date, extra)} onMoveVideo={moveCalendarVideo} />
                             <div className="production-checklist">
                               <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{PRODUCTION_STEPS.length + 1}</span>
                               <div className="checklist-items">
