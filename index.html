@@ -841,8 +841,19 @@
         return new Date(date.getFullYear(), date.getMonth(), 1, 12);
       });
       const [error, setError] = useState("");
-      const [extraWeekKeys, setExtraWeekKeys] = useState(() => new Set());
-      const [extraDaySelections, setExtraDaySelections] = useState({});
+      const [extraWeekKeys, setExtraWeekKeys] = useState(() => {
+        try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY + "_extra_weeks") || "[]")); } catch { return new Set(); }
+      });
+      const [extraDaySelections, setExtraDaySelections] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY + "_extra_days") || "{}"); } catch { return {}; }
+      });
+      function saveExtraLayout(weeks, days) {
+        try {
+          localStorage.setItem(STORAGE_KEY + "_extra_weeks", JSON.stringify([...weeks]));
+          localStorage.setItem(STORAGE_KEY + "_extra_days", JSON.stringify(days));
+        } catch {}
+      }
+      useEffect(() => { saveExtraLayout(extraWeekKeys, extraDaySelections); }, [extraWeekKeys, extraDaySelections]);
       const now = new Date();
       const dates = [];
       const firstMonday = getWeekMonday(month);
@@ -951,7 +962,7 @@
               const weekNumber=Math.round((monday.getTime()-getWeekMonday(new Date()).getTime())/(7*24*60*60*1000))+1;
               const extraOpen = extraWeekKeys.has(weekKeyValue) || existingExtraDays.includes(5) || weekOwners.length >= 3;
               return <section className="calendar-week paired-week" key={week}>
-                <div className="calendar-week-caption"><strong>Semana {weekNumber}</strong><span>{weekHistory.length>=2 ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
+                <div className="calendar-week-caption"><strong>Semana {weekNumber}</strong><span>{weekHistory.length>=2 ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); saveExtraLayout(next, extraDaySelections); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
                 <div className="calendar-pair" style={extraOpen?{display:"none"}:undefined}>
                   {[0,1].map(part=>{
                     const pair=weekDates.slice(part*2,part*2+2);
