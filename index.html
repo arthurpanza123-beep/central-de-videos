@@ -1346,6 +1346,31 @@
 
       useEffect(() => {
         if (!loaded) return;
+        const fixKey = STORAGE_KEY + "_week_layout_v3";
+        try { if (localStorage.getItem(fixKey)) return; } catch {}
+        const victor = videos.find(video => (video.titles || []).some(title => /victorando/i.test(title || "")));
+        if (!victor) return;
+        const victorMonday = getWeekMonday(parseDateKey(getVideoScheduledDate(victor)));
+        const extraMonday = new Date(victorMonday);
+        extraMonday.setDate(extraMonday.getDate() - 7);
+        const makeDate = (offset) => { const date = new Date(extraMonday); date.setDate(extraMonday.getDate() + offset); return localDateKey(date); };
+        let changed = false;
+        const next = videos.map(video => {
+          const titles = (video.titles || []).join(" ");
+          let target = null;
+          if (/tulinho/i.test(titles)) target = makeDate(2);
+          else if (/tarobinha/i.test(titles)) target = makeDate(4);
+          else if (/palmeiras/i.test(titles)) target = makeDate(5);
+          if (!target || getVideoScheduledDate(video) === target) return video;
+          changed = true;
+          return withScheduledDate(video, target);
+        });
+        if (changed) setVideos(next);
+        try { localStorage.setItem(fixKey, "1"); } catch {}
+      }, [loaded, videos]);
+
+      useEffect(() => {
+        if (!loaded) return;
         const fixKey = STORAGE_KEY + "_week_layout_v2";
         try { if (localStorage.getItem(fixKey)) return; } catch {}
         const monday = getWeekMonday(new Date());
