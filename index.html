@@ -788,6 +788,21 @@
     function calendarWeekVideos(videos, weekKey) {
       return videos.filter(video => calendarWeekKey(getVideoScheduledDate(video)) === weekKey);
     }
+    function calendarWeekRows(month, today, videos) {
+      const occupied = new Set(videos.map(video => calendarWeekKey(getVideoScheduledDate(video))));
+      const firstMonday = getWeekMonday(month);
+      return Array.from({length: 6}, (_, week) => {
+        const monday = new Date(firstMonday);
+        monday.setDate(monday.getDate() + week * 7);
+        const dates = [2, 3, 4, 5, 6].map(offset => {
+          const day = new Date(monday);
+          day.setDate(day.getDate() + offset);
+          return day;
+        }).filter(day => day.getMonth() === month.getMonth());
+        if (!dates.length) return null;
+        return occupied.has(localDateKey(monday)) || dates.some(day => localDateKey(day) >= today) ? monday : null;
+      }).filter(Boolean);
+    }
     function hasExtraSlot(weekVideos, enabled) {
       return enabled || weekVideos.length >= 3 ||
         weekVideos.some(video => parseDateKey(getVideoScheduledDate(video))?.getDay() === 5);
@@ -842,16 +857,7 @@
       }
       useEffect(() => { saveExtraLayout(extraWeekKeys, extraDaySelections); }, [extraWeekKeys, extraDaySelections]);
       const now = new Date();
-      const dates = [];
-      const firstMonday = getWeekMonday(month);
-      for (let week = 0; week < 6; week++) {
-        const row = [3, 4, 6, 0].map(day => {
-          const date = new Date(firstMonday);
-          date.setDate(firstMonday.getDate() + week * 7 + (day === 0 ? 6 : day - 1));
-          return date.getMonth() === month.getMonth() ? date : null;
-        });
-        if (row.some(date => date && localDateKey(date) >= today)) dates.push(...row);
-      }
+      const weeks = calendarWeekRows(month, today, videos);
       const occupied = new Map();
       videos.filter(v => !v.posted && v.id !== video.id).forEach(v => {
         const key = getVideoScheduledDate(v);
@@ -864,9 +870,11 @@
       try {
         if (selected) preview = scheduleVideo(videos, video, selected, allowExtraWeek);
       } catch (problem) { selectionNotice = problem.message; }
-      const currentMonth = month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth();
       const monthNames = Array.from({length:12},(_,i) => new Date(2026,i,1).toLocaleDateString("pt-BR",{month:"long"}));
-      const years = Array.from({length:Math.max(6, month.getFullYear() - now.getFullYear() + 2)},(_,i)=>now.getFullYear()+i);
+      const oldestYear = Math.min(now.getFullYear(), ...videos.map(video => parseDateKey(getVideoScheduledDate(video))?.getFullYear() ?? now.getFullYear()));
+      const latestYear = Math.max(now.getFullYear() + 5, month.getFullYear() + 1);
+      const years = Array.from({length: latestYear - oldestYear + 1}, (_, i) => oldestYear + i);
+      const firstMonth = month.getFullYear() === oldestYear && month.getMonth() === 0;
       function chooseMonth(year, index) {
         setMonth(new Date(year,index,1,12));
         setSelected("");
@@ -928,7 +936,7 @@
           onPointerCancel={()=>{clearPageTurn();dragRef.current=null;setDragging(null);setDropDate("");}}>
           {isNew && <div className="calendar-heading"><h3>Agendar vídeo</h3></div>}
           <div className="calendar-month">
-            <button type="button" aria-label="Mês anterior" data-month-shift="-1" disabled={currentMonth} onClick={() => changeMonth(-1)}>‹</button>
+            <button type="button" aria-label="Mês anterior" data-month-shift="-1" disabled={firstMonth} onClick={() => changeMonth(-1)}>‹</button>
             <div className="calendar-month-selects">
               <select aria-label="Mês de publicação" value={month.getMonth()} onChange={e=>chooseMonth(month.getFullYear(),Number(e.target.value))}>
                 {monthNames.map((name,i)=><option key={name} value={i}>{name}</option>)}
@@ -940,10 +948,7 @@
             <button type="button" aria-label="Próximo mês" data-month-shift="1" onClick={() => changeMonth(1)}>›</button>
           </div>
           <div className={"calendar-weeks paired-weeks"+(dragging!==null?" is-moving":"")}>
-            {Array.from({length:dates.length/4},(_,week)=>{
-              const row=dates.slice(week*4,week*4+4);
-              const first=row.find(Boolean);
-              const monday=getWeekMonday(first);
+            {weeks.map(monday => {
               const weekKeyValue = localDateKey(monday);
               const weekVideos = calendarWeekVideos(videos, weekKeyValue)
                 .sort((a,b)=>getVideoScheduledDate(a).localeCompare(getVideoScheduledDate(b)));
@@ -958,29 +963,31 @@
               const extraDates=chosenExtraDays.map(day=>{const d=new Date(monday);d.setDate(d.getDate()+(day===0?6:day-1));return d;});
               const weekNumber=Math.round((monday.getTime()-getWeekMonday(new Date()).getTime())/(7*24*60*60*1000))+1;
               const extraOpen = hasExtraSlot(weekVideos, extraWeekKeys.has(weekKeyValue));
-              return <section className="calendar-week paired-week" key={week}>
-                <div className="calendar-week-caption"><strong>Semana {weekNumber}</strong><span>{weekHistory.length >= (extraOpen ? 3 : 2) ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); saveExtraLayout(next, extraDaySelections); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
+              const weekEnd = new Date(monday);
+              weekEnd.setDate(weekEnd.getDate() + 6);
+              const historicalWeek = localDateKey(weekEnd) < today;
+              return <section className="calendar-week paired-week" key={weekKeyValue}>
+                <div className="calendar-week-caption"><strong>{historicalWeek ? `Semana de ${shortDate(weekKeyValue)}` : `Semana ${weekNumber}`}</strong><span>{weekHistory.length >= (extraOpen ? 3 : 2) ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : historicalWeek ? <span>Histórico</span> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); saveExtraLayout(next, extraDaySelections); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
                 <div className="calendar-pair" style={extraOpen?{display:"none"}:undefined}>
                   {[0,1].map(part=>{
                     const pair=weekDates.slice(part*2,part*2+2);
                     const owners=weekOwners.filter(owner=>{
                       const day=new Date(getVideoScheduledDate(owner)+"T12:00:00").getDay();
                       return part===0 ? day===3||day===4 : day===6||day===0;
-                    }).slice(0,1).map(owner=>({owner,key:getVideoScheduledDate(owner)}));
-                    const historyOwner=weekHistory.find(owner=>{
+                    }).map(owner=>({owner,key:getVideoScheduledDate(owner)}));
+                    const historyOwners=weekHistory.filter(owner=>{
                       const key=getVideoScheduledDate(owner);
                       const day=key ? new Date(key+"T12:00:00").getDay() : -1;
                       return part===0 ? day===3||day===4 : day===6||day===0;
                     });
-                    const historyKey=historyOwner ? getVideoScheduledDate(historyOwner) : "";
+                    const occupiedDates = new Set([...owners.map(item => item.key), ...historyOwners.map(getVideoScheduledDate)]);
                     const active=owners.length>0;
                     return <div className={"calendar-post-slot"+(active?" slot-defined":"")} key={part}>
                       <div className="calendar-slot-dates">
                         {pair.map((date,index)=>{
                           if(!date)return <span key={index}/>;
                           const key=localDateKey(date),historical=localDateKey(date)<today;
-                          const ownerDay=owners[0]?.key ? new Date(owners[0].key+"T12:00:00").getDay() : -1;
-                          const defined=(owners.length>0 && ownerDay===date.getDay())||historyKey===key;
+                          const defined=occupiedDates.has(key);
                           return <button type="button" key={key} data-posting-date={key} disabled={historical} aria-pressed={selected===key}
                             aria-label={date.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}
                             style={defined ? {background:"#245d40",borderColor:"#579e72",color:"#e3ffec",boxShadow:"0 0 0 2px #78c89a"} : undefined}
@@ -1002,14 +1009,14 @@
                             <span className="calendar-card-title">{title}</span>
                           </button>;
                         })}
-                        {weekHistory.slice(part,part+1).map(owner=>{
+                        {historyOwners.map(owner=>{
                           const title="POSTADO · "+(owner.titles?.find(Boolean)||"Vídeo sem título"),thumb=owner.thumbs?.find(Boolean);
                           return <div key={"history-"+owner.id} className="calendar-video-card" style={{cursor:"default",opacity:1,background:"#183b2c",borderColor:"#579e72",boxShadow:"0 0 0 2px #2f8f62"}} aria-label={title}>
                             {thumb?<img src={thumb} alt="" draggable="false"/>:<span className="calendar-card-placeholder" aria-hidden="true">✓</span>}
                             <span className="calendar-card-title" style={{color:"#9fe0b6"}}>{title}</span>
                           </div>;
                         })}
-                        {!owners.length&&!weekHistory.slice(part,part+1).length&&<div className="calendar-slot-empty">{weekOwners.length>2?"Semana com excesso":"Sem vídeo"}</div>}
+                        {!owners.length && !historyOwners.length && <div className="calendar-slot-empty">Sem vídeo</div>}
                       </div>
                     </div>;
                   })}
@@ -1080,7 +1087,7 @@
             })}
           </div>
           <div className="calendar-page-turn">
-            <button type="button" data-month-shift="-1" disabled={currentMonth} onClick={()=>changeMonth(-1)}>‹ Anterior</button>
+            <button type="button" data-month-shift="-1" disabled={firstMonth} onClick={()=>changeMonth(-1)}>‹ Anterior</button>
             <button type="button" data-month-shift="1" onClick={()=>changeMonth(1)}>
               {new Date(month.getFullYear(),month.getMonth()+1,1).toLocaleDateString("pt-BR",{month:"long"})} ›
             </button>
