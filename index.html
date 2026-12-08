@@ -727,6 +727,31 @@
     }
 
 
+    async function compactCloudThumbnails(videos, maxWidth, quality, postedOnly) {
+      return Promise.all(videos.map(async video => {
+        if (!Array.isArray(video.thumbs) || (postedOnly && !video.posted)) return video;
+        const thumbs = await Promise.all(video.thumbs.map(async source => {
+          if (typeof source !== "string" || !source.startsWith("data:image/") || source.length < 24000) return source;
+          try {
+            const image = new Image();
+            image.src = source;
+            await image.decode();
+            if (!image.naturalWidth || !image.naturalHeight) return source;
+            const canvas = document.createElement("canvas");
+            const scale = Math.min(1, maxWidth / image.naturalWidth);
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+            const compact = canvas.toDataURL("image/webp", quality);
+            return compact.startsWith("data:image/webp,") || compact.startsWith("data:image/webp;")
+              ? (compact.length < source.length ? compact : source)
+              : source;
+          } catch { return source; }
+        }));
+        return {...video, thumbs};
+      }));
+    }
+
     const SYNC_API = "https://central-videos-sync-panza.regalpony129.chatgpt.site" + "/api";
     const PENDING_KEY = STORAGE_KEY + "_pending";
     let projectCache;
@@ -1321,16 +1346,26 @@
             if (!remote?.etag) throw new Error("A nuvem não informou a versão dos projetos. Tente sincronizar novamente.");
             const merged = mergeScheduledEdits(remote.videos, snapshot, base);
             const token = await sessionToken(attempt > 0);
-            const response = await fetch(SYNC_API + "/videos", {
+            const upload = videos => fetch(SYNC_API + "/videos", {
               method:"PUT",
               signal: AbortSignal.timeout(45000),
               headers:{"Content-Type":"application/json","Authorization":"Bearer " + token,"If-Match":remote.etag},
-              body:JSON.stringify({videos:merged})
+              body:JSON.stringify({videos})
             });
+            let outbound = merged;
+            let response = await upload(outbound);
+            if (response.status === 413) {
+              outbound = await compactCloudThumbnails(merged, 960, 0.79, true);
+              response = await upload(outbound);
+            }
+            if (response.status === 413) {
+              outbound = await compactCloudThumbnails(merged, 800, 0.75, false);
+              response = await upload(outbound);
+            }
             if (response.status === 412 || response.status === 401) continue;
-            if (response.status === 413) throw new Error("O envio excedeu o limite da nuvem.");
+            if (response.status === 413) throw new Error("Mesmo com as miniaturas otimizadas, os anexos excedem o limite da nuvem.");
             if (!response.ok) throw new Error(`A nuvem recusou o envio (HTTP ${response.status}).`);
-            saved = {videos:merged,etag:response.headers.get("ETag")};
+            saved = {videos:outbound,etag:response.headers.get("ETag")};
             break;
           }
           if (!saved) throw new Error("Atualizações simultâneas. Tentaremos novamente.");
