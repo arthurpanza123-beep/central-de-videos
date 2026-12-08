@@ -419,6 +419,8 @@
     .calendar-extra-grid .calendar-slot-dates { grid-template-columns:minmax(0,1fr); }
     .calendar-extra-posted { color:#9fe0b6; cursor:default; }
     .calendar-extra-posted > span:last-child { font-size:11px; font-weight:700; }
+    .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
+    .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
 </head>
 <body>
@@ -789,7 +791,13 @@
       return videos.filter(video => calendarWeekKey(getVideoScheduledDate(video)) === weekKey);
     }
     function calendarWeekRows(month, today, videos) {
-      const occupied = new Set(videos.map(video => calendarWeekKey(getVideoScheduledDate(video))));
+      const displayedMonth = localDateKey(month).slice(0, 7);
+      const currentWeek = calendarWeekKey(today);
+      const isCurrentMonth = today.startsWith(displayedMonth);
+      const occupied = new Set(videos
+        .map(getVideoScheduledDate)
+        .filter(date => date.startsWith(displayedMonth))
+        .map(calendarWeekKey));
       const firstMonday = getWeekMonday(month);
       return Array.from({length: 6}, (_, week) => {
         const monday = new Date(firstMonday);
@@ -799,9 +807,15 @@
           day.setDate(day.getDate() + offset);
           return day;
         }).filter(day => day.getMonth() === month.getMonth());
-        if (!dates.length) return null;
-        return occupied.has(localDateKey(monday)) || dates.some(day => localDateKey(day) >= today) ? monday : null;
-      }).filter(Boolean);
+        const weekKey = localDateKey(monday);
+        const keepWeek = occupied.has(weekKey) || (isCurrentMonth && weekKey === currentWeek) ||
+          dates.some(day => localDateKey(day) >= today);
+        return keepWeek ? monday : null;
+      }).filter(Boolean).sort((left, right) => {
+        if (!isCurrentMonth) return left - right;
+        const priority = date => localDateKey(date) < currentWeek ? 1 : 0;
+        return priority(left) - priority(right) || left - right;
+      });
     }
     function hasExtraSlot(weekVideos, enabled) {
       return enabled || weekVideos.length >= 3 ||
@@ -839,7 +853,7 @@
       const initial = getVideoScheduledDate(video);
       const [selected, setSelected] = useState(initial >= today ? initial : "");
       const [month, setMonth] = useState(() => {
-        const date = parseDateKey(initial >= today ? initial : today);
+        const date = parseDateKey(!isNew && initial >= today ? initial : today);
         return new Date(date.getFullYear(), date.getMonth(), 1, 12);
       });
       const [error, setError] = useState("");
@@ -962,12 +976,13 @@
                 .sort((a, b) => (a || 7) - (b || 7));
               const extraDates=chosenExtraDays.map(day=>{const d=new Date(monday);d.setDate(d.getDate()+(day===0?6:day-1));return d;});
               const weekNumber=Math.round((monday.getTime()-getWeekMonday(new Date()).getTime())/(7*24*60*60*1000))+1;
+              const isCurrentWeek = weekKeyValue === calendarWeekKey(today);
               const extraOpen = hasExtraSlot(weekVideos, extraWeekKeys.has(weekKeyValue));
               const weekEnd = new Date(monday);
               weekEnd.setDate(weekEnd.getDate() + 6);
               const historicalWeek = localDateKey(weekEnd) < today;
-              return <section className="calendar-week paired-week" key={weekKeyValue}>
-                <div className="calendar-week-caption"><strong>{historicalWeek ? `Semana de ${shortDate(weekKeyValue)}` : `Semana ${weekNumber}`}</strong><span>{weekHistory.length >= (extraOpen ? 3 : 2) ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : historicalWeek ? <span>Histórico</span> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); saveExtraLayout(next, extraDaySelections); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
+              return <section className={"calendar-week paired-week" + (isCurrentWeek ? " calendar-current-week" : "")} key={weekKeyValue}>
+                <div className="calendar-week-caption"><strong>{isCurrentWeek ? "Esta semana" : historicalWeek ? `Semana de ${shortDate(weekKeyValue)}` : `Semana ${weekNumber}`}</strong><span>{weekHistory.length >= (extraOpen ? 3 : 2) ? <b style={{color:"#9fe0b6",background:"#163d2a",border:"1px solid #2f8f62",borderRadius:"999px",padding:"4px 8px",fontSize:"10px"}}>Semana concluída</b> : historicalWeek ? <span>Histórico</span> : <button type="button" onClick={()=>setExtraWeekKeys(prev=>{const next=new Set(prev); if(next.has(weekKeyValue)) next.delete(weekKeyValue); else next.add(weekKeyValue); saveExtraLayout(next, extraDaySelections); return next;})} style={{color:extraOpen?"#a7f3d0":"#f6c76d",background:extraOpen?"#163d2a":"#332512",border:"1px solid",borderColor:extraOpen?"#2f8f62":"#8a6428",borderRadius:"8px",padding:"5px 8px",fontSize:"10px",fontWeight:800,cursor:"pointer"}}>{extraOpen?"Vídeo extra liberado ✓":"+ Adicionar vídeo extra"}</button>}</span></div>
                 <div className="calendar-pair" style={extraOpen?{display:"none"}:undefined}>
                   {[0,1].map(part=>{
                     const pair=weekDates.slice(part*2,part*2+2);
