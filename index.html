@@ -729,6 +729,30 @@
 
     const SYNC_API = "https://central-videos-sync-panza.regalpony129.chatgpt.site" + "/api";
     const PENDING_KEY = STORAGE_KEY + "_pending";
+    let projectCache;
+    function openProjectCache() {
+      if (!projectCache) projectCache = new Promise((resolve, reject) => {
+        const request = indexedDB.open(STORAGE_KEY + "_cache", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("state");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("Armazenamento local indisponível."));
+      }).catch(error => {
+        projectCache = null;
+        throw error;
+      });
+      return projectCache;
+    }
+    async function accessProjectCache(snapshot) {
+      const db = await openProjectCache();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction("state", snapshot ? "readwrite" : "readonly");
+        const store = transaction.objectStore("state");
+        const request = snapshot ? store.put(snapshot, "projects") : store.get("projects");
+        transaction.oncomplete = () => resolve(request.result);
+        transaction.onabort = () => reject(transaction.error || new Error("Armazenamento local indisponível."));
+      });
+    }
     const BASE_KEY = STORAGE_KEY + "_cloud_fingerprints";
     const MIGRATION_BASE = {"v-1792266609095":{"scheduledDate":"12:1723464303:1742622309","weekday":"1:890022063:177557","weekOffset":"1:873244444:177556","posted":"5:184981848:170962968","nandoSim":"5:184981848:170962968","dudaSim":"5:184981848:170962968","sonoraSim":"5:184981848:170962968","legendasSim":"5:184981848:170962968","tvSim":"5:184981848:170962968","depoisSim":"5:184981848:170962968","coloracaoSim":"5:184981848:170962968","finalizacaoSim":"5:184981848:170962968","thumbs":["2:4291472005:5858885","2:4291472005:5858885","2:4291472005:5858885"],"titles":["56:1953063391:1080162715","57:2139907704:1198959856","68:190139412:4096784296"]},"v-1792265612014":{"scheduledDate":"12:1016685734:1742622344","weekday":"1:906799682:177558","weekOffset":"1:923577301:177559","posted":"5:184981848:170962968","nandoSim":"5:184981848:170962968","dudaSim":"5:184981848:170962968","sonoraSim":"5:184981848:170962968","legendasSim":"5:184981848:170962968","tvSim":"5:184981848:170962968","depoisSim":"5:184981848:170962968","coloracaoSim":"5:184981848:170962968","finalizacaoSim":"5:184981848:170962968","thumbs":["2:4291472005:5858885","2:4291472005:5858885","2:4291472005:5858885"],"titles":["60:3667383372:2396877214","66:1789802823:1059128369","56:128833730:2012162132"]},"v-1792264794446":{"scheduledDate":"12:3467645131:1742622177","weekday":"1:906799682:177558","weekOffset":"1:873244444:177556","posted":"5:184981848:170962968","nandoSim":"5:184981848:170962968","dudaSim":"5:184981848:170962968","sonoraSim":"5:184981848:170962968","legendasSim":"5:184981848:170962968","tvSim":"5:184981848:170962968","depoisSim":"5:184981848:170962968","coloracaoSim":"5:184981848:170962968","finalizacaoSim":"5:184981848:170962968","thumbs":["2:4291472005:5858885","2:4291472005:5858885","2:4291472005:5858885"],"titles":["49:2505167744:3729260532","60:1412015306:285434344","59:3385698673:1496982733"]},"v-1792102227063":{"weekday":"1:890022063:177557","weekOffset":"1:890022063:177557","posted":"5:184981848:170962968","nandoSim":"4:1303515621:2087932467","dudaSim":"4:1303515621:2087932467","sonoraSim":"4:1303515621:2087932467","legendasSim":"5:184981848:170962968","tvSim":"5:184981848:170962968","depoisSim":"5:184981848:170962968","coloracaoSim":"4:1303515621:2087932467","finalizacaoSim":"5:184981848:170962968","thumbs":["163057:4075118416:2202185976","163341:1508787963:2200075469","203893:2598613275:4130435635"],"titles":["60:4166020980:3330724684","64:3215349244:3450494654","63:89945464:3979068656"],"scheduledDate":"12:2507506571:1742619147"},"v-1791674081391":{"weekday":"1:822911587:177553","isNextWeek":"5:184981848:170962968","posted":"4:1303515621:2087932467","nandoSim":"4:1303515621:2087932467","dudaSim":"4:1303515621:2087932467","sonoraSim":"4:1303515621:2087932467","thumbs":["220733:3880081365:2234965933","198133:2848089621:3398621341","187725:2251754208:3184062658"],"titles":["64:2886830412:2424892444","57:4016942099:1516327591","64:1609476078:3252923322"],"postedAt":"13:199036105:678040565"},"v-1790981793868":{"weekday":"1:890022063:177557","isNextWeek":"5:184981848:170962968","posted":"4:1303515621:2087932467","nandoSim":"4:1303515621:2087932467","dudaSim":"4:1303515621:2087932467","sonoraSim":"4:1303515621:2087932467","thumbs":["153001:1647885340:2188652462","175729:61999189:2222155249","128053:3745143083:557543881"],"titles":["54:1402464202:3766540292","59:2916309982:202970980","64:796291106:3358578156"],"postedAt":"13:4205211935:1632156535"},"v-1790981703199":{"weekday":"1:906799682:177558","isNextWeek":"5:184981848:170962968","posted":"4:1303515621:2087932467","nandoSim":"4:1303515621:2087932467","dudaSim":"4:1303515621:2087932467","sonoraSim":"4:1303515621:2087932467","thumbs":["179753:906698370:1232665404","181389:420194083:1249080907","179853:3283769225:3111864679"],"titles":["57:2858450161:877133693","65:1155173561:3576017359","57:3031826499:3754029757"],"postedAt":"13:3046675039:1707361241"},"v-1790976428876":{"weekday":"1:856466825:177555","isNextWeek":"5:184981848:170962968","posted":"4:1303515621:2087932467","nandoSim":"4:1303515621:2087932467","dudaSim":"4:1303515621:2087932467","sonoraSim":"4:1303515621:2087932467","thumbs":["184093:759046854:1070732078","175177:2855061302:385184860","214625:2712824566:1558127806"],"titles":["59:595979179:98719039","58:1498125807:4044170381","54:3992394104:2859082388"],"postedAt":"13:1795004531:795009079"}};
     function valueFingerprint(value) {
@@ -1176,6 +1200,8 @@
       const [scriptFullscreenId, setScriptFullscreenId] = useState(null);
       const [loaded, setLoaded] = useState(false);
       const [cloudStatus, setCloudStatus] = useState("syncing"); // 'syncing', 'synced', 'saving', 'offline'
+      const [cloudError, setCloudError] = useState("");
+      const [localSaveFailed, setLocalSaveFailed] = useState(false);
       const saveTimerRef = useRef(null);
       const cloudBaseRef = useRef({});
       const cloudEtagRef = useRef("");
@@ -1218,21 +1244,42 @@
         cloudEtagRef.current = etag;
         try {localStorage.setItem(BASE_KEY, JSON.stringify(cloudBaseRef.current));} catch {}
       }
+      function cacheProjects(videos, pending) {
+        return accessProjectCache({videos, pending, base: cloudBaseRef.current}).then(() => {
+          setLocalSaveFailed(false);
+          try { localStorage.removeItem(PENDING_KEY); } catch {}
+        }).catch(() => {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(videos));
+            if (pending) localStorage.setItem(PENDING_KEY, "1");
+            else localStorage.removeItem(PENDING_KEY);
+            setLocalSaveFailed(false);
+          } catch { setLocalSaveFailed(pending); }
+        });
+      }
+      function reportCloudError(error) {
+        const message = error instanceof TypeError || error.name === "TimeoutError"
+          ? "O navegador não conseguiu chegar à nuvem."
+          : error.message;
+        setCloudError(message);
+        setCloudStatus("offline");
+      }
       async function readCloud(conditional = false) {
         const response = await fetch(SYNC_API + "/videos", {
           cache: "no-store",
+          signal: AbortSignal.timeout(25000),
           headers: conditional && cloudEtagRef.current ? {"If-None-Match": cloudEtagRef.current} : {}
         });
         if (response.status === 304) return null;
-        if (!response.ok) throw new Error("Nuvem indisponível");
+        if (!response.ok) throw new Error(`A nuvem recusou a leitura (HTTP ${response.status}).`);
         const data = await response.json();
         if (!Array.isArray(data.videos)) throw new Error("Resposta inválida da nuvem");
         return {videos: data.videos, etag: response.headers.get("ETag")};
       }
       async function sessionToken(force = false) {
         if (!force && cloudSessionRef.current?.expiresAt > Date.now() + 60000) return cloudSessionRef.current.token;
-        const response = await fetch(SYNC_API + "/session", {method:"POST"});
-        if (!response.ok) throw new Error("Não foi possível iniciar a sincronização");
+        const response = await fetch(SYNC_API + "/session", {method:"POST", signal: AbortSignal.timeout(25000)});
+        if (!response.ok) throw new Error(`Falha ao iniciar a sincronização (HTTP ${response.status}).`);
         cloudSessionRef.current = await response.json();
         return cloudSessionRef.current.token;
       }
@@ -1250,11 +1297,11 @@
             if (JSON.stringify(videosRef.current) !== JSON.stringify(remote.videos)) {
               if (loadedRef.current) skipNextSaveRef.current = true;
               setVideos(remote.videos);
-              try {localStorage.setItem(STORAGE_KEY, JSON.stringify(remote.videos));} catch {}
             }
+            cacheProjects(remote.videos, false);
           }
           setCloudStatus("synced");
-        } catch {setCloudStatus("offline");}
+        } catch (error) {reportCloudError(error);}
         finally {isSyncingRef.current = false;}
       }, []);
 
@@ -1271,15 +1318,18 @@
           let saved = null;
           for (let attempt = 0; attempt < 4; attempt++) {
             const remote = await readCloud();
+            if (!remote?.etag) throw new Error("A nuvem não informou a versão dos projetos. Tente sincronizar novamente.");
             const merged = mergeScheduledEdits(remote.videos, snapshot, base);
             const token = await sessionToken(attempt > 0);
             const response = await fetch(SYNC_API + "/videos", {
               method:"PUT",
+              signal: AbortSignal.timeout(45000),
               headers:{"Content-Type":"application/json","Authorization":"Bearer " + token,"If-Match":remote.etag},
               body:JSON.stringify({videos:merged})
             });
             if (response.status === 412 || response.status === 401) continue;
-            if (!response.ok) throw new Error("Não foi possível salvar na nuvem");
+            if (response.status === 413) throw new Error("O envio excedeu o limite da nuvem.");
+            if (!response.ok) throw new Error(`A nuvem recusou o envio (HTTP ${response.status}).`);
             saved = {videos:merged,etag:response.headers.get("ETag")};
             break;
           }
@@ -1287,10 +1337,7 @@
           rememberCloud(saved.videos, saved.etag);
           if (revision === saveRevisionRef.current) {
             pendingSaveRef.current = false;
-            try {
-              localStorage.removeItem(PENDING_KEY);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(saved.videos));
-            } catch {}
+            cacheProjects(saved.videos, false);
             if (JSON.stringify(videosRef.current) !== JSON.stringify(saved.videos)) {
               skipNextSaveRef.current = true;
               setVideos(saved.videos);
@@ -1302,7 +1349,7 @@
             if (JSON.stringify(rebased) !== JSON.stringify(videosRef.current)) setVideos(rebased);
             queuedSaveRef.current = true;
           }
-        } catch {setCloudStatus("offline");}
+        } catch (error) {reportCloudError(error);}
         finally {
           saveInFlightRef.current = false;
           if (queuedSaveRef.current && pendingSaveRef.current) {
@@ -1326,7 +1373,14 @@
           if (pendingSaveRef.current && !Object.keys(cloudBaseRef.current).length) cloudBaseRef.current = MIGRATION_BASE;
         } catch {}
         (async () => {
-          if (pendingSaveRef.current) setCloudStatus("offline");
+        const cached = await accessProjectCache().catch(() => null);
+        if (!pendingSaveRef.current && Array.isArray(cached?.videos)) {
+          setVideos(cached.videos);
+          hasLocal = true;
+          pendingSaveRef.current = Boolean(cached.pending);
+          cloudBaseRef.current = cached.base || {};
+        }
+        if (pendingSaveRef.current) setCloudStatus("saving");
           else await syncFromCloud();
           if (!hasLocal && !cloudEtagRef.current) {
             try {
@@ -1351,12 +1405,9 @@
           if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current);
           return;
         }
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(videos));
-          localStorage.setItem(PENDING_KEY, "1");
-        } catch {}
         const revision = ++saveRevisionRef.current;
         pendingSaveRef.current = true;
+        cacheProjects(videos, true);
         setCloudStatus("saving");
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = setTimeout(() => saveToCloud(videos, revision), 1200);
@@ -1685,10 +1736,10 @@
                       ? "Salvando na Nuvem..."
                       : cloudStatus === "syncing"
                       ? "Sincronizando..."
-                      : cloudStatus === "synced" ? "Nuvem sincronizada" : "Sem conexão • tentando novamente"}
+                      : cloudStatus === "synced" ? "Nuvem sincronizada" : "Falha ao sincronizar • tentar agora"}
                   </span>
                   <span className="sm:hidden">
-                    {cloudStatus === "saving" ? "Salvando..." : cloudStatus === "syncing" ? "Sync..." : cloudStatus === "synced" ? "Nuvem OK" : "Sem conexão"}
+                    {cloudStatus === "saving" ? "Salvando..." : cloudStatus === "syncing" ? "Sync..." : cloudStatus === "synced" ? "Nuvem OK" : "Falha no sync"}
                   </span>
                   <span className="text-zinc-500 text-[10px]">🔄</span>
                 </button>
@@ -1705,7 +1756,7 @@
           </header>
 
           {cloudStatus === "offline" && <div className="schedule-notice" role="status">
-            <span>Sem conexão com a nuvem. Suas alterações estão salvas e serão enviadas automaticamente assim que a conexão voltar.</span>
+            <span>{cloudError} {localSaveFailed && "O navegador também não conseguiu guardar as alterações. Mantenha esta aba aberta até sincronizar."}</span>
           </div>}
           {newVideo && <div className="schedule-dialog-backdrop" onClick={(e) => {if(e.target === e.currentTarget) setNewVideo(null);}}>
             <div className="schedule-dialog" role="dialog" aria-modal="true" aria-label="Agendar novo vídeo"
@@ -2001,7 +2052,6 @@
                                   onBlur={(e) => {
                                     const finalText = e.currentTarget.value.slice(0, 100);
                                     updateTitle(video.id, idx, finalText);
-                                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(videosRef.current)); } catch (err) {}
                                   }}
                                   maxLength={100}
                                   placeholder={`Título em destaque para a Opção ${idx + 1}...`}
