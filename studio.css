@@ -75,6 +75,15 @@ body, #root > .studio-shell, .studio-main {
 .weekly-monogram.lilac { background:#eee5ff; color:#594077; }
 .weekly-monogram.blue { background:#e5edff; color:#334fa0; }
 .weekly-monogram.sand { background:#fff1cd; color:#78530a; }
+.weekly-cover { display:grid; place-items:center; aspect-ratio:16 / 9; border-radius:10px; overflow:hidden; margin-bottom:11px; font-size:20px; font-weight:800; }
+.weekly-cover img { width:100%; height:100%; object-fit:contain; background:#12192d; }
+.weekly-cover.peach { background:#ffeadf; color:#813d25; }
+.weekly-cover.mint { background:#e2f4eb; color:#235e4d; }
+.weekly-cover.lilac { background:#eee5ff; color:#594077; }
+.weekly-cover.blue { background:#e5edff; color:#334fa0; }
+.weekly-cover.sand { background:#fff1cd; color:#78530a; }
+a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-offset:3px; }
+.studio-projects .production-card { scroll-margin-top:100px; }
 .weekly-card h2 { font-size:17px; font-weight:800; letter-spacing:-.025em; overflow-wrap:anywhere; }
 .editor-load { color:var(--studio-muted); font-size:12px; margin-top:4px; }
 .weekly-card dl { display:grid; margin-top:12px; }

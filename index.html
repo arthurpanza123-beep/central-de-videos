@@ -422,7 +422,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=1" />
+  <link rel="stylesheet" href="./studio.css?v=2" />
 </head>
 <body>
   <div id="root"></div>
@@ -540,6 +540,7 @@
         const day = String(d.getDate()).padStart(2, "0");
         return `${y}-${m}-${day}`;
       }
+      if (video.productionWeek) return "";
       const safeOffset = Number(video.weekOffset) || 0;
       const now = new Date();
       const currentMonday = getWeekMonday(now);
@@ -593,6 +594,7 @@
           isPosted = true;
         } else {
           const dateStr = getVideoScheduledDate(v);
+          if (!dateStr) return { timestamp: parseDateKey(v.productionWeek)?.getTime() || 0 };
           const parts = dateStr.split("-").map(Number);
           targetDate = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
         }
@@ -1198,7 +1200,7 @@
       return <div className="publication-control">
         <button ref={trigger} type="button" className="date-control-trigger" aria-expanded={open}
           aria-controls={"calendar-"+video.id} onClick={()=>setOpen(true)}>
-          <span>Alterar data</span><span aria-hidden="true">▾</span>
+          <span>{getVideoScheduledDate(video) ? "Alterar data" : "Agendar data"}</span><span aria-hidden="true">▾</span>
         </button>
         {open && ReactDOM.createPortal(
           <div className="calendar-modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setOpen(false);}}>
@@ -1216,11 +1218,11 @@
     }
 
     const WEEK_PROJECTS = [
-      {title: "Pizza", initials: "PI", tone: "peach", assignments: [["Edição completa", "Nando"], ["Intro", "Renan"]]},
-      {title: "Vozinha", initials: "VO", tone: "mint", assignments: [["Edição completa", "Tales"], ["Intro", "Duda"]]},
-      {title: "Juninho vs Neymar", initials: "JN", tone: "lilac", assignments: [["Edição completa", "Duda"], ["Intro", "Renan"]]},
-      {title: "Nível Profissional", initials: "NP", tone: "blue", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Duda"]]},
-      {title: "Collab Falso 9", initials: "F9", tone: "sand", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Luiz"]]}
+      {key: "pizza", title: "Pizza", initials: "PI", tone: "peach", assignments: [["Edição completa", "Nando"], ["Intro", "Renan"]]},
+      {key: "vozinha", title: "Vozinha", initials: "VO", tone: "mint", assignments: [["Edição completa", "Tales"], ["Intro", "Duda"]]},
+      {key: "juninho-neymar", title: "Juninho vs Neymar", initials: "JN", tone: "lilac", assignments: [["Edição completa", "Duda"], ["Intro", "Renan"]]},
+      {key: "nivel-profissional", title: "Nível Profissional", initials: "NP", tone: "blue", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Duda"]]},
+      {key: "collab-falso-9", title: "Collab Falso 9", initials: "F9", tone: "sand", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Luiz"]]}
     ];
     const WEEK_EDITORS = [
       {name: "Nando", load: "Equivalente a 2 vídeos", tone: "blue"},
@@ -1230,14 +1232,14 @@
       {name: "Luiz", load: "1 intro", tone: "sand"}
     ];
 
-    function WeeklyPlan() {
+    function WeeklyPlan({videos}) {
       const [view, setView] = useState("videos");
       const byEditor = view === "editors";
       return (
         <section className="weekly-plan" aria-labelledby="weekly-title">
           <div className="weekly-head">
             <div>
-              <p className="studio-kicker"><span aria-hidden="true"></span> 7–13 DE DEZEMBRO</p>
+              <p className="studio-kicker"><span aria-hidden="true"></span> 14–20 DE DEZEMBRO</p>
               <h1 id="weekly-title">Agenda da semana</h1>
               <p className="weekly-summary">5 vídeos <span aria-hidden="true">·</span> 5 editores</p>
             </div>
@@ -1260,15 +1262,22 @@
                     </div>
                   )))}</dl>
               </article>
-            )) : WEEK_PROJECTS.map(project => (
+            )) : WEEK_PROJECTS.map(project => {
+              const video = videos.find(item => item.planKey === project.key && item.productionWeek === "2026-12-14");
+              const thumb = video?.thumbs?.find(Boolean);
+              const cover = thumb ? <img src={thumb} alt="" /> : <span aria-hidden="true">{project.initials}</span>;
+              return (
               <article className="weekly-card" key={project.title}>
-                <span aria-hidden="true" className={"weekly-monogram " + project.tone}>{project.initials}</span>
+                {video && !video.posted
+                  ? <a className={"weekly-cover " + project.tone} href={"#project-" + video.id} aria-label={"Ir ao projeto " + project.title}>{cover}</a>
+                  : <div className={"weekly-cover " + project.tone}>{cover}</div>}
                 <h2>{project.title}</h2>
                 <dl>{project.assignments.map(([role, ...people]) => (
                   <div key={role}><dt>{role}</dt><dd>{people.join(" e ")}</dd></div>
                 ))}</dl>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
       );
@@ -1860,7 +1869,7 @@
           {scheduleNotice && <div className="schedule-notice" role="status"><span>{scheduleNotice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setScheduleNotice("")}>✕</button></div>}
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-            {activeTab === "producao" && <WeeklyPlan />}
+            {activeTab === "producao" && <WeeklyPlan videos={videos} />}
             <div className="workspace-heading">{activeTab === "producao" ? <h2>Em produção</h2> : <h1>Postados</h1>}<span>{displayedVideos.length} projetos</span></div>
             {displayedVideos.length === 0 ? (
               <div className="studio-empty text-center py-24 rounded-2xl border p-8 max-w-xl mx-auto my-12">
@@ -1883,6 +1892,7 @@
               <div className="studio-projects">
                 {displayedVideos.map((video) => {
                   const dayInfo = calculatePostDayInfo(video);
+                  const awaitingDate = !video.posted && !getVideoScheduledDate(video);
                   const upcomingPostingDays = getUpcomingPostingDates(6);
                   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -1894,6 +1904,7 @@
                   return (
                     <section
                       key={video.id}
+                      id={"project-" + video.id}
                       className={(video.posted ? "posted-card " : "") + "production-card rounded-2xl p-4 sm:p-5 lg:p-6 shadow-2xl space-y-4 " + (isCurrentWeekPosted ? "bg-[#102a20] border border-[#2f8f62]" : "bg-[#080808] border border-[#1a1a1a]")}
                     >
                       {/* CARD TOOLBAR */}
@@ -1912,6 +1923,11 @@
                                     <span className="text-base font-black text-emerald-300 uppercase tracking-tight">Publicado ✓</span>
                                     {isCurrentWeekPosted && <span className="text-[11px] font-bold text-emerald-100/70 uppercase tracking-wide">Vídeo publicado nesta semana</span>}
                                   </div>
+                                ) : awaitingDate ? (
+                                  <>
+                                    <span className="text-base font-bold">Data a definir</span>
+                                    <span className="text-xs font-bold px-2.5 py-1 rounded-lg">Semana de {shortDate(video.productionWeek)}</span>
+                                  </>
                                 ) : (
                                   <>
                                     <span className="text-base sm:text-lg font-black text-white uppercase tracking-tight">{dayInfo.weekdayName}</span>
