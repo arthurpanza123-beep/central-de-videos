@@ -368,11 +368,6 @@
     .slot-date strong{font-size:16px}
     .calendar-slot-dates .date-defined{background:#245d40;border-color:#579e72;color:#e3ffec}
     .calendar-slot-dates button.date-defined{background:#245d40 !important;border-color:#78c89a !important;color:#e3ffec !important;box-shadow:0 0 0 2px #78c89a !important}
-    .posted-card{background:#0b0d0c!important;border-color:#26382f!important}
-    .posted-card .video-date-toolbar{background:#111a15!important;border-color:#2c4d3c!important}
-    .posted-card .production-card{box-shadow:none}
-    .posted-card .title-editor{background:#0d120f!important;border-color:#22362b!important}
-    .posted-card .thumb-option{background:#0a0e0c!important;border-color:#1e3027!important}
     .calendar-slot-dates .date-alternative{background:transparent;opacity:.28}
     .calendar-slot-dates .date-alternative:hover{opacity:.8}
     .calendar-slot-dates .date-selected{outline:1px solid #9bd8ad;outline-offset:2px}
@@ -422,7 +417,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=2" />
+  <link rel="stylesheet" href="./studio.css?v=3" />
 </head>
 <body>
   <div id="root"></div>
@@ -1985,11 +1980,10 @@
                               <button
                                 type="button"
                                 onClick={() => restoreToProduction(video.id)}
-                                className="bg-[#10b981] hover:bg-[#059669] text-white border border-[#10b981] text-xs sm:text-sm font-black px-4 py-2 rounded-xl transition-all active:scale-95 flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                className="posted-restore border text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
                                 title="Vídeo postado! (Clique para voltar a Em Produção)"
                               >
-                                <span>✓</span>
-                                <span>Postado (Voltar ↩)</span>
+                                <span>Voltar para produção</span>
                               </button>
                             )}
 
@@ -2136,11 +2130,11 @@
                               </div>
 
                               {/* LINHA DE SEPARAÇÃO NÍTIDA ENTRE THUMBNAIL E TÍTULO */}
-                              <div className="border-t border-[#1c1c24] my-1" />
+                              <div className="thumb-divider border-t border-[#1c1c24] my-1" />
 
                               {/* Title Section com caixa e borda visualmente separadas */}
                               <div className="space-y-2 flex-1 flex flex-col justify-between">
-                                <div className="flex items-center justify-between text-xs font-bold text-zinc-400">
+                                <div className="title-editor-label flex items-center justify-between text-xs font-bold text-zinc-400">
                                   <span>Título do Vídeo:</span>
                                   <span
                                     className={

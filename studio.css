@@ -119,6 +119,11 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .studio-main .video-date-summary > span:nth-child(2) { background:white; border-color:#d2d9e8; color:var(--studio-ink); }
 .studio-main .video-date-summary > span:nth-child(3) { background:#e9eeff; border-color:#cbd5f7; color:#30418b; }
 .studio-main .video-date-summary .text-emerald-300 { color:#246446; }
+.studio-main .posted-card .video-date-toolbar { background:#eaf6ef; border-color:#c5e3d3; }
+.studio-main .posted-card .posted-restore { color:#245c40; background:white; border-color:#bdddc9; }
+.studio-main .posted-card .posted-restore:hover { background:#eaf6ef; }
+.studio-main .posted-card .thumb-divider { border-color:var(--studio-line); }
+.studio-main .posted-card .title-editor-label { color:var(--studio-muted); }
 .studio-main .video-date-toolbar button { background:white; color:var(--studio-blue); border:1px solid #d2d9e8; box-shadow:none; }
 .production-card button:disabled { background:#eef0f5; color:#4a556b; border-color:#dce2ed; opacity:1; }
 
