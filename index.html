@@ -418,7 +418,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=10" />
+  <link rel="stylesheet" href="./studio.css?v=11" />
 </head>
 <body>
   <div id="root"></div>
@@ -1121,6 +1121,19 @@
 
     function projectCoverIndex(video) {
       return video?.thumbs?.[video.coverThumb] ? video.coverThumb : video?.thumbs?.findIndex(Boolean);
+    }
+
+    function ProjectCoverProgress({cover, completed, total}) {
+      const outline = "M96 2h82a12 12 0 0 1 12 12v80a12 12 0 0 1-12 12H14A12 12 0 0 1 2 94V14A12 12 0 0 1 14 2Z";
+      return <div className="project-cover-progress" role="progressbar" aria-label="Etapas de produção"
+        aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed} data-started={completed > 0}>
+        <div className="compact-cover">{cover && <img src={cover} alt="" />}</div>
+        <svg viewBox="0 0 192 108" preserveAspectRatio="none" aria-hidden="true">
+          <path className="cover-progress-track" d={outline} />
+          <path className="cover-progress-fill" d={outline} pathLength="100" strokeDasharray="100 100"
+            strokeDashoffset={100 * (1 - completed / total)} />
+        </svg>
+      </div>;
     }
 
     function deliveryRows(video) {
@@ -2218,10 +2231,13 @@
                           </div>
                         </div>
                         {!video.posted && <div className="compact-project">
-                          <div className="compact-cover">{projectCover(video) && <img src={projectCover(video)} alt="" />}</div>
+                          <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />
                           <div className="compact-project-info">
                             <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
-                            <p>{is100Percent ? "Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`} · {video.thumbs?.filter(Boolean).length || 0}/3 thumbs</p>
+                            <p className="project-progress-summary">
+                              <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`}</strong>
+                              <span>{video.thumbs?.filter(Boolean).length || 0}/3 thumbs</span>
+                            </p>
                             {deliveries.length > 0 && <p>{deliveryProgress(deliveries)}</p>}
                           </div>
                           <div className="compact-uploads">
