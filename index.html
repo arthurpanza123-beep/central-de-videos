@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>Central Studio - Produção & Thumbs</title>
+  <title>Central Studio — Produção de vídeos</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -422,6 +422,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
+  <link rel="stylesheet" href="./studio.css?v=1" />
 </head>
 <body>
   <div id="root"></div>
@@ -1214,6 +1215,65 @@
       </div>;
     }
 
+    const WEEK_PROJECTS = [
+      {title: "Pizza", initials: "PI", tone: "peach", assignments: [["Edição completa", "Nando"], ["Intro", "Renan"]]},
+      {title: "Vozinha", initials: "VO", tone: "mint", assignments: [["Edição completa", "Tales"], ["Intro", "Duda"]]},
+      {title: "Juninho vs Neymar", initials: "JN", tone: "lilac", assignments: [["Edição completa", "Duda"], ["Intro", "Renan"]]},
+      {title: "Nível Profissional", initials: "NP", tone: "blue", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Duda"]]},
+      {title: "Collab Falso 9", initials: "F9", tone: "sand", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Luiz"]]}
+    ];
+    const WEEK_EDITORS = [
+      {name: "Nando", load: "Equivalente a 2 vídeos", tone: "blue"},
+      {name: "Tales", load: "Equivalente a 2 vídeos", tone: "mint"},
+      {name: "Duda", load: "1 vídeo + 2 intros", tone: "lilac"},
+      {name: "Renan", load: "2 intros", tone: "peach"},
+      {name: "Luiz", load: "1 intro", tone: "sand"}
+    ];
+
+    function WeeklyPlan() {
+      const [view, setView] = useState("videos");
+      const byEditor = view === "editors";
+      return (
+        <section className="weekly-plan" aria-labelledby="weekly-title">
+          <div className="weekly-head">
+            <div>
+              <p className="studio-kicker"><span aria-hidden="true"></span> 7–13 DE DEZEMBRO</p>
+              <h1 id="weekly-title">Agenda da semana</h1>
+              <p className="weekly-summary">5 vídeos <span aria-hidden="true">·</span> 5 editores</p>
+            </div>
+            <div className="weekly-switch" role="group" aria-label="Organizar o plano">
+              <button type="button" aria-pressed={!byEditor} onClick={() => setView("videos")}>Por vídeo</button>
+              <button type="button" aria-pressed={byEditor} onClick={() => setView("editors")}>Por editor</button>
+            </div>
+          </div>
+          <div className="weekly-grid">
+            {byEditor ? WEEK_EDITORS.map(editor => (
+              <article className="weekly-card" key={editor.name}>
+                <span aria-hidden="true" className={"weekly-monogram " + editor.tone}>{editor.name.slice(0, 2).toUpperCase()}</span>
+                <h2>{editor.name}</h2>
+                <p className="editor-load">{editor.load}</p>
+                <dl>{WEEK_PROJECTS.flatMap(project => project.assignments
+                  .filter(([, ...people]) => people.includes(editor.name))
+                  .map(([role]) => (
+                    <div key={project.title}>
+                      <dt>{project.title}</dt><dd>{role === "Edição · 50% cada" ? "50% da edição" : role}</dd>
+                    </div>
+                  )))}</dl>
+              </article>
+            )) : WEEK_PROJECTS.map(project => (
+              <article className="weekly-card" key={project.title}>
+                <span aria-hidden="true" className={"weekly-monogram " + project.tone}>{project.initials}</span>
+                <h2>{project.title}</h2>
+                <dl>{project.assignments.map(([role, ...people]) => (
+                  <div key={role}><dt>{role}</dt><dd>{people.join(" e ")}</dd></div>
+                ))}</dl>
+              </article>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
     function App() {
       const [videos, setVideos] = useState([]);
       const [activeTab, setActiveTab] = useState("producao");
@@ -1685,12 +1745,13 @@
       const displayedVideos = activeTab === "producao" ? activeVideos : postedVideos;
 
       return (
-        <div className="min-h-screen bg-[#000000] text-zinc-100 flex flex-col font-sans">
+        <div className="studio-shell min-h-screen flex flex-col">
           {/* HEADER MINIMALISTA NO TOPO (ABINHA PEQUENA + TELONA CHEIA) */}
-          <header className="sticky top-0 z-30 bg-[#050505]/95 backdrop-blur-md border-b border-[#141414] px-4 sm:px-6 lg:px-8 py-2.5">
+          <header className="studio-header sticky top-0 z-30 border-b px-4 sm:px-6 lg:px-8 py-2.5">
             <div className="flex items-center justify-between gap-3 max-w-[1920px] mx-auto flex-wrap">
               {/* Left: Abinhas (Em Produção / Postados) */}
-              <nav className="flex items-center gap-1 bg-[#0a0a0a] p-1 rounded-lg border border-[#1a1a1a]">
+              <div className="studio-brand"><span aria-hidden="true">CS</span>Central Studio</div>
+              <nav aria-label="Projetos" className="studio-nav flex items-center gap-1 p-1 rounded-lg border">
 
                 <button
                   type="button"
@@ -1698,7 +1759,7 @@
                     playSound("click");
                     setActiveTab("producao");
                   }}
-                  style={activeTab === "producao" ? {background:"#f4f4f5",color:"#111113"} : undefined}
+                  aria-current={activeTab === "producao" ? "page" : undefined}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-black transition active:scale-95 ${
                       activeTab === "producao"
                         ? "bg-white text-black shadow-md"
@@ -1724,7 +1785,7 @@
                     playSound("click");
                     setActiveTab("postados");
                   }}
-                  style={activeTab === "postados" ? {background:"#f4f4f5",color:"#111113"} : undefined}
+                  aria-current={activeTab === "postados" ? "page" : undefined}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-black transition active:scale-95 ${
                       activeTab === "postados"
                         ? "bg-white text-black shadow-md"
@@ -1752,11 +1813,7 @@
                   type="button"
                   onClick={() => { if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current); else syncFromCloud(); }}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-black transition border cursor-pointer hover:bg-[#141414] active:scale-95"
-                  style={{
-                    backgroundColor: "#080808",
-                    borderColor: cloudStatus === "saving" || cloudStatus === "syncing" ? "#854d0e" : "#1a1a1a",
-                    color: cloudStatus === "synced" ? "#34d399" : "#fef08a"
-                  }}
+                  data-sync={cloudStatus}
                   title="Sincronização automática entre PC e celular. Clique para atualizar agora."
                 >
                   <span
@@ -1781,7 +1838,7 @@
 
                 <button
                   onClick={addNewVideo}
-                  className="flex items-center gap-1.5 bg-[#ff0000] hover:bg-[#e60000] text-white text-xs font-black py-1.5 px-4 rounded-lg shadow-md shadow-red-600/25 transition active:scale-95"
+                  className="studio-primary flex items-center gap-1.5 text-xs font-bold py-2 px-4 rounded-lg transition active:scale-95"
                 >
                   <span className="text-sm font-black">＋</span>
                   <span>Novo Projeto</span>
@@ -1802,10 +1859,11 @@
           </div>}
           {scheduleNotice && <div className="schedule-notice" role="status"><span>{scheduleNotice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setScheduleNotice("")}>✕</button></div>}
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
-          <main className="flex-1 w-full max-w-[1920px] mx-auto p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto overflow-x-hidden bg-[#000000]">
-            <div className="workspace-heading"><h1>{activeTab === "producao" ? "Em produção" : "Postados"}</h1><span>{displayedVideos.length} projetos</span></div>
+          <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+            {activeTab === "producao" && <WeeklyPlan />}
+            <div className="workspace-heading">{activeTab === "producao" ? <h2>Em produção</h2> : <h1>Postados</h1>}<span>{displayedVideos.length} projetos</span></div>
             {displayedVideos.length === 0 ? (
-              <div className="text-center py-24 bg-[#080808] rounded-2xl border border-[#171717] p-8 max-w-xl mx-auto my-12">
+              <div className="studio-empty text-center py-24 rounded-2xl border p-8 max-w-xl mx-auto my-12">
                 <span className="text-4xl block mb-3 opacity-60">🎬</span>
                 <p className="text-zinc-500 text-sm mb-4 font-semibold">
                   {activeTab === "producao"
@@ -1815,14 +1873,14 @@
                 {activeTab === "producao" && (
                   <button
                     onClick={addNewVideo}
-                    className="bg-[#ff0000] hover:bg-[#e60000] text-white text-xs font-black px-4 py-2 rounded-xl transition active:scale-95"
+                    className="studio-primary text-xs font-bold px-4 py-2 rounded-xl transition active:scale-95"
                   >
                     ＋ Criar Primeiro Vídeo
                   </button>
                 )}
               </div>
             ) : (
-              <div className="space-y-[3px]">
+              <div className="studio-projects">
                 {displayedVideos.map((video) => {
                   const dayInfo = calculatePostDayInfo(video);
                   const upcomingPostingDays = getUpcomingPostingDates(6);
@@ -1851,7 +1909,7 @@
                               <div className="video-date-summary flex items-center gap-2.5">
                                 {video.posted ? (
                                   <div className="flex flex-col gap-1">
-                                    <span className="text-base font-black text-emerald-300 uppercase tracking-tight">SEMANA CONCLUÍDA ✓</span>
+                                    <span className="text-base font-black text-emerald-300 uppercase tracking-tight">Publicado ✓</span>
                                     {isCurrentWeekPosted && <span className="text-[11px] font-bold text-emerald-100/70 uppercase tracking-wide">Vídeo publicado nesta semana</span>}
                                   </div>
                                 ) : (
