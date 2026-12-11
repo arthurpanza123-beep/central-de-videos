@@ -1339,7 +1339,11 @@
       const cards = [...linked, ...matches.filter(video => !assignedIds.has(video.id)).map(video => ({
         key:video.id, title:video.titles?.find(Boolean) || "Projeto sem título",
         initials:"▶", tone:"blue", assignments:[], video
-      }))];
+      }))].sort((a, b) => {
+        const dateA = a.video ? getVideoScheduledDate(a.video) : "";
+        const dateB = b.video ? getVideoScheduledDate(b.video) : "";
+        return (dateA || "9999-12-31").localeCompare(dateB || "9999-12-31");
+      });
       return (
         <section className="weekly-plan" aria-labelledby="weekly-title">
           <div className="weekly-head">
@@ -1388,7 +1392,8 @@
                   : <div className={"weekly-cover " + project.tone}>{cover}</div>}
                 <h2>{project.title}</h2>
                 <p className="weekly-date">{dateLabel}</p>
-                {video?.posted && <p className="weekly-posted">✓ Postado</p>}
+                {video?.posted ? <p className="weekly-posted">✓ Postado</p> :
+                  date && <p className="weekly-date">Agendado</p>}
                 <dl>{project.assignments.map(([role, ...people]) => (
                   <div key={role}><dt>{role}</dt><dd>{people.join(" e ")}</dd></div>
                 ))}</dl>
