@@ -418,7 +418,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=8" />
+  <link rel="stylesheet" href="./studio.css?v=10" />
 </head>
 <body>
   <div id="root"></div>
@@ -489,20 +489,20 @@
     ];
     const POSTING_DAYS = new Set([3, 4, 6, 0]); // quarta, quinta, sábado e domingo
     const PRODUCTION_STEPS = [
-      ["gravarAudioSim", "Gravar áudio"],
-      ["aparecendoSim", "Aparecendo"],
-      ["clipesTvSim", "Clipes TV"],
       ["baseClipesSim", "Base clipes"],
-      ["cortarNandoSim", "Corte 1"],
-      ["cortarDudaSim", "Corte 2"],
-      ["legendasSim", "Legendas"],
-      ["introSim", "Intro"],
+      ["clipesTvSim", "Clipes TV"],
       ["sonoraSim", "Sonorização"],
-      ["correcaoCorSim", "Correção de cor"]
+      ["transicoesSim", "Transições"],
+      ["textoSim", "Texto"],
+      ["inicioSim", "Início"],
+      ["correcaoCorSim", "Coloração"],
+      ["aparecendoSim", "Aparecendo"]
     ];
     function isProductionStepComplete(video, key) {
-      if (video?.[key]) return true;
+      if (typeof video?.[key] === "boolean") return video[key];
       if (key === "clipesTvSim") return Boolean(video?.tvCortarSim || video?.tvTopazSim || video?.tvLegendaSim);
+      if (key === "inicioSim") return Boolean(video?.introSim);
+      if (key === "correcaoCorSim") return Boolean(video?.coloracaoSim);
       return false;
     }
 
@@ -1115,6 +1115,10 @@
       return video?.thumbs?.[index] || video?.thumbs?.find(Boolean) || "";
     }
 
+    function agendaTitle(video, fallback = "Projeto sem título") {
+      return video?.titles?.find(title => title?.trim())?.trim() || fallback;
+    }
+
     function projectCoverIndex(video) {
       return video?.thumbs?.[video.coverThumb] ? video.coverThumb : video?.thumbs?.findIndex(Boolean);
     }
@@ -1137,15 +1141,7 @@
 
     function projectChecklist(video, deliveries) {
       const labels = {pending:"Pendente", review:"Para conferir", approved:"Conferida", adjust:"Ajuste pedido"};
-      const normalize = task => task.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-      const tasks = new Set(deliveries.map(({task}) => normalize(task)));
-      const hasEditing = [...tasks].some(task => /^(edicao|cort[ae])/.test(task));
-      const hasIntro = [...tasks].some(task => /^intro/.test(task));
-      const replace = new Set([
-        ...(hasEditing ? ["cortarNandoSim", "cortarDudaSim"] : []),
-        ...(hasIntro ? ["introSim"] : [])
-      ]);
-      const technical = PRODUCTION_STEPS.filter(([key,label]) => !replace.has(key) && !tasks.has(normalize(label)))
+      const technical = PRODUCTION_STEPS
         .map(([key,label]) => ({key,label,complete:isProductionStepComplete(video,key)}));
       const assigned = deliveries.map(item => ({
         key:"delivery-" + item.id,
@@ -1154,7 +1150,7 @@
         complete:item.status === "approved"
       }));
       const thumbnails = video.thumbs?.filter(Boolean).length || 0;
-      return [...assigned, ...technical, {key:"thumbs", label:"Thumbs", status:thumbnails + "/3", complete:thumbnails === 3}];
+      return [...technical, ...assigned, {key:"thumbs", label:"Thumbs", status:thumbnails + "/3", complete:thumbnails === 3}];
     }
 
     function deliveryLink(value) {
@@ -1302,6 +1298,7 @@
 
     function WeeklyPlan({videos}) {
       const [view, setView] = useState("videos");
+      const agendaBodyRef = useRef(null);
       const currentMonday = getWeekMonday(new Date());
       const nextMonday = new Date(currentMonday);
       nextMonday.setDate(nextMonday.getDate() + 7);
@@ -1310,7 +1307,7 @@
       const [week, setWeek] = useState(currentWeek);
       const editorialProjects = WEEK_PROJECTS.filter(project => project.week === week);
       const editorial = editorialProjects.length > 0;
-      const byEditor = editorial && view === "editors";
+      const byEditor = view === "editors";
       const weekEnd = parseDateKey(week);
       weekEnd.setDate(weekEnd.getDate() + 6);
       const range = shortDate(week) + " – " + shortDate(localDateKey(weekEnd));
@@ -1322,18 +1319,38 @@
       })).filter(({video}) => {
         const date = video && getVideoScheduledDate(video);
         return !date || calendarWeekKey(date) === week;
-      });
+      }).map(project => ({...project, title:agendaTitle(project.video, project.title)}));
       const scheduled = calendarWeekVideos(videos, week);
       const openSlot = week === "2026-12-21" && scheduled.length < WEEKLY_GOAL;
       const assignedIds = new Set(linked.map(project => project.video?.id));
       const cards = [...linked, ...matches.filter(video => !assignedIds.has(video.id)).map(video => ({
-        key:video.id, title:video.titles?.find(Boolean) || "Projeto sem título",
+        key:video.id, title:agendaTitle(video),
         initials:"▶", tone:"blue", assignments:[], video
       }))].sort((a, b) => {
         const dateA = a.video ? getVideoScheduledDate(a.video) : "";
         const dateB = b.video ? getVideoScheduledDate(b.video) : "";
         return (dateA || "9999-12-31").localeCompare(dateB || "9999-12-31");
       });
+      const editorGroups = new Map(WEEK_EDITORS.map(({name, tone}) => [name, {name, tone, tasks:[]}]));
+      if (byEditor) cards.forEach(project => {
+        const rows = project.video ? deliveryRows(project.video) : project.assignments.flatMap(([task, ...people]) =>
+          people.map(editor => ({id:task + ":" + editor, task, editor})));
+        rows.forEach(({id, editor, task}) => {
+          if (!editorGroups.has(editor)) editorGroups.set(editor, {name:editor, tone:"blue", tasks:[]});
+          editorGroups.get(editor).tasks.push({id, task, project});
+        });
+      });
+      const editors = [...editorGroups.values()].filter(editor => editor.tasks.length > 0);
+      function changeWeek(nextWeekKey) {
+        if (nextWeekKey === week) return;
+        agendaBodyRef.current.scrollTop = 0;
+        setWeek(nextWeekKey);
+      }
+      function changeView(nextView) {
+        if (nextView === view) return;
+        agendaBodyRef.current.scrollTop = 0;
+        setView(nextView);
+      }
       return (
         <section className="weekly-plan" aria-labelledby="weekly-title">
           <div className="weekly-head">
@@ -1343,30 +1360,33 @@
               <p className="weekly-summary">{formatWeekCount(scheduled)} {openSlot && " · 1 vídeo a definir"}</p>
             </div>
             <div className="weekly-controls">
-            <div className="weekly-switch" role="group" aria-label="Semana da agenda">
-              <button type="button" aria-pressed={week === currentWeek} onClick={() => setWeek(currentWeek)}>Esta semana</button>
-              <button type="button" aria-pressed={week === nextWeek} onClick={() => setWeek(nextWeek)}>Próxima</button>
-              {EDITORIAL_WEEKS.filter(key => key !== currentWeek && key !== nextWeek).map(key =>
-                <button type="button" key={key} aria-pressed={week === key} onClick={() => setWeek(key)}>Semana de {shortDate(key)}</button>)}
-            </div>
-            {editorial && <div className="weekly-switch" role="group" aria-label="Organizar o plano">
-              <button type="button" aria-pressed={!byEditor} onClick={() => setView("videos")}>Por vídeo</button>
-              <button type="button" aria-pressed={byEditor} onClick={() => setView("editors")}>Por editor</button>
-            </div>}
+              <div className="weekly-switch" role="group" aria-label="Semana da agenda">
+                <button type="button" aria-pressed={week === currentWeek} onClick={() => changeWeek(currentWeek)}>Esta semana</button>
+                <button type="button" aria-pressed={week === nextWeek} onClick={() => changeWeek(nextWeek)}>Próxima</button>
+                {EDITORIAL_WEEKS.filter(key => key !== currentWeek && key !== nextWeek).map(key =>
+                  <button type="button" key={key} aria-pressed={week === key} onClick={() => changeWeek(key)}>Semana de {shortDate(key)}</button>)}
+              </div>
+              <div className="weekly-switch" role="group" aria-label="Organizar a agenda">
+                <button type="button" aria-pressed={!byEditor} onClick={() => changeView("videos")}>Por vídeo</button>
+                <button type="button" aria-pressed={byEditor} onClick={() => changeView("editors")}>Por editor</button>
+              </div>
             </div>
           </div>
-          <div className="weekly-grid">
-            {byEditor ? WEEK_EDITORS.map(editor => (
+          <div className="weekly-body" ref={agendaBodyRef} role="region" aria-label="Projetos e entregas da semana" tabIndex={0}>
+          <div className={"weekly-grid " + (byEditor ? "weekly-editors" : "")}>
+            {byEditor ? editors.map(editor => (
               <article className="weekly-card" key={editor.name}>
-                <span aria-hidden="true" className={"weekly-monogram " + editor.tone}>{editor.name.slice(0, 2).toUpperCase()}</span>
-                <h2>{editor.name}</h2>
-                <dl>{linked.flatMap(project => project.assignments
-                  .filter(([, ...people]) => people.includes(editor.name))
-                  .map(([role]) => (
-                    <div key={project.title}>
-                      <dt>{project.title}</dt><dd>{role === "Edição · 50% cada" ? "50% da edição" : role}</dd>
-                    </div>
-                  )))}</dl>
+                <div className="weekly-editor-head">
+                  <span aria-hidden="true" className={"weekly-monogram " + editor.tone}>{editor.name.slice(0, 2).toUpperCase()}</span>
+                  <h2>{editor.name}</h2>
+                </div>
+                <dl>{editor.tasks.map(({project, id, task}) => (
+                  <div key={project.key + ":" + id}>
+                    <dt>{project.video && !project.video.posted
+                      ? <a href={"#project-" + project.video.id}>{project.title}</a> : project.title}</dt>
+                    <dd>{task === "Edição · 50% cada" ? "50% da edição" : task}</dd>
+                  </div>
+                ))}</dl>
               </article>
             )) : cards.map(project => {
               const {video} = project;
@@ -1375,7 +1395,7 @@
               const dateLabel = date ? date.toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"}) : "Data a definir";
               const cover = thumb ? <img src={thumb} alt="" /> : <span aria-hidden="true">{project.initials}</span>;
               return (
-              <article className="weekly-card" key={project.title}>
+              <article className="weekly-card" key={project.key}>
                 {video && !video.posted
                   ? <a className={"weekly-cover " + project.tone} href={"#project-" + video.id} aria-label={"Ir ao projeto " + project.title}>{cover}</a>
                   : <div className={"weekly-cover " + project.tone}>{cover}</div>}
@@ -1396,18 +1416,20 @@
               <p className="weekly-date">Vaga reservada · sem data</p>
             </article>}
           </div>
-          {!cards.length && <p className="weekly-summary">Nenhum vídeo nesta semana.</p>}
-          {week === "2026-12-14" && !byEditor && <div className="production-ahead">
-            <h2>Produção antecipada</h2>
+          {byEditor && !editors.length && <p className="weekly-empty">Nenhum editor atribuído aos projetos desta semana.</p>}
+          {!byEditor && !cards.length && !openSlot && <p className="weekly-empty">Nenhum vídeo nesta semana.</p>}
+          {week === "2026-12-14" && <details className="production-ahead">
+            <summary>Produção antecipada</summary>
             {WEEK_PROJECTS.filter(project => ["pizza", "juninho-neymar"].includes(project.key)).map(project => {
               const video = videos.find(item => item.planKey === project.key && !item.posted);
               return <div key={project.key}>
-                {video ? <a href={"#project-" + video.id}>{project.title}</a> : <strong>{project.title}</strong>}
+                {video ? <a href={"#project-" + video.id}>{agendaTitle(video, project.title)}</a> : <strong>{project.title}</strong>}
                 <span>{project.assignments.map(([role, editor]) => role === "Intro" ? "Intro · " + editor : "Edição · " + editor).join(" / ")}</span>
               </div>;
             })}
-          </div>}
+          </details>}
           {editorial && <CapacityPlanner key={week} videos={videos} week={week} projects={editorialProjects} />}
+          </div>
         </section>
       );
     }
@@ -1722,25 +1744,25 @@
       function toggleProcess(id, key) {
         playSound("toggle");
         setVideos((prev) =>
-          prev.map((v) => (v.id === id ? { ...v, [key]: !v[key] } : v))
+          prev.map((v) => (v.id === id ? { ...v, [key]: !isProductionStepComplete(v,key) } : v))
         );
       }
 
-      function noteUpload(id, kind, message) {
-        setUploadNotes(prev => ({...prev, [id]: {kind, message}}));
+      function noteUpload(id, kind, message, source) {
+        setUploadNotes(prev => ({...prev, [id]: {kind, message, source}}));
       }
 
-      async function stageUpload(id, prepare) {
+      async function stageUpload(id, prepare, source = "thumbs") {
         if (uploadingRef.current.has(id)) return;
         uploadingRef.current.add(id);
-        noteUpload(id, "processing", "Preparando arquivos…");
+        noteUpload(id, "processing", "Preparando arquivos…", source);
         try {
           const patch = await prepare();
           setCloudStatus("saving");
           setVideos(prev => prev.map(video => video.id === id ? patch(video) : video));
-          noteUpload(id, "queued", "Arquivos prontos para sincronizar.");
+          noteUpload(id, "queued", "Arquivos prontos para sincronizar.", source);
         } catch (error) {
-          noteUpload(id, "error", error.message || "Não foi possível ler o arquivo.");
+          noteUpload(id, "error", error.message || "Não foi possível ler o arquivo.", source);
         } finally {
           uploadingRef.current.delete(id);
         }
@@ -1770,16 +1792,30 @@
       function importScript(id, file) {
         if (!file) return;
         return stageUpload(id, async () => {
-          if (file.type !== "application/pdf") throw new Error("Escolha um arquivo PDF.");
+          if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) throw new Error("Escolha um arquivo PDF.");
           if (file.size > 8 * 1024 * 1024) throw new Error("O PDF pode ter até 8 MB.");
+          if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("O arquivo não parece ser um PDF válido.");
           const data = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
             reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(file);
+            reader.readAsDataURL(new Blob([file], {type:"application/pdf"}));
           });
           return video => ({...video, scriptPdf: {name: file.name, data}});
-        });
+        }, "pdf");
+      }
+
+      function pdfImportControl(video) {
+        const label = video.scriptPdf?.data ? "Trocar PDF" : "Importar PDF";
+        return <label className="studio-upload">
+          {label}
+          <input className="sr-only" aria-label={label} type="file" accept="application/pdf,.pdf"
+            disabled={uploadNotes[video.id]?.kind === "processing"}
+            onChange={event => {
+              importScript(video.id, event.currentTarget.files[0]);
+              event.currentTarget.value = "";
+            }} />
+        </label>;
       }
 
       function downloadScript(video) {
@@ -2072,6 +2108,10 @@
 
                   const deliveries = deliveryRows(video);
                   const steps = projectChecklist(video, deliveries);
+                  const upload = uploadNotes[video.id];
+                  const uploadText = upload && (upload.kind !== "queued" ? upload.message :
+                    cloudStatus === "synced" && !pendingSaveRef.current ? "Salvo na nuvem" :
+                      cloudStatus === "offline" ? "Envio pendente · tente sincronizar no topo" : "Enviando para a nuvem…");
                   const completedSteps = steps.filter(step => step.complete).length;
                   const is100Percent = completedSteps === steps.length;
                   const isCurrentWeekPosted = false;
@@ -2193,16 +2233,9 @@
                                 event.currentTarget.value = "";
                               }} />
                             </label>
-                            <label className="studio-upload">
-                              {video.scriptPdf?.data ? "Trocar PDF" : "Upar PDF"}
-                              <input className="sr-only" aria-label={video.scriptPdf?.data ? "Trocar PDF" : "Upar PDF"} type="file" accept="application/pdf" onChange={event => {
-                                importScript(video.id, event.currentTarget.files[0]);
-                                event.currentTarget.value = "";
-                              }} />
-                            </label>
-                            {uploadNotes[video.id] && <span className="compact-upload-status" role="status">
-                              {uploadNotes[video.id].kind !== "queued" ? uploadNotes[video.id].message : cloudStatus === "synced" && !pendingSaveRef.current ? "Salvo na nuvem" : cloudStatus === "offline" ? "Envio pendente · tente sincronizar no topo" : "Enviando para a nuvem…"}
-                            </span>}
+                            {!expandedDetails[video.id] && pdfImportControl(video)}
+                            {upload && (!expandedDetails[video.id] || upload.source !== "pdf") &&
+                              <span className="compact-upload-status" role="status">{uploadText}</span>}
                           </div>
                         </div>}
 
@@ -2214,7 +2247,7 @@
                             <div className="production-checklist">
                               <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{steps.length}</span>
                               <div className="checklist-items">
-                                {steps.filter(step => step.key !== "gravarAudioSim" || !step.complete).map(step => {
+                                {steps.map(step => {
                                   const className = "checklist-item " + (step.complete ? "complete" : "");
                                   if (step.status) return <div className={className} key={step.key}>
                                     <span>{step.label}</span><b>{step.complete ? "✓" : step.status}</b>
@@ -2234,9 +2267,11 @@
                                 <span className="script-panel-name">Nenhum roteiro importado</span>
                               )}
                               <div className="script-panel-actions">
+                                {pdfImportControl(video)}
                                 {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => setReadingScriptId(readingScriptId === video.id ? null : video.id)}>{readingScriptId === video.id ? "Fechar leitura" : "Ler roteiro"}</button>}
                                 {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => downloadScript(video)}>Baixar roteiro</button>}
                               </div>
+                              {upload?.source === "pdf" && <p className="script-panel-name" role="status">{uploadText}</p>}
                               {readingScriptId === video.id && video.scriptPdf?.data && (
                                 <div className="script-reader">
                                   <iframe title={`Leitor do roteiro ${video.scriptPdf.name}`} src={video.scriptPdf.data + "#page=1&zoom=page-fit"} />
