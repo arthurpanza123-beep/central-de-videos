@@ -418,8 +418,8 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=13" />
-  <script src="./production-planning.js?v=1"></script>
+  <link rel="stylesheet" href="./studio.css?v=14" />
+  <script src="./production-planning.js?v=2"></script>
 </head>
 <body>
   <div id="root"></div>
@@ -1209,9 +1209,14 @@
     }
 
     function FinancialPlanner() {
-      const key = STORAGE_KEY + "_production_finance";
+      const key = STORAGE_KEY + "_production_finance_weekly";
       const [input, setInput] = useState(() => {
-        try { return {rpm:"6", ...JSON.parse(localStorage.getItem(key))}; }
+        try {
+          const saved = JSON.parse(localStorage.getItem(key));
+          if (saved) return {rpm:"6", ...saved};
+          const previous = JSON.parse(localStorage.getItem(STORAGE_KEY + "_production_finance"));
+          return {rpm:previous?.rpm ?? "6", previous:previous?.previous ?? ""};
+        }
         catch { return {rpm:"6"}; }
       });
       useEffect(() => { try { localStorage.setItem(key,JSON.stringify(input)); } catch {} }, [input]);
@@ -1225,18 +1230,17 @@
         }} /></label>;
       return <details className="capacity-planner financial-planner">
         <summary>Planejamento financeiro</summary>
-        <p>Os valores ficam salvos neste navegador. Preencha os cachês para calcular o custo do modelo semanal.</p>
+        <p>Use o cachê fixo da semana de cada pessoa, incluindo as intros que já fazem parte do combinado. Os valores ficam salvos neste navegador.</p>
         <div className="capacity-fields">
           {planning.currencies.map(([name,label]) => field(name,label + " (R$)"))}
           {field("previous","Custo semanal anterior (R$)")}{field("rpm","RPM do canal (R$)")}
         </div>
-        <label className="finance-reserve"><input type="checkbox" checked={Boolean(input.useTales)}
-          onChange={event => setInput({...input,useTales:event.currentTarget.checked})} /> Incluir uma demanda eventual do Tales no custo semanal</label>
+        {result.missingLuiz && <p>Cachê do Luiz a informar. Os totais abaixo cobrem os valores informados.</p>}
         <dl className="finance-results" aria-live="polite">
-          <div><dt>Custo semanal novo</dt><dd>{money(result.weekly)}</dd></div>
+          <div><dt>{result.missingLuiz ? "Custo semanal informado" : "Custo semanal novo"}</dt><dd>{money(result.weekly)}</dd></div>
           <div><dt>Custo a cada quatro semanas</dt><dd>{money(result.fourWeeks)}</dd></div>
           <div><dt>Média por documentário PANZA</dt><dd>{money(result.averagePanza)}</dd></div>
-          <div><dt>Média por especial FALSO 9</dt><dd>{money(result.averageFalso9)}</dd></div>
+          <div><dt>{result.missingLuiz ? "Custo parcial por especial FALSO 9" : "Média por especial FALSO 9"}</dt><dd>{money(result.averageFalso9)}</dd></div>
           <div><dt>Custo semanal anterior</dt><dd>{money(result.previous)}</dd></div>
           <div><dt>Diferença semanal · novo menos anterior</dt><dd>{money(result.difference)}</dd></div>
           <div><dt>Visualizações para cobrir a semana</dt><dd>{result.views == null ? "A calcular" : result.views.toLocaleString("pt-BR")}</dd></div>
@@ -1244,12 +1248,11 @@
       </details>;
     }
 
-    function DeliveryPanel({video, reviewOnly = false, onSave}) {
+    function DeliveryPanel({video, onSave}) {
       const rows = deliveryRows(video);
-      const historical = reviewOnly ? [] : planning.historicalRows(video);
+      const historical = planning.historicalRows(video);
       const [editing, setEditing] = useState(null);
       const [error, setError] = useState("");
-      const visible = reviewOnly ? rows.filter(item => item.status === "review") : rows;
       const labels = {pending:"Pendente", review:"Para conferir", approved:"Conferida", adjust:"Ajuste pedido"};
       function openEditor(item) {
         setEditing({...item, role:planning.roleFor(item), url:item.url || "", note:item.note || ""});
@@ -1276,9 +1279,9 @@
       return <div className="delivery-panel">
         <div className="delivery-heading">
           <div><h3>Entregas dos editores</h3><p>{rows.length ? deliveryProgress(rows) : "Nenhuma entrega cadastrada."}</p></div>
-          {!reviewOnly && <button type="button" className="studio-upload" onClick={() => openEditor({editor:"", task:"", role:"other"})}>Adicionar etapa de editor</button>}
+          <button type="button" className="studio-upload" onClick={() => openEditor({editor:"", task:"", role:"other"})}>Adicionar etapa de editor</button>
         </div>
-        {visible.map(item => <div className="delivery-row" key={item.id}>
+        {rows.map(item => <div className="delivery-row" key={item.id}>
           <div>
             <EditorName name={item.editor} /> <span>· {item.task}{item.share != null && ` · ${item.share}%`}</span>
             {item.note && <p>{item.note}</p>}
@@ -1286,12 +1289,13 @@
           </div>
           <div className="delivery-actions">
             <span className="delivery-status" data-state={item.status}>{labels[item.status]}</span>
-            {reviewOnly ? <>
+            {item.status === "review" && <>
               <button type="button" className="studio-upload" onClick={() => onSave({...item,status:"approved"})}>Conferido ✓</button>
               <button type="button" className="studio-upload" onClick={() => onSave({...item,status:"adjust"})}>Pedir ajuste</button>
-            </> : <button type="button" className="studio-upload" onClick={() => openEditor(item)}>
+            </>}
+            <button type="button" className="studio-upload" onClick={() => openEditor(item)}>
               {item.status === "pending" || item.status === "adjust" ? "Marcar entrega" : "Editar entrega"}
-            </button>}
+            </button>
           </div>
         </div>)}
         {editing && <form className="delivery-form" onSubmit={submit}>
@@ -1434,8 +1438,7 @@
           <span aria-hidden="true" className={"weekly-monogram " + editor.tone}>{editor.name.slice(0,2).toUpperCase()}</span>
           <h2><EditorName name={editor.name} /></h2>
         </div>
-        {editor.reserve && <p className="editor-load">{editor.tasks.length ? "Reserva acionada" : "Disponível como reserva"}</p>}
-        {!editor.reserve && (editor.edition || editor.intro) > 0 && <>
+        {(editor.edition || editor.intro) > 0 && <>
           <div className="editor-capacity">
             {(editor.edition > 0 || load > 0) && <span>{amount(load)}/{editor.edition} {editionLabel}</span>}
             {(editor.intro > 0 || intros > 0) && <span>{intros}/{editor.intro} {editor.intro === 1 ? "intro" : "intros"}</span>}
@@ -2118,8 +2121,7 @@
         .filter((v) => v.posted)
         .sort((a, b) => (b.postedAt || 0) - (a.postedAt || 0));
 
-      const toReview = activeVideos.filter(video => deliveryRows(video).some(item => item.status === "review"));
-      const displayedVideos = activeTab === "producao" ? activeVideos : activeTab === "conferir" ? toReview : postedVideos;
+      const displayedVideos = activeTab === "producao" ? activeVideos : postedVideos;
       function saveDelivery(id, item) {
         setVideos(prev => prev.map(video => video.id === id
           ? {...video, deliveryReviews:{...video.deliveryReviews, [item.id]:item}} : video));
@@ -2192,11 +2194,6 @@
                     {postedVideos.length}
                   </span>
                 </button>
-                <button type="button" onClick={() => setActiveTab("conferir")}
-                  aria-current={activeTab === "conferir" ? "page" : undefined}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-black">
-                  <span>Conferir</span><span className="text-[10px] px-1.5 rounded-full">{toReview.length}</span>
-                </button>
               </nav>
 
               {/* Right: Novo Projeto */}
@@ -2255,15 +2252,15 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
             {activeTab === "producao" && <WeeklyPlan videos={videos} onPlan={addNewVideo} />}
-            <datalist id="production-editors">{WEEK_EDITORS.map(editor => <option key={editor.name} value={editor.name}>{editor.reserve ? "Reserva" : editor.name}</option>)}</datalist>
-            <div className="workspace-heading">{activeTab === "producao" ? <h2>Em produção</h2> : <h1>{activeTab === "conferir" ? "Conferir entregas" : "Postados"}</h1>}<span>{displayedVideos.length} projetos</span></div>
+            <datalist id="production-editors">{WEEK_EDITORS.map(editor => <option key={editor.name} value={editor.name} />)}</datalist>
+            <div className="workspace-heading">{activeTab === "producao" ? <h2>Em produção</h2> : <h1>Postados</h1>}<span>{displayedVideos.length} projetos</span></div>
             {displayedVideos.length === 0 ? (
               <div className="studio-empty text-center py-24 rounded-2xl border p-8 max-w-xl mx-auto my-12">
                 <span className="text-4xl block mb-3 opacity-60">🎬</span>
                 <p className="text-zinc-500 text-sm mb-4 font-semibold">
                   {activeTab === "producao"
                     ? "Nenhum vídeo em produção no momento."
-                    : activeTab === "conferir" ? "Nenhuma entrega aguardando conferência." : "Nenhum vídeo marcado como postado."}
+                    : "Nenhum vídeo marcado como postado."}
                 </p>
                 {activeTab === "producao" && (
                   <button
@@ -2277,13 +2274,6 @@
             ) : (
               <div className="studio-projects">
                 {displayedVideos.map((video) => {
-                  if (activeTab === "conferir") return <section className="review-project" key={video.id}>
-                    <div className="review-project-head">
-                      <div className="compact-cover">{projectCover(video) && <img src={projectCover(video)} alt="" />}</div>
-                      <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
-                    </div>
-                    <DeliveryPanel video={video} reviewOnly onSave={item => saveDelivery(video.id, item)} />
-                  </section>;
                   const dayInfo = calculatePostDayInfo(video);
                   const awaitingDate = !video.posted && !getVideoScheduledDate(video);
                   const upcomingPostingDays = getUpcomingPostingDates(6);

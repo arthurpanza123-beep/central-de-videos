@@ -6,8 +6,7 @@
     {name:"Duda", tone:"lilac", edition:1, intro:1},
     {name:"Gabriel", tone:"mint", edition:1, intro:0},
     {name:"Renan", tone:"peach", edition:0, intro:2},
-    {name:"Luiz", tone:"sand", edition:0, intro:1},
-    {name:"Tales", tone:"neutral", edition:0, intro:0, reserve:true}
+    {name:"Luiz", tone:"sand", edition:0, intro:1}
   ];
   const profiles = {
     "panza-01": {label:"PANZA 01", kind:"panza", editor:"Nando", intro:"Renan", narration:"8 a 9 min"},
@@ -31,8 +30,8 @@
   const pending = {key:"panza-pendente-2026-12-21", week:"2026-12-21", title:"Documentário PANZA a definir", initials:"+", tone:"neutral", profile:"panza-03"};
   const projectByKey = new Map([...projects, ...backlog, pending].map(project => [project.key,project]));
   const currencies = [
-    ["nando", "Edição do Nando"], ["duda", "Edição da Duda"], ["introDuda", "Intro da Duda"],
-    ["gabriel", "Especial do Gabriel"], ["renan", "Intro do Renan"], ["luiz", "Intro do Luiz"], ["tales", "Demanda eventual do Tales"]
+    ["nando", "Nando por semana"], ["duda", "Duda por semana"],
+    ["gabriel", "Gabriel por semana"], ["renan", "Renan por semana"], ["luiz", "Luiz por semana"]
   ];
 
   const dayNumber = key => Date.parse(key + "T12:00:00Z") / 86400000;
@@ -58,7 +57,7 @@
     const previous = projectByKey.get(video.planKey)?.previous || [];
     const current = new Set(profileRows(profileFor(video)).map(item => item.id));
     return Object.values(video.deliveryReviews || {}).filter(item =>
-      previous.includes(item.id) || item.archived || (item.standard && !current.has(item.id)));
+      previous.includes(item.id) || formerEditor(item.editor) || item.archived || (item.standard && !current.has(item.id)));
   }
 
   function deliveryRows(video) {
@@ -78,7 +77,12 @@
     return (row.share ?? Number(row.task?.match(/(\d+)%/)?.[1] || 100)) / 100;
   }
 
+  function formerEditor(name) {
+    return /^tal{1,2}es$/i.test(name?.trim() || "");
+  }
+
   function assignmentIssue(video, rows, candidate) {
+    if (formerEditor(candidate.editor)) return "Tales não faz mais parte da equipe ativa.";
     const others = rows.filter(row => row.id !== candidate.id);
     const role = roleFor(candidate);
     if (candidate.editor === "Duda" && ["edition","intro"].includes(role) &&
@@ -114,18 +118,16 @@
 
   function finance(input) {
     const amount = key => input[key] === "" || input[key] == null ? null : Number(input[key]);
-    function sum(keys) {
-      const values = keys.map(amount);
-      return values.some(value => value == null) ? null : values.reduce((total, value) => total + value,0);
-    }
-    const panza = sum(["nando","nando","duda","introDuda","renan","renan"]);
-    const falso9 = sum(["gabriel","luiz"]);
-    const reserve = input.useTales ? amount("tales") : 0;
-    const weekly = panza == null || falso9 == null || reserve == null ? null : panza + falso9 + reserve;
+    const panzaRates = ["nando","duda","renan"].map(amount);
+    const panza = panzaRates.includes(null) ? null : panzaRates.reduce((total,value) => total + value,0);
+    const gabriel = amount("gabriel");
+    const luiz = amount("luiz");
+    const falso9 = gabriel == null ? null : gabriel + (luiz ?? 0);
+    const weekly = panza == null || falso9 == null ? null : panza + falso9;
     const previous = amount("previous");
     const rpm = amount("rpm");
     return {weekly, fourWeeks:weekly == null ? null : weekly * 4, averagePanza:panza == null ? null : panza / 3,
-      averageFalso9:falso9, previous, difference:weekly == null || previous == null ? null : weekly - previous,
+      averageFalso9:falso9, previous, missingLuiz:luiz == null, difference:weekly == null || previous == null ? null : weekly - previous,
       views:weekly != null && rpm > 0 ? Math.ceil(weekly * 1000 / rpm) : null};
   }
 
