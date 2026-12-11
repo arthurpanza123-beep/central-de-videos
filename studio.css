@@ -241,6 +241,7 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .simple-week { background:#f6f8fc; border:1px solid var(--studio-line); border-radius:14px; padding:12px; }
 .simple-week[data-current="true"] { background:#eef1ff; border-color:#bcc9f1; }
 .simple-week-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; font-size:14px; }
+.simple-week-head > span { color:var(--studio-muted); font-size:12px; white-space:nowrap; }
 .simple-week-head p, .simple-day-status { color:var(--studio-muted); font-size:12px; }
 .simple-days { display:grid; grid-template-columns:repeat(auto-fit,minmax(99px,1fr)); gap:7px; }
 .simple-day { min-width:0; padding:5px; background:white; border:1px solid var(--studio-line); border-radius:10px; }

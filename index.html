@@ -418,7 +418,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=6" />
+  <link rel="stylesheet" href="./studio.css?v=7" />
 </head>
 <body>
   <div id="root"></div>
@@ -886,12 +886,19 @@
       const title = target.titles?.find(Boolean);
       const creating = isNew && target.id === video.id;
       const monday = parseDateKey(week);
-      const weekVideos = calendarWeekVideos(videos, week);
-      const drafts = videos.filter(item => !item.posted && item.productionWeek === week && !getVideoScheduledDate(item));
-      const days = Array.from({length:7}, (_, i) => {
-        const date = new Date(monday);
-        date.setDate(monday.getDate() + i);
+      const offsetDate = (start, days) => {
+        const date = new Date(start);
+        date.setDate(start.getDate() + days);
         return date;
+      };
+      const weekBlocks = [monday, offsetDate(monday, 7)].map(start => {
+        const key = localDateKey(start);
+        return {
+          start, key,
+          days:Array.from({length:7}, (_, i) => offsetDate(start, i)),
+          videos:calendarWeekVideos(videos, key),
+          drafts:videos.filter(item => !item.posted && item.productionWeek === key && !getVideoScheduledDate(item))
+        };
       });
       const dateLabel = date => date.toLocaleDateString("pt-BR", {weekday:"long", day:"numeric", month:"long"});
       const selectedDate = parseDateKey(selected);
@@ -941,7 +948,7 @@
         if (!gesture?.moved) return;
         const date = pointerDate(event);
         if (!date || date === getVideoScheduledDate(gesture.item)) return;
-        if (date < today || weekVideos.some(item => item.id !== gesture.item.id && getVideoScheduledDate(item) === date)) {
+        if (date < today || videos.some(item => item.id !== gesture.item.id && getVideoScheduledDate(item) === date)) {
           setError("Escolha um dia livre a partir de hoje.");
           return;
         }
@@ -956,8 +963,8 @@
         <div className="week-navigation">
           <button type="button" className="studio-upload week-arrow" aria-label="Semana anterior" onClick={() => moveWeek(-1)}>‹</button>
           <div className="week-range" aria-live="polite">
-            <strong>{week === currentWeek ? "Esta semana" : "Semana de " + shortDate(week)}</strong>
-            <span>{shortDate(week)} – {shortDate(localDateKey(days[6]))}</span>
+            <strong>Semanas de publicação</strong>
+            <span>{shortDate(week)} – {shortDate(localDateKey(weekBlocks[1].days[6]))}</span>
           </div>
           <button type="button" className="studio-upload week-arrow" aria-label="Próxima semana" onClick={() => moveWeek(1)}>›</button>
         </div>
@@ -965,7 +972,13 @@
           <label>Ir para uma data <input type="date" value={week} onChange={e => chooseWeek(e.currentTarget.value)} /></label>
           {week !== currentWeek && <button type="button" className="studio-upload" onClick={() => chooseWeek(today)}>Voltar para esta semana</button>}
         </div>
-        <section className="simple-week" data-current={week === currentWeek}>
+        <div className="simple-weeks">
+        {weekBlocks.map(({start, key:weekKey, days, videos:weekVideos, drafts}, index) => (
+        <section key={weekKey} className="simple-week" data-current={weekKey === currentWeek}>
+          <div className="simple-week-head">
+            <strong>{weekKey === currentWeek ? "Esta semana" : index === 1 ? "Próxima semana" : "Semana de " + shortDate(weekKey)}</strong>
+            <span>{shortDate(weekKey)} – {shortDate(localDateKey(days[6]))}</span>
+          </div>
           <div className="simple-days seven-days">
             {days.map(date => {
               const key = localDateKey(date);
@@ -979,7 +992,7 @@
                   aria-pressed={selected === key} aria-label={dateLabel(date)}
                   onClick={() => { setSelected(key); setError(""); }}>
                   <span>{date.toLocaleDateString("pt-BR", {weekday:"short"}).replace(".","")}</span>
-                  <strong>{date.getDate()}{date.getMonth() !== monday.getMonth() && "/" + (date.getMonth() + 1)}</strong>
+                  <strong>{date.getDate()}{date.getMonth() !== start.getMonth() && "/" + (date.getMonth() + 1)}</strong>
                 </button>
                 {owners.map(item => {
                   const name = item.titles?.find(Boolean) || "Vídeo sem título";
@@ -999,9 +1012,8 @@
               </div>;
             })}
           </div>
-        </section>
         {drafts.length > 0 && <section className="calendar-drafts" aria-label="Vídeos da semana sem data">
-          <h3>Planejados para esta semana · sem data</h3>
+          <h3>Planejados · sem data</h3>
           <ul>{drafts.map(item => {
             const label = item.titles?.find(Boolean) || "Vídeo sem título";
             const thumb = projectCover(item);
@@ -1013,6 +1025,9 @@
             </li>;
           })}</ul>
         </section>}
+        </section>
+        ))}
+        </div>
         <div className="calendar-foot">
           {error && <p className="calendar-selection" role="alert">{error}</p>}
           <div className="calendar-selection" aria-live="polite">
@@ -1294,7 +1309,10 @@
       const linked = editorial ? WEEK_PROJECTS.map(project => ({
         ...project,
         video: videos.find(item => item.planKey === project.key && item.productionWeek === EDITORIAL_WEEK)
-      })) : [];
+      })).filter(({video}) => {
+        const date = video && getVideoScheduledDate(video);
+        return !date || calendarWeekKey(date) === week;
+      }) : [];
       const assignedIds = new Set(linked.map(project => project.video?.id));
       const cards = [...linked, ...matches.filter(video => !assignedIds.has(video.id)).map(video => ({
         key:video.id, title:video.titles?.find(Boolean) || "Projeto sem título",
@@ -1331,7 +1349,7 @@
                 <span aria-hidden="true" className={"weekly-monogram " + editor.tone}>{editor.name.slice(0, 2).toUpperCase()}</span>
                 <h2>{editor.name}</h2>
                 <p className="editor-load">{editor.load}</p>
-                <dl>{WEEK_PROJECTS.flatMap(project => project.assignments
+                <dl>{linked.flatMap(project => project.assignments
                   .filter(([, ...people]) => people.includes(editor.name))
                   .map(([role]) => (
                     <div key={project.title}>
