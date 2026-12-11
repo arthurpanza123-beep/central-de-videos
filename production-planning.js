@@ -1,0 +1,135 @@
+(() => {
+  const postingTime = "18:45";
+  const goals = {panza:3, falso9:1, total:4, fourWeeks:16};
+  const team = [
+    {name:"Nando", tone:"blue", edition:2, intro:0},
+    {name:"Duda", tone:"lilac", edition:1, intro:1},
+    {name:"Gabriel", tone:"mint", edition:1, intro:0},
+    {name:"Renan", tone:"peach", edition:0, intro:2},
+    {name:"Luiz", tone:"sand", edition:0, intro:1},
+    {name:"Tales", tone:"neutral", edition:0, intro:0, reserve:true}
+  ];
+  const profiles = {
+    "panza-01": {label:"PANZA 01", kind:"panza", editor:"Nando", intro:"Renan", narration:"8 a 9 min"},
+    "panza-02": {label:"PANZA 02", kind:"panza", editor:"Nando", intro:"Duda", narration:"8 a 9 min"},
+    "panza-03": {label:"PANZA 03", kind:"panza", editor:"Duda", intro:"Renan"},
+    "falso-9": {label:"FALSO 9", kind:"falso9", editor:"Gabriel", intro:"Luiz", narration:"10 a 13 min"}
+  };
+  const projects = [
+    {key:"especial-banheiristas", week:"2026-12-14", title:"Especial Banheiristas — 10 Milhões", initials:"10", tone:"mint"},
+    {key:"vozinha", week:"2026-12-14", title:"Reversão vs Vozinha", initials:"VO", tone:"lilac", profile:"panza-03"},
+    {key:"nivel-profissional", week:"2026-12-14", title:"Banheiristas — Nível Profissional", initials:"NP", tone:"blue", profile:"panza-02", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
+    {key:"collab-falso-9", week:"2026-12-14", title:"Caio vs Vitor — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
+    {key:"pizza", week:"2026-12-21", title:"Banheiristas — Desafio da Pizza", initials:"PI", tone:"blue", profile:"panza-01"},
+    {key:"juninho-neymar", week:"2026-12-21", title:"Juninho vs Neymar", initials:"JN", tone:"blue", profile:"panza-02", previous:["Edição completa:Tales"]},
+    {key:"juninho-vitor-f9", week:"2026-12-21", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 60%:Nando", "Edição · 40%:Tales"], note:"Panza defende Vitor e João defende Juninho."}
+  ];
+  const backlog = [
+    {key:"loud-banheiristas-f9", title:"LOUD vs Banheiristas", profile:"falso-9"},
+    {key:"goleiro-ze-wilson-f9", title:"Goleiro Zé vs Wilson", profile:"falso-9"}
+  ];
+  const pending = {key:"panza-pendente-2026-12-21", week:"2026-12-21", title:"Documentário PANZA a definir", initials:"+", tone:"neutral", profile:"panza-03"};
+  const projectByKey = new Map([...projects, ...backlog, pending].map(project => [project.key,project]));
+  const currencies = [
+    ["nando", "Edição do Nando"], ["duda", "Edição da Duda"], ["introDuda", "Intro da Duda"],
+    ["gabriel", "Especial do Gabriel"], ["renan", "Intro do Renan"], ["luiz", "Intro do Luiz"], ["tales", "Demanda eventual do Tales"]
+  ];
+
+  const dayNumber = key => Date.parse(key + "T12:00:00Z") / 86400000;
+
+  function profileFor(video) {
+    return profiles[video?.productionProfile || projectByKey.get(video?.planKey)?.profile];
+  }
+
+  function kindFor(video) {
+    return profileFor(video)?.kind || (video?.isCollabF9 ? "falso9" : "panza");
+  }
+
+  function profileRows(profile) {
+    if (!profile) return [];
+    const task = profile.kind === "falso9" ? "Edição do especial" : "Edição completa";
+    return [
+      {id:task + ":" + profile.editor, task, editor:profile.editor, role:"edition", share:100, status:"pending", standard:true},
+      {id:"Intro:" + profile.intro, task:"Intro", editor:profile.intro, role:"intro", status:"pending", standard:true}
+    ];
+  }
+
+  function historicalRows(video) {
+    const previous = projectByKey.get(video.planKey)?.previous || [];
+    const current = new Set(profileRows(profileFor(video)).map(item => item.id));
+    return Object.values(video.deliveryReviews || {}).filter(item =>
+      previous.includes(item.id) || item.archived || (item.standard && !current.has(item.id)));
+  }
+
+  function deliveryRows(video) {
+    const historical = new Set(historicalRows(video).map(item => item.id));
+    const rows = new Map(profileRows(profileFor(video)).map(item => [item.id,item]));
+    Object.values(video.deliveryReviews || {}).forEach(item => {
+      if (!historical.has(item.id)) rows.set(item.id, {...rows.get(item.id), ...item});
+    });
+    return [...rows.values()];
+  }
+
+  function roleFor(row) {
+    return row.role || (/\bintro\b/i.test(row.task) ? "intro" : /edição/i.test(row.task) ? "edition" : "other");
+  }
+
+  function editionShare(row) {
+    return (row.share ?? Number(row.task?.match(/(\d+)%/)?.[1] || 100)) / 100;
+  }
+
+  function assignmentIssue(video, rows, candidate) {
+    const others = rows.filter(row => row.id !== candidate.id);
+    const role = roleFor(candidate);
+    if (candidate.editor === "Duda" && ["edition","intro"].includes(role) &&
+      others.some(row => row.editor === "Duda" && roleFor(row) === (role === "edition" ? "intro" : "edition"))) {
+      return "Duda não pode fazer a intro de um vídeo que também edita.";
+    }
+    if (role === "intro" && candidate.editor === "Renan" && kindFor(video) !== "panza") return "Renan faz intros de documentários do PANZA.";
+    if (role === "intro" && candidate.editor === "Luiz" && kindFor(video) !== "falso9") return "Luiz faz intros dos especiais FALSO 9.";
+    if (role === "edition" && others.filter(row => roleFor(row) === "edition")
+      .reduce((sum,row) => sum + editionShare(row),editionShare(candidate)) > 1.00001) {
+      return "As partes da edição somam mais de 100%. Ajuste a divisão.";
+    }
+    return "";
+  }
+
+  function counts(videos) {
+    const falso9 = videos.filter(video => kindFor(video) === "falso9").length;
+    return {panza:videos.length-falso9, falso9, total:videos.length};
+  }
+
+  function alternatingDays(days, anchor, dayKey) {
+    const origin = dayNumber(anchor || dayKey(days[0]));
+    return days.map(dayKey).filter(key => Math.abs(dayNumber(key) - origin) % 2 === 0);
+  }
+
+  function fourthPostingDay(days, dates, preferred, today) {
+    if (dates.filter(date => date >= days[0] && date <= days.at(-1)).length !== goals.total - 1) return "";
+    const available = days.filter(date => date >= today && !dates.includes(date));
+    const distance = date => Math.min(...dates.map(other => Math.abs(dayNumber(date) - dayNumber(other))));
+    return available.sort((a,b) => Number(preferred.includes(b)) - Number(preferred.includes(a)) ||
+      distance(b) - distance(a) || b.localeCompare(a))[0] || "";
+  }
+
+  function finance(input) {
+    const amount = key => input[key] === "" || input[key] == null ? null : Number(input[key]);
+    function sum(keys) {
+      const values = keys.map(amount);
+      return values.some(value => value == null) ? null : values.reduce((total, value) => total + value,0);
+    }
+    const panza = sum(["nando","nando","duda","introDuda","renan","renan"]);
+    const falso9 = sum(["gabriel","luiz"]);
+    const reserve = input.useTales ? amount("tales") : 0;
+    const weekly = panza == null || falso9 == null || reserve == null ? null : panza + falso9 + reserve;
+    const previous = amount("previous");
+    const rpm = amount("rpm");
+    return {weekly, fourWeeks:weekly == null ? null : weekly * 4, averagePanza:panza == null ? null : panza / 3,
+      averageFalso9:falso9, previous, difference:weekly == null || previous == null ? null : weekly - previous,
+      views:weekly != null && rpm > 0 ? Math.ceil(weekly * 1000 / rpm) : null};
+  }
+
+  globalThis.ProductionPlanning = {postingTime, goals, team, profiles, projects, backlog, pending, projectByKey,
+    currencies, profileFor, kindFor, profileRows, historicalRows, deliveryRows, roleFor, editionShare, assignmentIssue, counts,
+    alternatingDays, fourthPostingDay, finance};
+})();
