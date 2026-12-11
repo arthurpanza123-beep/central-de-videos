@@ -418,7 +418,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=5" />
+  <link rel="stylesheet" href="./studio.css?v=6" />
 </head>
 <body>
   <div id="root"></div>
@@ -848,50 +848,16 @@
     function calendarWeekVideos(videos, weekKey) {
       return videos.filter(video => calendarWeekKey(getVideoScheduledDate(video)) === weekKey);
     }
-    function calendarWeekRows(month, today, videos) {
-      const displayedMonth = localDateKey(month).slice(0, 7);
-      const currentWeek = calendarWeekKey(today);
-      const isCurrentMonth = today.startsWith(displayedMonth);
-      const occupied = new Set(videos
-        .map(getVideoScheduledDate)
-        .filter(date => date.startsWith(displayedMonth))
-        .map(calendarWeekKey));
-      const firstMonday = getWeekMonday(month);
-      return Array.from({length: 6}, (_, week) => {
-        const monday = new Date(firstMonday);
-        monday.setDate(monday.getDate() + week * 7);
-        const dates = [2, 3, 4, 5, 6].map(offset => {
-          const day = new Date(monday);
-          day.setDate(day.getDate() + offset);
-          return day;
-        }).filter(day => day.getMonth() === month.getMonth());
-        const weekKey = localDateKey(monday);
-        const keepWeek = occupied.has(weekKey) || (isCurrentMonth && weekKey === currentWeek) ||
-          dates.some(day => localDateKey(day) >= today);
-        return keepWeek ? monday : null;
-      }).filter(Boolean).sort((left, right) => {
-        if (!isCurrentMonth) return left - right;
-        const priority = date => localDateKey(date) < currentWeek ? 1 : 0;
-        return priority(left) - priority(right) || left - right;
-      });
-    }
-    function hasExtraSlot(weekVideos, enabled) {
-      return enabled || weekVideos.length >= 3 ||
-        weekVideos.some(video => parseDateKey(getVideoScheduledDate(video))?.getDay() === 5);
-    }
     function withScheduledDate(video, dateStr) {
       return { ...video, scheduledDate: dateStr, weekday: parseDateKey(dateStr).getDay(),
         weekOffset: getWeekOffsetFromDate(dateStr), isNextWeek: undefined };
     }
-    function scheduleVideo(items, selected, dateStr, allowExtraWeek = false) {
+    function scheduleVideo(items, selected, dateStr) {
       const date = parseDateKey(dateStr);
       if (!date || dateStr < localDateKey()) throw new Error("Escolha uma data a partir de hoje.");
-      const weekVideos = calendarWeekVideos(items, calendarWeekKey(dateStr));
-      const week = weekVideos.filter(item => item.id !== selected.id);
-      const extra = hasExtraSlot(weekVideos, allowExtraWeek);
-      if (!POSTING_DAYS.has(date.getDay()) && !(extra && date.getDay() === 5)) throw new Error("Libere o vídeo extra para escolher sexta.");
-      if (week.some(item => getVideoScheduledDate(item) === dateStr)) throw new Error("Este dia já tem vídeo. Escolha outro.");
-      if (week.length >= (extra ? 3 : 2)) throw new Error(extra ? "As três vagas estão ocupadas." : "Libere um vídeo extra para esta semana.");
+      if (items.some(item => item.id !== selected.id && getVideoScheduledDate(item) === dateStr)) {
+        throw new Error("Este dia já tem vídeo. Escolha outro.");
+      }
       const updated = withScheduledDate(selected, dateStr);
       const exists = items.some(item => item.id === selected.id);
       return { videos: exists ? items.map(item => item.id === selected.id ? updated : item) : [updated, ...items], moves: [] };
@@ -908,168 +874,155 @@
 
     function PostingCalendar({ videos, video, onSchedule, onCancel, onMoveVideo, isNew = false }) {
       const today = localDateKey();
-      const initial = getVideoScheduledDate(video);
-      const [selected, setSelected] = useState(!isNew && initial >= today ? initial : "");
-      const [month, setMonth] = useState(() => {
-        const date = parseDateKey(initial) || parseDateKey(today);
-        return new Date(date.getFullYear(), date.getMonth(), 1, 12);
-      });
-      const [extraWeeks, setExtraWeeks] = useState(() => {
-        try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY + "_extra_weeks") || "[]")); }
-        catch { return new Set(); }
-      });
+      const currentWeek = calendarWeekKey(today);
+      const [week, setWeek] = useState(() => isNew ? currentWeek :
+        calendarWeekKey(getVideoScheduledDate(video) || video.productionWeek) || currentWeek);
+      const [selected, setSelected] = useState("");
+      const [movingId, setMovingId] = useState(null);
       const [error, setError] = useState("");
-      const drag = useRef(null);
+      const gestureRef = useRef(null);
       const [dropDate, setDropDate] = useState("");
-      useEffect(() => {
-        try { localStorage.setItem(STORAGE_KEY + "_extra_weeks", JSON.stringify([...extraWeeks])); } catch {}
-      }, [extraWeeks]);
+      const target = videos.find(item => item.id === movingId && !item.posted) || video;
+      const title = target.titles?.find(Boolean);
+      const creating = isNew && target.id === video.id;
+      const monday = parseDateKey(week);
+      const weekVideos = calendarWeekVideos(videos, week);
+      const drafts = videos.filter(item => !item.posted && item.productionWeek === week && !getVideoScheduledDate(item));
+      const days = Array.from({length:7}, (_, i) => {
+        const date = new Date(monday);
+        date.setDate(monday.getDate() + i);
+        return date;
+      });
+      const dateLabel = date => date.toLocaleDateString("pt-BR", {weekday:"long", day:"numeric", month:"long"});
+      const selectedDate = parseDateKey(selected);
 
-      const weeks = calendarWeekRows(month, today, videos);
-      const currentYear = parseDateKey(today).getFullYear();
-      const oldestYear = Math.min(currentYear, ...videos.map(item => parseDateKey(getVideoScheduledDate(item))?.getFullYear() ?? currentYear));
-      const newestYear = Math.max(currentYear + 5, month.getFullYear() + 1);
-      const years = Array.from({length:newestYear - oldestYear + 1}, (_, i) => oldestYear + i);
-      const monthNames = Array.from({length:12}, (_, i) => new Date(2026,i,1).toLocaleDateString("pt-BR", {month:"long"}));
-      const previousDisabled = month.getFullYear() === oldestYear && month.getMonth() === 0;
-      function chooseMonth(year, index) {
-        setMonth(new Date(year, index, 1, 12));
+      function chooseWeek(key) {
+        const value = calendarWeekKey(key);
+        if (!value) return;
+        setWeek(value);
         setSelected("");
         setError("");
       }
-      function selectDate(key) {
-        setSelected(key);
+      function moveWeek(delta) {
+        const date = new Date(monday);
+        date.setDate(date.getDate() + delta * 7);
+        chooseWeek(localDateKey(date));
+      }
+      function chooseProject(item) {
+        setMovingId(item.id === video.id ? null : item.id);
+        setSelected("");
         setError("");
       }
-      function getTarget(event) {
+      function saveDate() {
+        try {
+          if (target.id === video.id) onSchedule(selected);
+          else { onMoveVideo(target.id, selected); onCancel?.(); }
+        } catch (problem) { setError(problem.message); }
+      }
+      function pointerDate(event) {
         return document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-posting-date]")?.dataset.postingDate || "";
       }
       function startDrag(event, item) {
         if (!onMoveVideo || event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.closest(".posting-calendar").setPointerCapture(event.pointerId);
-        drag.current = {item, x:event.clientX, y:event.clientY, moved:false};
+        gestureRef.current = {item, x:event.clientX, y:event.clientY, moved:false};
       }
       function trackDrag(event) {
-        if (!drag.current) return;
-        const gesture = drag.current;
-        if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 8) return;
+        const gesture = gestureRef.current;
+        if (!gesture || (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 8)) return;
         gesture.moved = true;
-        setDropDate(getTarget(event));
+        setDropDate(pointerDate(event));
       }
       function endDrag(event) {
-        const gesture = drag.current;
-        if (!gesture) return;
-        drag.current = null;
+        const gesture = gestureRef.current;
+        gestureRef.current = null;
         setDropDate("");
-        const target = getTarget(event);
-        if (!gesture.moved || !target || target === getVideoScheduledDate(gesture.item)) return;
-        try {
-          onMoveVideo(gesture.item.id, target, extraWeeks.has(calendarWeekKey(target)));
-          setError("");
-        } catch (problem) { setError(problem.message); }
+        if (!gesture?.moved) return;
+        const date = pointerDate(event);
+        if (!date || date === getVideoScheduledDate(gesture.item)) return;
+        if (date < today || weekVideos.some(item => item.id !== gesture.item.id && getVideoScheduledDate(item) === date)) {
+          setError("Escolha um dia livre a partir de hoje.");
+          return;
+        }
+        chooseProject(gesture.item);
+        setSelected(date);
       }
-      const selectedDate = parseDateKey(selected);
-      const allowExtraWeek = extraWeeks.has(calendarWeekKey(selected));
-      let selectionNotice = "";
-      if (selected && (isNew || selected !== initial)) {
-        try { scheduleVideo(videos, video, selected, allowExtraWeek); }
-        catch (problem) { selectionNotice = problem.message; }
-      }
+
       return <div className="posting-calendar visual-calendar simple-calendar"
         onPointerMove={trackDrag} onPointerUp={endDrag}
-        onPointerCancel={() => { drag.current = null; setDropDate(""); }}>
+        onPointerCancel={() => { gestureRef.current = null; setDropDate(""); }}>
         {isNew && <div className="calendar-heading"><h3>Agendar vídeo</h3></div>}
-        <div className="calendar-month">
-          <button type="button" aria-label="Mês anterior" disabled={previousDisabled}
-            onClick={() => chooseMonth(month.getFullYear(), month.getMonth() - 1)}>‹</button>
-          <div className="calendar-month-selects">
-            <select aria-label="Mês de publicação" value={month.getMonth()} onChange={e => chooseMonth(month.getFullYear(), Number(e.currentTarget.value))}>
-              {monthNames.map((name,i) => <option key={name} value={i}>{name}</option>)}
-            </select>
-            <select aria-label="Ano de publicação" value={month.getFullYear()} onChange={e => chooseMonth(Number(e.currentTarget.value), month.getMonth())}>
-              {years.map(year => <option key={year}>{year}</option>)}
-            </select>
+        <div className="week-navigation">
+          <button type="button" className="studio-upload week-arrow" aria-label="Semana anterior" onClick={() => moveWeek(-1)}>‹</button>
+          <div className="week-range" aria-live="polite">
+            <strong>{week === currentWeek ? "Esta semana" : "Semana de " + shortDate(week)}</strong>
+            <span>{shortDate(week)} – {shortDate(localDateKey(days[6]))}</span>
           </div>
-          <button type="button" aria-label="Próximo mês" onClick={() => chooseMonth(month.getFullYear(), month.getMonth() + 1)}>›</button>
+          <button type="button" className="studio-upload week-arrow" aria-label="Próxima semana" onClick={() => moveWeek(1)}>›</button>
         </div>
-        <div className="simple-weeks">
-          {weeks.map(monday => {
-            const weekKey = localDateKey(monday);
-            const weekVideos = calendarWeekVideos(videos, weekKey);
-            const forced = hasExtraSlot(weekVideos, false);
-            const extra = forced || extraWeeks.has(weekKey);
-            const capacity = extra ? 3 : 2;
-            const usedByOthers = weekVideos.filter(item => item.id !== video.id).length;
-            const sunday = new Date(monday);
-            sunday.setDate(sunday.getDate() + 6);
-            const past = localDateKey(sunday) < today;
-            const days = Array.from({length:7}, (_, i) => {
-              const date = new Date(monday);
-              date.setDate(monday.getDate() + i);
-              return date;
-            }).filter(date => {
-              const day = date.getDay();
-              return POSTING_DAYS.has(day) || day === 5 && extra ||
-                weekVideos.some(item => getVideoScheduledDate(item) === localDateKey(date));
-            });
-            return <section className="simple-week" key={weekKey} data-current={weekKey === calendarWeekKey(today)}>
-              <div className="simple-week-head">
-                <div><strong>{weekKey === calendarWeekKey(today) ? "Esta semana" : shortDate(weekKey) + " – " + shortDate(localDateKey(sunday))}</strong>
-                  <p>{weekVideos.length}/{capacity} vagas {past ? "· Histórico" : "preenchidas"}</p>
-                </div>
-                {!past && !forced && <button type="button" className="studio-upload" aria-pressed={extra}
-                  onClick={() => {
-                    const next = new Set(extraWeeks);
-                    if (extra) next.delete(weekKey); else next.add(weekKey);
-                    if (extra && calendarWeekKey(selected) === weekKey && selectedDate?.getDay() === 5) selectDate("");
-                    setExtraWeeks(next);
-                  }}>{extra ? "3ª vaga ativa" : "Liberar 3ª vaga"}</button>}
-              </div>
-              <div className="simple-days">
-                {days.map(date => {
-                  const key = localDateKey(date);
-                  const owners = weekVideos.filter(item => getVideoScheduledDate(item) === key);
-                  const mine = owners.some(item => item.id === video.id);
-                  const canPost = POSTING_DAYS.has(date.getDay()) || (extra && date.getDay() === 5);
-                  const disabled = key < today || !canPost || owners.some(item => item.id !== video.id) || usedByOthers >= capacity;
-                  return <div key={key} className="simple-day" data-chosen={selected === key}
-                    data-drop={dropDate === key} data-posting-date={key}>
-                    <button type="button" className="simple-day-button" disabled={disabled}
-                      aria-pressed={selected === key} onClick={() => selectDate(key)}
-                      aria-label={date.toLocaleDateString("pt-BR", {weekday:"long", day:"numeric", month:"long"})}>
-                      <span>{date.toLocaleDateString("pt-BR", {weekday:"short"}).replace(".","")}</span>
-                      <strong>{date.getDate()}{date.getMonth() !== month.getMonth() && "/" + (date.getMonth() + 1)}</strong>
-                    </button>
-                    {owners.map(item => {
-                      const title = item.titles?.find(Boolean) || "Vídeo sem título";
-                      const thumb = projectCover(item);
-                      return <div key={item.id} className={"simple-calendar-card" + (item.posted ? "" : " can-drag")}
-                        onPointerDown={item.posted ? undefined : event => startDrag(event, item)}>
-                        {thumb && <img src={thumb} alt="" draggable="false" />}
-                        <strong>{title}</strong>
-                        <span>{item.posted ? "✓ Postado" : mine ? "Este projeto" : "Agendado"}</span>
-                      </div>;
-                    })}
-                    {!owners.length && <p className="simple-day-status">{key < today ? "Encerrado" : disabled ? "Sem vaga" : "Livre"}</p>}
+        <div className="week-jump">
+          <label>Ir para uma data <input type="date" value={week} onChange={e => chooseWeek(e.currentTarget.value)} /></label>
+          {week !== currentWeek && <button type="button" className="studio-upload" onClick={() => chooseWeek(today)}>Voltar para esta semana</button>}
+        </div>
+        <section className="simple-week" data-current={week === currentWeek}>
+          <div className="simple-days seven-days">
+            {days.map(date => {
+              const key = localDateKey(date);
+              const owners = weekVideos.filter(item => getVideoScheduledDate(item) === key);
+              const occupied = owners.some(item => item.id !== target.id);
+              const previous = getVideoScheduledDate(target) === key && !creating;
+              const disabled = key < today || occupied;
+              return <div key={key} className="simple-day" data-chosen={selected === key}
+                data-drop={dropDate === key} data-posting-date={key}>
+                <button type="button" className="simple-day-button" disabled={disabled}
+                  aria-pressed={selected === key} aria-label={dateLabel(date)}
+                  onClick={() => { setSelected(key); setError(""); }}>
+                  <span>{date.toLocaleDateString("pt-BR", {weekday:"short"}).replace(".","")}</span>
+                  <strong>{date.getDate()}{date.getMonth() !== monday.getMonth() && "/" + (date.getMonth() + 1)}</strong>
+                </button>
+                {owners.map(item => {
+                  const name = item.titles?.find(Boolean) || "Vídeo sem título";
+                  const thumb = projectCover(item);
+                  return <div key={item.id} className="simple-calendar-card">
+                    <div className={item.posted ? "" : "can-drag"}
+                      onPointerDown={item.posted ? undefined : event => startDrag(event, item)}>
+                      {thumb && <img src={thumb} alt="" draggable="false" />}
+                      <strong>{name}</strong>
+                    </div>
+                    <span>{item.posted ? "✓ Postado" : previous && item.id === target.id ? "Data atual" : "Agendado"}</span>
+                    {!item.posted && item.id !== target.id && onMoveVideo &&
+                      <button type="button" className="calendar-move" aria-label={"Mover " + name} onClick={() => chooseProject(item)}>Mover</button>}
                   </div>;
                 })}
-              </div>
-            </section>;
-          })}
-          {!weeks.length && <p className="calendar-selection">Nenhum vídeo neste mês.</p>}
-        </div>
+                {!owners.length && <p className="simple-day-status">{disabled ? "Encerrado" : "Livre"}</p>}
+              </div>;
+            })}
+          </div>
+        </section>
+        {drafts.length > 0 && <section className="calendar-drafts" aria-label="Vídeos da semana sem data">
+          <h3>Planejados para esta semana · sem data</h3>
+          <ul>{drafts.map(item => {
+            const label = item.titles?.find(Boolean) || "Vídeo sem título";
+            const thumb = projectCover(item);
+            return <li key={item.id}>
+              {thumb && <img src={thumb} alt="" />}
+              <span>{label}</span>
+              <button type="button" className="studio-upload" aria-pressed={item.id === target.id}
+                aria-label={"Escolher dia para " + label} onClick={() => chooseProject(item)}>{item.id === target.id ? "Selecionado" : "Escolher dia"}</button>
+            </li>;
+          })}</ul>
+        </section>}
         <div className="calendar-foot">
-          {(error || selectionNotice) && <p className="calendar-selection" role="alert">{error || selectionNotice}</p>}
+          {error && <p className="calendar-selection" role="alert">{error}</p>}
           <div className="calendar-selection" aria-live="polite">
-            {selectedDate ? selectedDate.toLocaleDateString("pt-BR", {weekday:"long",day:"numeric",month:"long"}) : "Escolha um dia livre"}
+            {title && <strong>{title} · </strong>}{selectedDate ? dateLabel(selectedDate) : "Escolha um dia livre"}
           </div>
           <div className="calendar-actions">
             {onCancel && <button type="button" className="schedule-cancel" onClick={onCancel}>Cancelar</button>}
-            <button type="button" className="schedule-confirm" disabled={!selected || Boolean(selectionNotice) || (!isNew && selected === initial)}
-              onClick={() => { try { onSchedule(selected, allowExtraWeek); } catch (problem) { setError(problem.message); } }}>
-              {isNew ? "Agendar vídeo" : "Salvar data"}
-            </button>
+            {movingId && <button type="button" className="schedule-cancel" onClick={() => chooseProject(video)}>Projeto inicial</button>}
+            <button type="button" className="schedule-confirm" disabled={!selected || (!creating && selected === getVideoScheduledDate(target))}
+              onClick={saveDate}>{creating ? "Agendar vídeo" : "Salvar data"}</button>
           </div>
         </div>
       </div>;
@@ -1110,7 +1063,7 @@
                 <button type="button" data-calendar-close aria-label="Fechar calendário" onClick={()=>setOpen(false)}>✕</button>
               </div>
               <PostingCalendar videos={videos} video={video} onMoveVideo={onMoveVideo} onCancel={()=>setOpen(false)}
-              onSchedule={(date, allowExtra)=>{onSchedule(date, allowExtra);setOpen(false);}} />
+              onSchedule={date=>{onSchedule(date);setOpen(false);}} />
             </div>
           </div>,document.body
         )}
@@ -1694,10 +1647,10 @@
         setNewVideo(newV);
       }
 
-      function handleDateChange(id, dateStr, allowExtraWeek = false) {
+      function handleDateChange(id, dateStr) {
         const selected = newVideo?.id === id ? newVideo : videosRef.current.find(v => v.id === id);
         if (!selected) return;
-        const result = scheduleVideo(videosRef.current, selected, dateStr, allowExtraWeek);
+        const result = scheduleVideo(videosRef.current, selected, dateStr);
         playSound("success");
         setVideos(result.videos);
         setScheduleNotice("Vídeo agendado para " + shortDate(dateStr) + (result.moves.length ? ". " + result.moves.length + " vídeo(s) remanejado(s)." : "."));
@@ -1705,11 +1658,11 @@
         setActiveTab("producao");
       }
 
-      function moveCalendarVideo(id, date, allowExtraWeek = false) {
+      function moveCalendarVideo(id, date) {
         const current=videosRef.current;
         const moving=current.find(v=>v.id===id);
-        if(!moving || moving.posted)return;
-        const result=scheduleVideo(current,moving,date,allowExtraWeek);
+        if (!moving || moving.posted) throw new Error("Este projeto não pode mais ser movido.");
+        const result=scheduleVideo(current,moving,date);
         videosRef.current=result.videos;
         setVideos(result.videos);
         setScheduleNotice("Vídeo movido para "+shortDate(date)+".");
@@ -2032,7 +1985,7 @@
             <div className="schedule-dialog" role="dialog" aria-modal="true" aria-label="Agendar novo vídeo"
               onKeyDown={(e) => {if(e.key === "Escape") setNewVideo(null);}}>
               <button autoFocus type="button" className="dialog-close" aria-label="Fechar agendamento" onClick={() => setNewVideo(null)}>✕</button>
-              <PostingCalendar videos={videos} video={newVideo} onMoveVideo={moveCalendarVideo} isNew onCancel={() => setNewVideo(null)} onSchedule={(date, extra) => handleDateChange(newVideo.id, date, extra)} />
+              <PostingCalendar videos={videos} video={newVideo} onMoveVideo={moveCalendarVideo} isNew onCancel={() => setNewVideo(null)} onSchedule={date => handleDateChange(newVideo.id, date)} />
             </div>
           </div>}
           {scheduleNotice && <div className="schedule-notice" role="status"><span>{scheduleNotice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setScheduleNotice("")}>✕</button></div>}
@@ -2212,7 +2165,7 @@
                         {!video.posted && expandedDetails[video.id] && (<>
                           <DeliveryPanel video={video} onSave={item => saveDelivery(video.id, item)} />
                           <div className="settings-panel">
-                            <PublicationDateControl videos={videos} video={video} onSchedule={(date, extra) => handleDateChange(video.id, date, extra)} onMoveVideo={moveCalendarVideo} />
+                            <PublicationDateControl videos={videos} video={video} onSchedule={date => handleDateChange(video.id, date)} onMoveVideo={moveCalendarVideo} />
                             <div className="production-checklist">
                               <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{steps.length}</span>
                               <div className="checklist-items">
