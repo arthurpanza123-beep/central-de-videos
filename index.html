@@ -418,7 +418,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=11" />
+  <link rel="stylesheet" href="./studio.css?v=12" />
 </head>
 <body>
   <div id="root"></div>
@@ -1126,7 +1126,7 @@
     function ProjectCoverProgress({cover, completed, total}) {
       const outline = "M96 2h82a12 12 0 0 1 12 12v80a12 12 0 0 1-12 12H14A12 12 0 0 1 2 94V14A12 12 0 0 1 14 2Z";
       return <div className="project-cover-progress" role="progressbar" aria-label="Etapas de produção"
-        aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed} data-started={completed > 0}>
+        aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}>
         <div className="compact-cover">{cover && <img src={cover} alt="" />}</div>
         <svg viewBox="0 0 192 108" preserveAspectRatio="none" aria-hidden="true">
           <path className="cover-progress-track" d={outline} />
@@ -2230,7 +2230,7 @@
                             </button>
                           </div>
                         </div>
-                        {!video.posted && <div className="compact-project">
+                        {!video.posted && <div className="compact-project" data-started={completedSteps > 0}>
                           <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />
                           <div className="compact-project-info">
                             <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
