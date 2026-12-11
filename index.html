@@ -418,7 +418,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=7" />
+  <link rel="stylesheet" href="./studio.css?v=8" />
 </head>
 <body>
   <div id="root"></div>
@@ -977,7 +977,7 @@
         <section key={weekKey} className="simple-week" data-current={weekKey === currentWeek}>
           <div className="simple-week-head">
             <strong>{weekKey === currentWeek ? "Esta semana" : index === 1 ? "Próxima semana" : "Semana de " + shortDate(weekKey)}</strong>
-            <span>{shortDate(weekKey)} – {shortDate(localDateKey(days[6]))}</span>
+            <span>{shortDate(weekKey)} – {shortDate(localDateKey(days[6]))} · {formatWeekCount(weekVideos)}</span>
           </div>
           <div className="simple-days seven-days">
             {days.map(date => {
@@ -1086,19 +1086,29 @@
     }
 
     const WEEK_PROJECTS = [
-      {key: "pizza", title: "Pizza", initials: "PI", tone: "peach", assignments: [["Edição completa", "Nando"], ["Intro", "Renan"]]},
-      {key: "vozinha", title: "Vozinha", initials: "VO", tone: "mint", assignments: [["Edição completa", "Tales"], ["Intro", "Duda"]]},
-      {key: "juninho-neymar", title: "Juninho vs Neymar", initials: "JN", tone: "lilac", assignments: [["Edição completa", "Duda"], ["Intro", "Renan"]]},
-      {key: "nivel-profissional", title: "Nível Profissional", initials: "NP", tone: "blue", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Duda"]]},
-      {key: "collab-falso-9", title: "Collab Falso 9", initials: "F9", tone: "sand", assignments: [["Edição · 50% cada", "Nando", "Tales"], ["Intro", "Luiz"]]}
+      {week:"2026-12-14", key:"especial-banheiristas", title:"Especial Banheiristas — 10 Milhões", initials:"10", tone:"mint", assignments:[]},
+      {week:"2026-12-14", key:"vozinha", title:"Reversão vs Vozinha", initials:"VO", tone:"lilac", assignments:[["Edição completa","Duda"],["Intro","Renan"]]},
+      {week:"2026-12-14", key:"nivel-profissional", title:"Banheiristas — Nível Profissional", initials:"NP", tone:"blue", assignments:[["Edição · 50% cada","Nando","Tales"],["Intro","Duda"]]},
+      {week:"2026-12-14", key:"collab-falso-9", title:"Caio vs Vitor — Collab F9", initials:"F9", tone:"sand", assignments:[["Edição · 50% cada","Nando","Tales"],["Intro","Luiz"]]},
+      {week:"2026-12-21", key:"pizza", title:"Banheiristas — Desafio da Pizza", initials:"PI", tone:"peach", assignments:[["Edição completa","Nando"],["Intro","Renan"]]},
+      {week:"2026-12-21", key:"juninho-neymar", title:"Juninho vs Neymar", initials:"JN", tone:"mint", assignments:[["Edição completa","Tales"],["Intro","Duda"]]},
+      {week:"2026-12-21", key:"juninho-vitor-f9", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"sand", assignments:[["Edição · 60%","Nando"],["Edição · 40%","Tales"],["Intro","Luiz"]], note:"Panza defende Vitor e João defende Juninho."}
     ];
     const WEEK_EDITORS = [
-      {name: "Nando", load: "Equivalente a 2 vídeos", tone: "blue"},
-      {name: "Tales", load: "Equivalente a 2 vídeos", tone: "mint"},
-      {name: "Duda", load: "1 vídeo + 2 intros", tone: "lilac"},
-      {name: "Renan", load: "2 intros", tone: "peach"},
-      {name: "Luiz", load: "1 intro", tone: "sand"}
+      {name:"Nando", tone:"blue"}, {name:"Tales", tone:"mint"},
+      {name:"Duda", tone:"lilac"}, {name:"Renan", tone:"peach"}, {name:"Luiz", tone:"sand"}
     ];
+    const EDITORIAL_WEEKS = [...new Set(WEEK_PROJECTS.map(project => project.week))];
+    const WEEKLY_GOAL = 4;
+    function formatWeekCount(videos) {
+      const collabs = videos.filter(video => video.isCollabF9 ||
+        ["collab-falso-9", "juninho-vitor-f9"].includes(video.planKey)).length;
+      return `${videos.length}/${WEEKLY_GOAL} vídeos · ${collabs}/1 Collab F9`;
+    }
+    function editingShare(role, people) {
+      const percentage = role.match(/(\d+)%/);
+      return percentage ? Number(percentage[1]) / 100 : 1 / people.length;
+    }
 
     function projectCover(video) {
       const index = projectCoverIndex(video);
@@ -1109,7 +1119,6 @@
       return video?.thumbs?.[video.coverThumb] ? video.coverThumb : video?.thumbs?.findIndex(Boolean);
     }
 
-    const EDITORIAL_WEEK = "2026-12-14";
     function deliveryRows(video) {
       const project = WEEK_PROJECTS.find(item => item.key === video.planKey);
       const planned = (project?.assignments || []).flatMap(([task, ...editors]) => editors.map(editor => ({
@@ -1212,12 +1221,11 @@
       </div>;
     }
 
-    const CAPACITY_KEY = STORAGE_KEY + "_capacity_" + EDITORIAL_WEEK;
-    function planCapacity(videos, available, estimates) {
+    function planCapacity(videos, editorialProjects, available, estimates) {
       const hours = value => value === "" || value == null ? null : Number(value);
       const totals = new Map(WEEK_EDITORS.map(editor => [editor.name, {hours:0, incomplete:false}]));
-      const projects = WEEK_PROJECTS.map((project, index) => {
-        const video = videos.find(item => item.planKey === project.key && item.productionWeek === EDITORIAL_WEEK);
+      const projects = editorialProjects.map((project, index) => {
+        const video = videos.find(item => item.planKey === project.key);
         const date = video ? getVideoScheduledDate(video) : "";
         const tasks = project.assignments
           .filter(([role]) => !video?.posted && !(role === "Intro" && video?.introSim))
@@ -1226,7 +1234,7 @@
             people.forEach(name => {
               const total = totals.get(name);
               if (duration == null) total.incomplete = true;
-              else total.hours += duration / people.length;
+              else total.hours += duration * editingShare(role, people);
             });
             return {role, people, duration};
           });
@@ -1237,10 +1245,11 @@
       return {editors, projects};
     }
 
-    function CapacityPlanner({videos}) {
+    function CapacityPlanner({videos, week, projects}) {
+      const capacityKey = STORAGE_KEY + "_capacity_" + week;
       const [input, setInput] = useState(() => {
         try {
-          const saved = JSON.parse(localStorage.getItem(CAPACITY_KEY));
+          const saved = JSON.parse(localStorage.getItem(capacityKey));
           if (saved?.available && saved?.estimates) return saved;
         } catch {}
         return {available:{}, estimates:{}};
@@ -1248,8 +1257,8 @@
       const [showPlan, setShowPlan] = useState(false);
       const [copyStatus, setCopyStatus] = useState("");
       const {available, estimates} = input;
-      useEffect(() => { try { localStorage.setItem(CAPACITY_KEY, JSON.stringify(input)); } catch {} }, [input]);
-      const result = showPlan ? planCapacity(videos, available, estimates) : null;
+      useEffect(() => { try { localStorage.setItem(capacityKey, JSON.stringify(input)); } catch {} }, [input, capacityKey]);
+      const result = showPlan ? planCapacity(videos, projects, available, estimates) : null;
       const format = value => new Intl.NumberFormat("pt-BR", {maximumFractionDigits:2}).format(value) + " h";
       const field = (label, value, onChange) => <label>{label}<input type="number" min="0" step="any" value={value ?? ""}
         onChange={event => { if (event.currentTarget.value === "" || event.currentTarget.validity.valid) onChange(event.currentTarget.value); }} /></label>;
@@ -1268,7 +1277,7 @@
             setInput(prev => ({...prev, available:{...prev.available, [name]:value}})))}</div>)}
         </div></fieldset>
         <fieldset><legend>Estimativa em horas por vídeo</legend><div className="capacity-estimates">
-          {WEEK_PROJECTS.map(({key,title}) => <div key={key}><strong>{title}</strong>
+          {projects.filter(item => item.assignments.length).map(({key,title}) => <div key={key}><strong>{title}</strong>
             {["edition","intro"].map(part => <div key={part}>{field(part === "edition" ? "Edição total" : "Intro", estimates[key]?.[part], value =>
               setInput(prev => ({...prev, estimates:{...prev.estimates, [key]:{...prev.estimates[key], [part]:value}}})))}</div>)}
           </div>)}
@@ -1299,20 +1308,23 @@
       const currentWeek = localDateKey(currentMonday);
       const nextWeek = localDateKey(nextMonday);
       const [week, setWeek] = useState(currentWeek);
-      const editorial = week === EDITORIAL_WEEK;
+      const editorialProjects = WEEK_PROJECTS.filter(project => project.week === week);
+      const editorial = editorialProjects.length > 0;
       const byEditor = editorial && view === "editors";
       const weekEnd = parseDateKey(week);
       weekEnd.setDate(weekEnd.getDate() + 6);
       const range = shortDate(week) + " – " + shortDate(localDateKey(weekEnd));
       const matches = videos.filter(video => calendarWeekKey(getVideoScheduledDate(video)) === week ||
         (!getVideoScheduledDate(video) && video.productionWeek === week));
-      const linked = editorial ? WEEK_PROJECTS.map(project => ({
+      const linked = editorialProjects.map(project => ({
         ...project,
-        video: videos.find(item => item.planKey === project.key && item.productionWeek === EDITORIAL_WEEK)
+        video: videos.find(item => item.planKey === project.key)
       })).filter(({video}) => {
         const date = video && getVideoScheduledDate(video);
         return !date || calendarWeekKey(date) === week;
-      }) : [];
+      });
+      const scheduled = calendarWeekVideos(videos, week);
+      const openSlot = week === "2026-12-21" && scheduled.length < WEEKLY_GOAL;
       const assignedIds = new Set(linked.map(project => project.video?.id));
       const cards = [...linked, ...matches.filter(video => !assignedIds.has(video.id)).map(video => ({
         key:video.id, title:video.titles?.find(Boolean) || "Projeto sem título",
@@ -1328,14 +1340,14 @@
             <div>
               <p className="studio-kicker"><span aria-hidden="true"></span> {range}</p>
               <h1 id="weekly-title">Agenda da semana</h1>
-              <p className="weekly-summary">{cards.length} {cards.length === 1 ? "vídeo" : "vídeos"}{editorial && " · 5 editores"}</p>
+              <p className="weekly-summary">{formatWeekCount(scheduled)} {openSlot && " · 1 vídeo a definir"}</p>
             </div>
             <div className="weekly-controls">
             <div className="weekly-switch" role="group" aria-label="Semana da agenda">
               <button type="button" aria-pressed={week === currentWeek} onClick={() => setWeek(currentWeek)}>Esta semana</button>
               <button type="button" aria-pressed={week === nextWeek} onClick={() => setWeek(nextWeek)}>Próxima</button>
-              {EDITORIAL_WEEK !== currentWeek && EDITORIAL_WEEK !== nextWeek &&
-                <button type="button" aria-pressed={editorial} onClick={() => setWeek(EDITORIAL_WEEK)}>Plano de edição</button>}
+              {EDITORIAL_WEEKS.filter(key => key !== currentWeek && key !== nextWeek).map(key =>
+                <button type="button" key={key} aria-pressed={week === key} onClick={() => setWeek(key)}>Semana de {shortDate(key)}</button>)}
             </div>
             {editorial && <div className="weekly-switch" role="group" aria-label="Organizar o plano">
               <button type="button" aria-pressed={!byEditor} onClick={() => setView("videos")}>Por vídeo</button>
@@ -1348,7 +1360,6 @@
               <article className="weekly-card" key={editor.name}>
                 <span aria-hidden="true" className={"weekly-monogram " + editor.tone}>{editor.name.slice(0, 2).toUpperCase()}</span>
                 <h2>{editor.name}</h2>
-                <p className="editor-load">{editor.load}</p>
                 <dl>{linked.flatMap(project => project.assignments
                   .filter(([, ...people]) => people.includes(editor.name))
                   .map(([role]) => (
@@ -1370,6 +1381,7 @@
                   : <div className={"weekly-cover " + project.tone}>{cover}</div>}
                 <h2>{project.title}</h2>
                 <p className="weekly-date">{dateLabel}</p>
+                {project.note && <p className="editor-load">{project.note}</p>}
                 {video?.posted ? <p className="weekly-posted">✓ Postado</p> :
                   date && <p className="weekly-date">Agendado</p>}
                 <dl>{project.assignments.map(([role, ...people]) => (
@@ -1378,9 +1390,24 @@
               </article>
               );
             })}
+            {openSlot && !byEditor && <article className="weekly-card weekly-reserved">
+              <span className="weekly-monogram sand" aria-hidden="true">+</span>
+              <h2>Vídeo a definir</h2>
+              <p className="weekly-date">Vaga reservada · sem data</p>
+            </article>}
           </div>
           {!cards.length && <p className="weekly-summary">Nenhum vídeo nesta semana.</p>}
-          {editorial && <CapacityPlanner videos={videos} />}
+          {week === "2026-12-14" && !byEditor && <div className="production-ahead">
+            <h2>Produção antecipada</h2>
+            {WEEK_PROJECTS.filter(project => ["pizza", "juninho-neymar"].includes(project.key)).map(project => {
+              const video = videos.find(item => item.planKey === project.key && !item.posted);
+              return <div key={project.key}>
+                {video ? <a href={"#project-" + video.id}>{project.title}</a> : <strong>{project.title}</strong>}
+                <span>{project.assignments.map(([role, editor]) => role === "Intro" ? "Intro · " + editor : "Edição · " + editor).join(" / ")}</span>
+              </div>;
+            })}
+          </div>}
+          {editorial && <CapacityPlanner key={week} videos={videos} week={week} projects={editorialProjects} />}
         </section>
       );
     }

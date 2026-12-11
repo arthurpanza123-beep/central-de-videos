@@ -88,6 +88,12 @@ body, #root > .studio-shell, .studio-main {
 a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-offset:3px; }
 .studio-projects .production-card { scroll-margin-top:100px; }
 .weekly-card h2 { font-size:17px; font-weight:800; letter-spacing:-.025em; overflow-wrap:anywhere; }
+.weekly-reserved { background:#f7f8ff; border-style:dashed; }
+.production-ahead { display:grid; gap:8px; margin-top:14px; font-size:13px; }
+.production-ahead h2 { font-weight:800; }
+.production-ahead > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; background:white; padding:9px 12px; border:1px solid var(--studio-line); border-radius:9px; }
+.production-ahead a { color:var(--studio-blue); font-weight:800; text-decoration:underline; }
+.production-ahead span { color:var(--studio-muted); }
 .editor-load { color:var(--studio-muted); font-size:12px; margin-top:4px; }
 .weekly-card dl { display:grid; margin-top:12px; }
 .weekly-card dl > div { border-top:1px solid #e9edf4; padding:8px 0 5px; }
@@ -279,6 +285,7 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
   .weekly-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 640px) {
+  .simple-week-head > span { white-space:normal; text-align:right; }
   .studio-header > div { display:grid; grid-template-columns:1fr; }
   .studio-header .studio-nav { width:100%; }
   .weekly-plan { border-radius:18px; }
