@@ -417,7 +417,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=3" />
+  <link rel="stylesheet" href="./studio.css?v=4" />
 </head>
 <body>
   <div id="root"></div>
@@ -1227,20 +1227,138 @@
       {name: "Luiz", load: "1 intro", tone: "sand"}
     ];
 
+    function projectCover(video) {
+      const index = projectCoverIndex(video);
+      return video?.thumbs?.[index] || video?.thumbs?.find(Boolean) || "";
+    }
+
+    function projectCoverIndex(video) {
+      return video?.thumbs?.[video.coverThumb] ? video.coverThumb : video?.thumbs?.findIndex(Boolean);
+    }
+
+    const EDITORIAL_WEEK = "2026-12-14";
+    const CAPACITY_KEY = STORAGE_KEY + "_capacity_" + EDITORIAL_WEEK;
+    function planCapacity(videos, available, estimates) {
+      const hours = value => value === "" || value == null ? null : Number(value);
+      const totals = new Map(WEEK_EDITORS.map(editor => [editor.name, {hours:0, incomplete:false}]));
+      const projects = WEEK_PROJECTS.map((project, index) => {
+        const video = videos.find(item => item.planKey === project.key && item.productionWeek === EDITORIAL_WEEK);
+        const date = video ? getVideoScheduledDate(video) : "";
+        const tasks = project.assignments
+          .filter(([role]) => !video?.posted && !(role === "Intro" && video?.introSim))
+          .map(([role, ...people]) => {
+            const duration = hours(estimates[project.key]?.[role === "Intro" ? "intro" : "edition"]);
+            people.forEach(name => {
+              const total = totals.get(name);
+              if (duration == null) total.incomplete = true;
+              else total.hours += duration / people.length;
+            });
+            return {role, people, duration};
+          });
+        return {title:project.title, date, tasks, index};
+      }).filter(project => project.tasks.length).sort((a,b) =>
+        (a.date || "9999").localeCompare(b.date || "9999") || a.index - b.index);
+      const editors = WEEK_EDITORS.map(({name}) => ({name, available:hours(available[name]), ...totals.get(name)}));
+      return {editors, projects};
+    }
+
+    function CapacityPlanner({videos}) {
+      const [input, setInput] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(CAPACITY_KEY));
+          if (saved?.available && saved?.estimates) return saved;
+        } catch {}
+        return {available:{}, estimates:{}};
+      });
+      const [showPlan, setShowPlan] = useState(false);
+      const [copyStatus, setCopyStatus] = useState("");
+      const {available, estimates} = input;
+      useEffect(() => { try { localStorage.setItem(CAPACITY_KEY, JSON.stringify(input)); } catch {} }, [input]);
+      const result = showPlan ? planCapacity(videos, available, estimates) : null;
+      const format = value => new Intl.NumberFormat("pt-BR", {maximumFractionDigits:2}).format(value) + " h";
+      const field = (label, value, onChange) => <label>{label}<input type="number" min="0" step="any" value={value ?? ""}
+        onChange={event => { if (event.currentTarget.value === "" || event.currentTarget.validity.valid) onChange(event.currentTarget.value); }} /></label>;
+      async function copyPlan() {
+        const brief = JSON.stringify(result, null, 2);
+        try {
+          await navigator.clipboard.writeText("Sugira uma ordem de edição e distribuição para esta semana. Considere as datas, as horas disponíveis, as intros antes do fechamento e os dados que ainda faltam. Não invente estimativas nem altere responsáveis sem apresentar a proposta.\n\n" + brief);
+          setCopyStatus("Plano copiado. Cole no ChatGPT para pedir uma análise.");
+        } catch { setCopyStatus("Não foi possível copiar neste navegador."); }
+      }
+      return <details className="capacity-planner">
+        <summary>Planejar a carga da equipe</summary>
+        <p>Informe as horas disponíveis e a duração das etapas. As sugestões não alteram a agenda.</p>
+        <fieldset><legend>Horas disponíveis por editor</legend><div className="capacity-fields">
+          {WEEK_EDITORS.map(({name}) => <div key={name}>{field(name, available[name], value =>
+            setInput(prev => ({...prev, available:{...prev.available, [name]:value}})))}</div>)}
+        </div></fieldset>
+        <fieldset><legend>Estimativa em horas por vídeo</legend><div className="capacity-estimates">
+          {WEEK_PROJECTS.map(({key,title}) => <div key={key}><strong>{title}</strong>
+            {["edition","intro"].map(part => <div key={part}>{field(part === "edition" ? "Edição total" : "Intro", estimates[key]?.[part], value =>
+              setInput(prev => ({...prev, estimates:{...prev.estimates, [key]:{...prev.estimates[key], [part]:value}}})))}</div>)}
+          </div>)}
+        </div></fieldset>
+        <button type="button" className="studio-upload" onClick={() => setShowPlan(true)}>Sugerir plano</button>
+        {result && <div className="capacity-result" aria-live="polite">
+          <h3>Carga dos editores</h3>
+          <ul>{result.editors.map(editor => <li key={editor.name}><strong>{editor.name}</strong> · {format(editor.hours)}
+            {editor.incomplete ? " estimadas até agora" : " previstas"}
+            {editor.available == null ? " · disponibilidade a informar" : ` de ${format(editor.available)} disponíveis`}
+            {editor.available != null && editor.hours > editor.available && <b> · Acima da capacidade em {format(editor.hours - editor.available)}</b>}
+          </li>)}</ul>
+          <h3>Ordem sugerida</h3>
+          <ol>{result.projects.map(project => <li key={project.title}><strong>{project.title}</strong> · {project.date ? shortDate(project.date) : "sem data"}
+            {project.tasks.some(task => task.role === "Intro") && " · concluir a intro antes do fechamento"}
+          </li>)}</ol>
+          <button type="button" className="studio-upload" onClick={copyPlan}>Copiar plano para o ChatGPT</button>
+          {copyStatus && <p role="status">{copyStatus}</p>}
+        </div>}
+      </details>;
+    }
+
     function WeeklyPlan({videos}) {
       const [view, setView] = useState("videos");
-      const byEditor = view === "editors";
+      const currentMonday = getWeekMonday(new Date());
+      const nextMonday = new Date(currentMonday);
+      nextMonday.setDate(nextMonday.getDate() + 7);
+      const currentWeek = localDateKey(currentMonday);
+      const nextWeek = localDateKey(nextMonday);
+      const [week, setWeek] = useState(currentWeek);
+      const editorial = week === EDITORIAL_WEEK;
+      const byEditor = editorial && view === "editors";
+      const weekEnd = parseDateKey(week);
+      weekEnd.setDate(weekEnd.getDate() + 6);
+      const range = shortDate(week) + " – " + shortDate(localDateKey(weekEnd));
+      const matches = videos.filter(video => calendarWeekKey(getVideoScheduledDate(video)) === week ||
+        (!getVideoScheduledDate(video) && video.productionWeek === week));
+      const linked = editorial ? WEEK_PROJECTS.map(project => ({
+        ...project,
+        video: videos.find(item => item.planKey === project.key && item.productionWeek === EDITORIAL_WEEK)
+      })) : [];
+      const assignedIds = new Set(linked.map(project => project.video?.id));
+      const cards = [...linked, ...matches.filter(video => !assignedIds.has(video.id)).map(video => ({
+        key:video.id, title:video.titles?.find(Boolean) || "Projeto sem título",
+        initials:"▶", tone:"blue", assignments:[], video
+      }))];
       return (
         <section className="weekly-plan" aria-labelledby="weekly-title">
           <div className="weekly-head">
             <div>
-              <p className="studio-kicker"><span aria-hidden="true"></span> 14–20 DE DEZEMBRO</p>
+              <p className="studio-kicker"><span aria-hidden="true"></span> {range}</p>
               <h1 id="weekly-title">Agenda da semana</h1>
-              <p className="weekly-summary">5 vídeos <span aria-hidden="true">·</span> 5 editores</p>
+              <p className="weekly-summary">{cards.length} {cards.length === 1 ? "vídeo" : "vídeos"}{editorial && " · 5 editores"}</p>
             </div>
-            <div className="weekly-switch" role="group" aria-label="Organizar o plano">
+            <div className="weekly-controls">
+            <div className="weekly-switch" role="group" aria-label="Semana da agenda">
+              <button type="button" aria-pressed={week === currentWeek} onClick={() => setWeek(currentWeek)}>Esta semana</button>
+              <button type="button" aria-pressed={week === nextWeek} onClick={() => setWeek(nextWeek)}>Próxima</button>
+              {EDITORIAL_WEEK !== currentWeek && EDITORIAL_WEEK !== nextWeek &&
+                <button type="button" aria-pressed={editorial} onClick={() => setWeek(EDITORIAL_WEEK)}>Plano de edição</button>}
+            </div>
+            {editorial && <div className="weekly-switch" role="group" aria-label="Organizar o plano">
               <button type="button" aria-pressed={!byEditor} onClick={() => setView("videos")}>Por vídeo</button>
               <button type="button" aria-pressed={byEditor} onClick={() => setView("editors")}>Por editor</button>
+            </div>}
             </div>
           </div>
           <div className="weekly-grid">
@@ -1257,9 +1375,11 @@
                     </div>
                   )))}</dl>
               </article>
-            )) : WEEK_PROJECTS.map(project => {
-              const video = videos.find(item => item.planKey === project.key && item.productionWeek === "2026-12-14");
-              const thumb = video?.thumbs?.find(Boolean);
+            )) : cards.map(project => {
+              const {video} = project;
+              const thumb = projectCover(video);
+              const date = parseDateKey(video ? getVideoScheduledDate(video) : "");
+              const dateLabel = date ? date.toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"}) : "Data a definir";
               const cover = thumb ? <img src={thumb} alt="" /> : <span aria-hidden="true">{project.initials}</span>;
               return (
               <article className="weekly-card" key={project.title}>
@@ -1267,6 +1387,8 @@
                   ? <a className={"weekly-cover " + project.tone} href={"#project-" + video.id} aria-label={"Ir ao projeto " + project.title}>{cover}</a>
                   : <div className={"weekly-cover " + project.tone}>{cover}</div>}
                 <h2>{project.title}</h2>
+                <p className="weekly-date">{dateLabel}</p>
+                {video?.posted && <p className="weekly-posted">✓ Postado</p>}
                 <dl>{project.assignments.map(([role, ...people]) => (
                   <div key={role}><dt>{role}</dt><dd>{people.join(" e ")}</dd></div>
                 ))}</dl>
@@ -1274,6 +1396,8 @@
               );
             })}
           </div>
+          {!cards.length && <p className="weekly-summary">Nenhum vídeo nesta semana.</p>}
+          {editorial && <CapacityPlanner videos={videos} />}
         </section>
       );
     }
@@ -1285,6 +1409,8 @@
       const [scheduleNotice, setScheduleNotice] = useState("");
       const [postingId, setPostingId] = useState(null);
       const [expandedDetails, setExpandedDetails] = useState({});
+      const [uploadNotes, setUploadNotes] = useState({});
+      const uploadingRef = useRef(new Set());
       const [readingScriptId, setReadingScriptId] = useState(null);
       const [scriptFullscreenId, setScriptFullscreenId] = useState(null);
       const [loaded, setLoaded] = useState(false);
@@ -1590,33 +1716,60 @@
         );
       }
 
-      async function updateThumb(id, index, file) {
+      function noteUpload(id, kind, message) {
+        setUploadNotes(prev => ({...prev, [id]: {kind, message}}));
+      }
+
+      async function stageUpload(id, prepare) {
+        if (uploadingRef.current.has(id)) return;
+        uploadingRef.current.add(id);
+        noteUpload(id, "processing", "Preparando arquivos…");
         try {
-          const compressed = await compressImage(file);
-          playSound("click");
-          setVideos((prev) =>
-            prev.map((v) => {
-              if (v.id !== id) return v;
-              const newThumbs = [...v.thumbs];
-              newThumbs[index] = compressed;
-              return { ...v, thumbs: newThumbs };
-            })
-          );
-        } catch (e) {
-          console.error("Erro ao processar imagem", e);
+          const patch = await prepare();
+          setCloudStatus("saving");
+          setVideos(prev => prev.map(video => video.id === id ? patch(video) : video));
+          noteUpload(id, "queued", "Arquivos prontos para sincronizar.");
+        } catch (error) {
+          noteUpload(id, "error", error.message || "Não foi possível ler o arquivo.");
+        } finally {
+          uploadingRef.current.delete(id);
         }
       }
 
-      async function importScript(id, file) {
+      function uploadThumbnails(id, files, replaceIndex) {
+        const images = Array.from(files);
+        if (!images.length) return;
+        return stageUpload(id, async () => {
+          const video = videosRef.current.find(item => item.id === id);
+          const slots = replaceIndex === undefined ? [0, 1, 2].filter(index => !video?.thumbs?.[index]) : [replaceIndex];
+          if (images.length > slots.length) throw new Error(`Há ${slots.length} vaga(s) livre(s). Para trocar uma thumb, abra o projeto.`);
+          if (images.some(file => !file.type.startsWith("image/"))) throw new Error("Escolha apenas arquivos de imagem.");
+          const encoded = await Promise.all(images.map(file => compressImage(file)));
+          return current => {
+            const thumbs = [...current.thumbs];
+            slots.slice(0, encoded.length).forEach((slot, i) => { thumbs[slot] = encoded[i]; });
+            return {...current, thumbs};
+          };
+        });
+      }
+
+      function updateThumb(id, index, file) {
+        return uploadThumbnails(id, [file], index);
+      }
+
+      function importScript(id, file) {
         if (!file) return;
-        if (file.type !== "application/pdf") { alert("Escolha um arquivo PDF."); return; }
-        if (file.size > 8 * 1024 * 1024) { alert("Esse PDF é maior que 8 MB. Use um arquivo menor para sincronizar corretamente."); return; }
-        const reader = new FileReader();
-        reader.onload = () => {
-          playSound("click");
-          setVideos((prev) => prev.map((v) => v.id === id ? { ...v, scriptPdf: { name: file.name, data: reader.result } } : v));
-        };
-        reader.readAsDataURL(file);
+        return stageUpload(id, async () => {
+          if (file.type !== "application/pdf") throw new Error("Escolha um arquivo PDF.");
+          if (file.size > 8 * 1024 * 1024) throw new Error("O PDF pode ter até 8 MB.");
+          const data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+          });
+          return video => ({...video, scriptPdf: {name: file.name, data}});
+        });
       }
 
       function downloadScript(video) {
@@ -1927,7 +2080,7 @@
                                   <>
                                     <span className="text-base sm:text-lg font-black text-white uppercase tracking-tight">{dayInfo.weekdayName}</span>
                                     <span className="text-xs font-black text-zinc-200 bg-[#22222a] border border-[#353542] px-2.5 py-1 rounded-lg">{dayInfo.formattedDate}</span>
-                                    <span className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border ${dayInfo.badgeColor}`}>{dayInfo.countdownText}</span>
+                                    {dayInfo.daysUntil <= 0 && <span className="project-urgency" data-late={dayInfo.daysUntil < 0}>{dayInfo.daysUntil === 0 ? "Hoje" : "Atrasado"}</span>}
                                   </>
                                 )}
                               </div>
@@ -1935,6 +2088,7 @@
                                 <button
                                   type="button"
                                   onClick={() => toggleDetails(video.id)}
+                                  aria-expanded={!!expandedDetails[video.id]}
                                   className={`ml-2 px-2.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
                                     expandedDetails[video.id]
                                       ? "bg-white text-black shadow-md"
@@ -1942,7 +2096,7 @@
                                   }`}
                                   title={expandedDetails[video.id] ? "Ocultar configurações" : "Configurar data e status"}
                                 >
-                                  {expandedDetails[video.id] ? "Fechar" : "Configurar"}
+                                  {expandedDetails[video.id] ? "Recolher projeto" : "Abrir projeto"}
                                 </button>
                               )}
                             </div>
@@ -1996,6 +2150,33 @@
                             </button>
                           </div>
                         </div>
+                        {!video.posted && <div className="compact-project">
+                          <div className="compact-cover">{projectCover(video) && <img src={projectCover(video)} alt="" />}</div>
+                          <div className="compact-project-info">
+                            <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
+                            <p>{is100Percent ? "Pronto para postar" : `${completedSteps}/${PRODUCTION_STEPS.length + 1} etapas concluídas`} · {video.thumbs?.filter(Boolean).length || 0}/3 thumbs</p>
+                          </div>
+                          <div className="compact-uploads">
+                            <label className="studio-upload" onDragOver={event => event.preventDefault()}
+                              onDrop={event => { event.preventDefault(); uploadThumbnails(video.id, event.dataTransfer.files); }}>
+                              Adicionar thumbs
+                              <input className="sr-only" aria-label="Adicionar thumbs" type="file" accept="image/*" multiple onChange={event => {
+                                uploadThumbnails(video.id, event.currentTarget.files);
+                                event.currentTarget.value = "";
+                              }} />
+                            </label>
+                            <label className="studio-upload">
+                              {video.scriptPdf?.data ? "Trocar PDF" : "Upar PDF"}
+                              <input className="sr-only" aria-label={video.scriptPdf?.data ? "Trocar PDF" : "Upar PDF"} type="file" accept="application/pdf" onChange={event => {
+                                importScript(video.id, event.currentTarget.files[0]);
+                                event.currentTarget.value = "";
+                              }} />
+                            </label>
+                            {uploadNotes[video.id] && <span className="compact-upload-status" role="status">
+                              {uploadNotes[video.id].kind !== "queued" ? uploadNotes[video.id].message : cloudStatus === "synced" && !pendingSaveRef.current ? "Salvo na nuvem" : cloudStatus === "offline" ? "Envio pendente · tente sincronizar no topo" : "Enviando para a nuvem…"}
+                            </span>}
+                          </div>
+                        </div>}
 
                         {/* Painel Expansível de Configurações (Some quando fechado!) */}
                         {!video.posted && expandedDetails[video.id] && (
@@ -2024,10 +2205,6 @@
                                 <span className="script-panel-name">Nenhum roteiro importado</span>
                               )}
                               <div className="script-panel-actions">
-                                {!video.scriptPdf?.data && <label className="script-import">
-                                  Upar PDF
-                                  <input type="file" accept="application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importScript(video.id, f); e.currentTarget.value = ""; }} />
-                                </label>}
                                 {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => setReadingScriptId(readingScriptId === video.id ? null : video.id)}>{readingScriptId === video.id ? "Fechar leitura" : "Ler roteiro"}</button>}
                                 {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => downloadScript(video)}>Baixar roteiro</button>}
                               </div>
@@ -2042,7 +2219,7 @@
                       </div>
 
                       {/* 3 Variations: 3 Thumbs + 3 BIG TITLES com Separação Nítida */}
-                      <div className="production-options-grid grid grid-cols-1 md:grid-cols-3 gap-[3px] pt-2">
+                      {(video.posted || expandedDetails[video.id]) && <div className="production-options-grid grid grid-cols-1 md:grid-cols-3 gap-[3px] pt-2">
                         {[0, 1, 2].map((idx) => {
                           const thumb = video.thumbs[idx];
                           const title = video.titles[idx];
@@ -2131,6 +2308,11 @@
 
                               {/* LINHA DE SEPARAÇÃO NÍTIDA ENTRE THUMBNAIL E TÍTULO */}
                               <div className="thumb-divider border-t border-[#1c1c24] my-1" />
+                              {!video.posted && thumb && <button type="button" className="studio-upload"
+                                aria-pressed={projectCoverIndex(video) === idx}
+                                onClick={() => setVideos(prev => prev.map(item => item.id === video.id ? {...item, coverThumb:idx} : item))}>
+                                {projectCoverIndex(video) === idx ? "Capa da agenda ✓" : "Usar como capa"}
+                              </button>}
 
                               {/* Title Section com caixa e borda visualmente separadas */}
                               <div className="space-y-2 flex-1 flex flex-col justify-between">
@@ -2151,11 +2333,6 @@
                                   rows={3}
                                   value={title}
                                   onChange={(e) => updateTitle(video.id, idx, e.target.value)}
-                                  onInput={(e) => updateTitle(video.id, idx, e.currentTarget.value)}
-                                  onBlur={(e) => {
-                                    const finalText = e.currentTarget.value.slice(0, 100);
-                                    updateTitle(video.id, idx, finalText);
-                                  }}
                                   maxLength={100}
                                   placeholder={`Título em destaque para a Opção ${idx + 1}...`}
                                   className="title-editor w-full bg-[#131318] hover:bg-[#16161d] focus:bg-[#16161d] border border-[#2b2b36] focus:border-white focus:ring-1 focus:ring-white/20 text-lg sm:text-xl font-black text-white p-4 rounded-xl focus:outline-none resize-none transition leading-snug placeholder:text-zinc-600 placeholder:font-normal shadow-inner"
@@ -2164,7 +2341,7 @@
                             </div>
                           );
                         })}
-                      </div>
+                      </div>}
                     </section>
                   );
                 })}
