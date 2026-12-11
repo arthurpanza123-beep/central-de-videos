@@ -493,8 +493,8 @@
       ["aparecendoSim", "Aparecendo"],
       ["clipesTvSim", "Clipes TV"],
       ["baseClipesSim", "Base clipes"],
-      ["cortarNandoSim", "Cortar Nando"],
-      ["cortarDudaSim", "Cortar Duda"],
+      ["cortarNandoSim", "Corte 1"],
+      ["cortarDudaSim", "Corte 2"],
       ["legendasSim", "Legendas"],
       ["introSim", "Intro"],
       ["sonoraSim", "Sonorização"],
@@ -1158,6 +1158,28 @@
       return `${rows.length - remaining}/${rows.length} entregues · ${remaining} faltam · ${review} a conferir`;
     }
 
+    function projectChecklist(video, deliveries) {
+      const labels = {pending:"Pendente", review:"Para conferir", approved:"Conferida", adjust:"Ajuste pedido"};
+      const normalize = task => task.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const tasks = new Set(deliveries.map(({task}) => normalize(task)));
+      const hasEditing = [...tasks].some(task => /^(edicao|cort[ae])/.test(task));
+      const hasIntro = [...tasks].some(task => /^intro/.test(task));
+      const replace = new Set([
+        ...(hasEditing ? ["cortarNandoSim", "cortarDudaSim"] : []),
+        ...(hasIntro ? ["introSim"] : [])
+      ]);
+      const technical = PRODUCTION_STEPS.filter(([key,label]) => !replace.has(key) && !tasks.has(normalize(label)))
+        .map(([key,label]) => ({key,label,complete:isProductionStepComplete(video,key)}));
+      const assigned = deliveries.map(item => ({
+        key:"delivery-" + item.id,
+        label:item.task + " · " + item.editor,
+        status:labels[item.status] || labels.pending,
+        complete:item.status === "approved"
+      }));
+      const thumbnails = video.thumbs?.filter(Boolean).length || 0;
+      return [...assigned, ...technical, {key:"thumbs", label:"Thumbs", status:thumbnails + "/3", complete:thumbnails === 3}];
+    }
+
     function deliveryLink(value) {
       try {
         const url = new URL(value);
@@ -1177,18 +1199,19 @@
       }
       function submit(event) {
         event.preventDefault();
+        const status = event.nativeEvent.submitter?.value === "pending" ? "pending" : "review";
         const editor = editing.editor.trim(), task = editing.task.trim();
         const url = editing.url.trim();
         if (!editor || !task) { setError("Informe o editor e a etapa."); return; }
         if (url && !deliveryLink(url)) { setError("Use um link que comece com https://."); return; }
         const existing = rows.find(item => item.id === editing.id);
-        onSave({...editing, editor, task, url, status:"review", id:existing?.id || crypto.randomUUID()});
+        onSave({...editing, editor, task, url, status, id:existing?.id || crypto.randomUUID()});
         setEditing(null);
       }
       return <div className="delivery-panel">
         <div className="delivery-heading">
           <div><h3>Entregas dos editores</h3><p>{rows.length ? deliveryProgress(rows) : "Nenhuma entrega cadastrada."}</p></div>
-          {!reviewOnly && <button type="button" className="studio-upload" onClick={() => openEditor({editor:"", task:""})}>Registrar outra entrega</button>}
+          {!reviewOnly && <button type="button" className="studio-upload" onClick={() => openEditor({editor:"", task:""})}>Adicionar etapa de editor</button>}
         </div>
         {visible.map(item => <div className="delivery-row" key={item.id}>
           <div>
@@ -1213,7 +1236,8 @@
           <label>O que foi feito (opcional)<textarea rows={2} value={editing.note} maxLength={800} onChange={e => setEditing({...editing,note:e.target.value})} /></label>
           {error && <p role="alert">{error}</p>}
           <div className="delivery-actions">
-            <button type="submit" className="studio-primary px-3 rounded-lg">Enviar para conferir</button>
+            <button type="submit" value="review" className="studio-primary px-3 rounded-lg">Enviar para conferir</button>
+            <button type="submit" value="pending" className="studio-upload">Salvar como pendente</button>
             <button type="button" className="studio-upload" onClick={() => setEditing(null)}>Cancelar</button>
           </div>
         </form>}
@@ -2049,9 +2073,10 @@
                   const upcomingPostingDays = getUpcomingPostingDates(6);
                   const todayStr = new Date().toISOString().slice(0, 10);
 
-                  const thumbsComplete = Array.isArray(video.thumbs) && video.thumbs.filter(Boolean).length === 3;
-                  const completedSteps = PRODUCTION_STEPS.filter(([key]) => isProductionStepComplete(video, key)).length + (thumbsComplete ? 1 : 0);
-                  const is100Percent = completedSteps === PRODUCTION_STEPS.length + 1;
+                  const deliveries = deliveryRows(video);
+                  const steps = projectChecklist(video, deliveries);
+                  const completedSteps = steps.filter(step => step.complete).length;
+                  const is100Percent = completedSteps === steps.length;
                   const isCurrentWeekPosted = false;
 
                   return (
@@ -2129,10 +2154,10 @@
                                   type="button"
                                   disabled
                                   className="text-xs sm:text-sm font-black px-4 py-2 rounded-xl opacity-40 cursor-not-allowed bg-[#18181b] text-zinc-400 border border-[#27272a] flex items-center gap-2 select-none"
-                                  title={`Marque todas as caixas de produção para liberar (${completedSteps}/${PRODUCTION_STEPS.length + 1} concluídas)`}
+                                  title={`Conclua as etapas de produção e confira as entregas dos editores (${completedSteps}/${steps.length})`}
                                 >
                                   <span>🔒</span>
-                                  <span>Vídeo Postado ({completedSteps}/{PRODUCTION_STEPS.length + 1})</span>
+                                  <span>Vídeo Postado ({completedSteps}/{steps.length})</span>
                                 </button>
                               )
                             ) : (
@@ -2159,8 +2184,8 @@
                           <div className="compact-cover">{projectCover(video) && <img src={projectCover(video)} alt="" />}</div>
                           <div className="compact-project-info">
                             <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
-                            <p>{is100Percent ? "Pronto para postar" : `${completedSteps}/${PRODUCTION_STEPS.length + 1} etapas concluídas`} · {video.thumbs?.filter(Boolean).length || 0}/3 thumbs</p>
-                            {deliveryRows(video).length > 0 && <p>{deliveryProgress(deliveryRows(video))}</p>}
+                            <p>{is100Percent ? "Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`} · {video.thumbs?.filter(Boolean).length || 0}/3 thumbs</p>
+                            {deliveries.length > 0 && <p>{deliveryProgress(deliveries)}</p>}
                           </div>
                           <div className="compact-uploads">
                             <label className="studio-upload" onDragOver={event => event.preventDefault()}
@@ -2190,18 +2215,18 @@
                           <div className="settings-panel">
                             <PublicationDateControl videos={videos} video={video} onSchedule={(date, extra) => handleDateChange(video.id, date, extra)} onMoveVideo={moveCalendarVideo} />
                             <div className="production-checklist">
-                              <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{PRODUCTION_STEPS.length + 1}</span>
+                              <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{steps.length}</span>
                               <div className="checklist-items">
-                                {PRODUCTION_STEPS.filter(([key]) => key !== "gravarAudioSim" || !Boolean(video.gravarAudioSim)).map(([key, label]) => (
-                                  <button key={key} type="button" aria-pressed={isProductionStepComplete(video, key)}
-                                    onClick={() => toggleProcess(video.id, key)}
-                                    className={"checklist-item " + (isProductionStepComplete(video, key) ? "complete" : "")}>
-                                    <span>{label}</span><b>{isProductionStepComplete(video, key) ? "✓" : "○"}</b>
-                                  </button>
-                                ))}
-                                <div className={"checklist-item " + (thumbsComplete ? "complete" : "")}>
-                                  <span>Thumbs</span><b>{thumbsComplete ? "✓" : (video.thumbs?.filter(Boolean).length || 0) + "/3"}</b>
-                                </div>
+                                {steps.filter(step => step.key !== "gravarAudioSim" || !step.complete).map(step => {
+                                  const className = "checklist-item " + (step.complete ? "complete" : "");
+                                  if (step.status) return <div className={className} key={step.key}>
+                                    <span>{step.label}</span><b>{step.complete ? "✓" : step.status}</b>
+                                  </div>;
+                                  return <button type="button" key={step.key} className={className} aria-pressed={step.complete}
+                                    onClick={() => toggleProcess(video.id, step.key)}>
+                                    <span>{step.label}</span><b>{step.complete ? "✓" : "○"}</b>
+                                  </button>;
+                                })}
                               </div>
                             </div>
                             <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
