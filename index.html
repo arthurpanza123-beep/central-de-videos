@@ -2064,6 +2064,11 @@
             </button>
           </div>
           <span className="delivery-legend"><i aria-hidden="true"></i> Entrega fica verde por 2 dias</span>
+          {DEMO_MODE && <button type="button" className="studio-upload" onClick={() => {
+            if (!window.confirm("Resetar o modo teste? As entregas e materiais de teste serão apagados.")) return;
+            try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(SESSION_KEY); } catch {}
+            location.reload();
+          }}>Resetar teste</button>}
         </div>
 
         {!projects.length && <p className="delivery-empty">
@@ -2156,32 +2161,33 @@
                       {isAdmin && item.status === "approved" && <button type="button" className="studio-upload" onClick={() => actions.reopen(video.id,item,session.name)}>Reabrir</button>}
                     </div>
 
-                    {(mine || isAdmin) && <div className="delivery-materials">
+                    {(materials.length > 0 || mine || isAdmin) && <div className="delivery-materials">
                       {materials.map(material => <div className="material-chip" key={material.id}>
                         <span className="material-kind">{material.kind === "pdf" ? "PDF" : material.kind === "audio" ? "ÁUDIO" : "LINK"}</span>
                         <span className="material-name" title={material.name}>{material.name || material.label || "Material"}</span>
                         {material.size ? <small>{formatFileSize(material.size)}</small> : null}
                         {material.kind === "pdf" && material.data && <button type="button" onClick={() => setReading(reading?.material?.id === material.id ? null : {videoId:video.id,material})}>Abrir</button>}
-                        {material.kind === "pdf" && reading?.material?.id === material.id && <button type="button" onClick={() => setReading(null)}>Fechar</button>}
                         {material.kind === "audio" && material.data && <details className="material-audio"><summary>Ouvir</summary><audio controls preload="none" src={material.data} /></details>}
                         {material.kind === "link" && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
-                        <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
+                        {(mine || isAdmin) && <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>}
                       </div>)}
-                      <label className="material-upload">+ Roteiro
-                        <input type="file" accept="application/pdf,.pdf" multiple onChange={event => {
-                          const files = [...event.currentTarget.files];
-                          event.currentTarget.value = "";
-                          actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"pdf"}, files);
-                        }} />
-                      </label>
-                      <label className="material-upload">+ Áudio
-                        <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav" multiple onChange={event => {
-                          const files = [...event.currentTarget.files];
-                          event.currentTarget.value = "";
-                          actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"audio"}, files);
-                        }} />
-                      </label>
-                      <button type="button" className="material-upload" onClick={() => toggleLink(video,item)}>+ Link</button>
+                      {(mine || isAdmin) && <>
+                        <label className="material-upload">+ Roteiro
+                          <input type="file" accept="application/pdf,.pdf" multiple onChange={event => {
+                            const files = [...event.currentTarget.files];
+                            event.currentTarget.value = "";
+                            actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"pdf"}, files);
+                          }} />
+                        </label>
+                        <label className="material-upload">+ Áudio
+                          <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav" multiple onChange={event => {
+                            const files = [...event.currentTarget.files];
+                            event.currentTarget.value = "";
+                            actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"audio"}, files);
+                          }} />
+                        </label>
+                        <button type="button" className="material-upload" onClick={() => toggleLink(video,item)}>+ Link</button>
+                      </>}
                     </div>}
 
                     {linkForm?.videoId === video.id && linkForm?.itemId === item.id && <form className="material-link" onSubmit={event => submitLink(event,video,item)}>
@@ -2358,8 +2364,8 @@
             });
             let outbound = merged;
             // Mantém a nuvem abaixo do limite de 12 MB antes de tentar o envio.
-            if (JSON.stringify(outbound).length > 10.5 * 1024 * 1024) {
-              outbound = await compactCloudThumbnails(outbound, 760, 0.76, true);
+            if (JSON.stringify(outbound).length > 9.5 * 1024 * 1024) {
+              outbound = await compactCloudThumbnails(outbound, 700, 0.74, true);
             }
             let response = await upload(outbound);
             if (response.status === 413) {
@@ -2698,7 +2704,7 @@
         setTimeout(() => {
           setVideos((prev) =>
             prev.map(video => {
-              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null, qrOffPdf:null, qrCameraPdf:null};
+              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null, qrOffPdf:null, qrCameraPdf:null, materials:[]};
               if (video.channel === "jota" && video.jotaProjectId === id) {
                 return {...video, scriptPdf:null, jotaOffPdf:null, jotaCameraPdf:null, jotaAudioUrl:"", jotaZipUrl:""};
               }
@@ -2792,8 +2798,9 @@
           const old = video.deliveryReviews?.[item.id] || {};
           const next = {...old, ...item, ...changes};
           const events = [...(old.events || [])];
-          if (changes.status && changes.status !== old.status) {
-            events.push({status:changes.status, at:Date.now(), by:by || changes.completedBy || changes.approvedBy || "sistema"});
+          const nextStatus = changes.status || item.status;
+          if (nextStatus && nextStatus !== old.status) {
+            events.push({status:nextStatus, at:Date.now(), by:by || changes.completedBy || changes.approvedBy || "sistema"});
           }
           return {...video, deliveryReviews:{...video.deliveryReviews, [item.id]:{...next, events:events.slice(-20)}}};
         }));
@@ -2828,6 +2835,7 @@
           : video));
       }
       function removeMaterial(id, materialId) {
+        if (!window.confirm("Remover este material? Ele também sai da nuvem.")) return;
         playSound("delete");
         setVideos(prev => prev.map(video => video.id === id
           ? {...video, materials:(video.materials || []).filter(material => material.id !== materialId)}
@@ -2838,6 +2846,12 @@
         if (!list.length) return;
         return stageUpload(id, async () => {
           if (list.length > 6) throw new Error("Envie até 6 arquivos por vez.");
+          let currentBytes = 0;
+          try { currentBytes = new Blob([JSON.stringify(videosRef.current)]).size; } catch {}
+          const incomingBytes = list.reduce((sum, file) => sum + file.size * 1.37, 0);
+          if (currentBytes + incomingBytes > 13.5 * 1024 * 1024) {
+            throw new Error("A nuvem está no limite de 12 MB. Remova materiais antigos ou use + Link para este arquivo.");
+          }
           const prepared = [];
           for (const file of list) {
             if (meta.kind === "pdf") {
