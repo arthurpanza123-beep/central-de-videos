@@ -35,6 +35,7 @@
   <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone@7.29.10/babel.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     body {
       background-color: #fff;
@@ -436,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=22" />
+  <link rel="stylesheet" href="./studio.css?v=23" />
   <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -576,6 +577,8 @@
       ? "http://127.0.0.1:8898/"
       : "https://arthurpanza123-beep.github.io/panza-entregas/";
     const DEMO_KEY = STORAGE_KEY + "_demo";
+    const DRIVE_CLIENT_KEY = "panza_drive_client_id";
+    const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
     const FRESH_DELIVERY_MS = 2 * 24 * 60 * 60 * 1000; // entrega fica verde por 2 dias
     const SESSION_KEY = STORAGE_KEY + "_editor_session";
 
@@ -1439,6 +1442,30 @@
       return EDITOR_SITE;
     }
 
+    async function uploadFileToDrive(file, token) {
+      const metadata = {name: file.name, mimeType: file.type || "application/octet-stream"};
+      const form = new FormData();
+      form.append("metadata", new Blob([JSON.stringify(metadata)], {type:"application/json"}));
+      form.append("file", file);
+      const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,webContentLink", {
+        method: "POST",
+        headers: {Authorization: "Bearer " + token},
+        body: form
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error?.message || `Falha no Google Drive (HTTP ${response.status}).`);
+      }
+      const data = await response.json();
+      const permission = await fetch(`https://www.googleapis.com/drive/v3/files/${data.id}/permissions`, {
+        method: "POST",
+        headers: {Authorization: "Bearer " + token, "Content-Type": "application/json"},
+        body: JSON.stringify({role: "reader", type: "anyone"})
+      });
+      if (!permission.ok) throw new Error("Arquivo enviado, mas não foi possível liberar o link público.");
+      return data;
+    }
+
     function EditorName({name}) {
       return <strong className={"editor-name " + (WEEK_EDITORS.find(editor => editor.name === name)?.tone || "neutral")}>{name}</strong>;
     }
@@ -1839,6 +1866,15 @@
       const [driveUrl, setDriveUrl] = useState("");
       const [driveName, setDriveName] = useState("");
       const [driveError, setDriveError] = useState("");
+      const [driveClientId, setDriveClientId] = useState(() => {
+        try { return localStorage.getItem(DRIVE_CLIENT_KEY) || ""; } catch { return ""; }
+      });
+      const [driveClientDraft, setDriveClientDraft] = useState(driveClientId);
+      const [driveToken, setDriveToken] = useState("");
+      const [drivePanel, setDrivePanel] = useState(false);
+      const [driveStatus, setDriveStatus] = useState("");
+      const [driveFile, setDriveFile] = useState(null);
+      const [driveBusy, setDriveBusy] = useState(false);
       const [copied, setCopied] = useState(false);
       const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
       const today = localDateKey();
@@ -1883,12 +1919,72 @@
         setDriveKind("pdf");
         setDriveUrl("");
         setDriveName("");
+        setDriveFile(null);
         setDriveError("");
       }
-      function submitDrive(event, video, item) {
+      function saveDriveClient() {
+        const id = driveClientDraft.trim();
+        if (!id.endsWith(".apps.googleusercontent.com")) { setDriveStatus("Client ID inválido. Ele termina com .apps.googleusercontent.com."); return; }
+        try { localStorage.setItem(DRIVE_CLIENT_KEY, id); } catch {}
+        setDriveClientId(id);
+        setDriveStatus("Client ID salvo. Clique em Conectar Google Drive.");
+        playSound("success");
+      }
+      function connectDrive() {
+        if (!driveClientId) { setDriveStatus("Salve o Client ID primeiro."); return; }
+        if (!window.google?.accounts?.oauth2) { setDriveStatus("O Google ainda está carregando. Tente novamente em instantes."); return; }
+        try {
+          const client = window.google.accounts.oauth2.initTokenClient({
+            client_id: driveClientId,
+            scope: DRIVE_SCOPE,
+            callback: (response) => {
+              if (response?.access_token) {
+                setDriveToken(response.access_token);
+                setDriveStatus("Drive conectado.");
+                setDrivePanel(false);
+                playSound("success");
+              } else {
+                setDriveStatus("Conexão cancelada.");
+              }
+            }
+          });
+          client.requestAccessToken({prompt: "consent"});
+        } catch (error) {
+          setDriveStatus(error.message || "Não foi possível conectar.");
+        }
+      }
+      function disconnectDrive() {
+        setDriveToken("");
+        setDriveStatus("Drive desconectado.");
+      }
+      async function submitDrive(event, video, item) {
         event.preventDefault();
+        if (driveBusy) return;
+        if (driveFile) {
+          if (!driveToken) { setDriveError("Conecte o Google Drive antes de enviar o arquivo, ou cole um link."); return; }
+          setDriveBusy(true);
+          setDriveError("");
+          try {
+            const uploaded = await uploadFileToDrive(driveFile, driveToken);
+            actions.addLink(video.id, {
+              taskId:item.id, editor:item.editor, kind:driveKind,
+              url:uploaded.webViewLink, name:driveName.trim() || driveFile.name,
+              size:driveFile.size, driveId:uploaded.id
+            });
+            setDriveForm(null);
+            setDriveFile(null);
+            setDriveUrl("");
+            setDriveName("");
+            playSound("success");
+          } catch (error) {
+            setDriveError(error.message || "Não foi possível enviar para o Drive.");
+          } finally {
+            setDriveBusy(false);
+          }
+          return;
+        }
         const url = deliveryLink(driveUrl.trim());
-        if (!url) { setDriveError("Cole um link https:// do Google Drive."); return; }
+        if (!url) { setDriveError("Cole um link https:// do Google Drive ou escolha um arquivo."); return; }
         actions.addLink(video.id, {
           taskId:item.id, editor:item.editor, kind:driveKind, url,
           name:driveName.trim() || (driveKind === "pdf" ? "Roteiro (Drive)" : "Áudio (Drive)")
@@ -1896,6 +1992,7 @@
         setDriveForm(null);
         setDriveUrl("");
         setDriveName("");
+        setDriveFile(null);
         setDriveError("");
         playSound("success");
       }
@@ -1908,6 +2005,7 @@
           </div>
           <div className="delivery-session">
             <a className="delivery-login-open" href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
+            <button type="button" className="studio-upload" onClick={() => setDrivePanel(!drivePanel)}>{driveToken ? "Drive conectado" : "Conectar Drive"}</button>
             <button type="button" className="studio-upload" onClick={copyEditorLink}>{copied ? "Link copiado ✓" : "Copiar link"}</button>
             {DEMO_MODE && <button type="button" className="studio-upload" onClick={() => {
               if (!window.confirm("Resetar o modo teste? As entregas e materiais de teste serão apagados.")) return;
@@ -1916,6 +2014,34 @@
             }}>Resetar teste</button>}
           </div>
         </header>
+
+        {drivePanel && <div className="drive-setup">
+          <div className="drive-setup-head">
+            <strong>Google Drive</strong>
+            <button type="button" aria-label="Fechar" onClick={() => setDrivePanel(false)}>✕</button>
+          </div>
+          <p>Envie PDFs e áudios direto para o seu Drive. O arquivo fica com link público para os editores.</p>
+          <label>Client ID do Google
+            <input value={driveClientDraft} onChange={event => setDriveClientDraft(event.currentTarget.value)} placeholder="...apps.googleusercontent.com" />
+          </label>
+          <div className="drive-setup-actions">
+            <button type="button" className="studio-upload" onClick={saveDriveClient}>Salvar Client ID</button>
+            <button type="button" className="studio-primary" onClick={connectDrive} disabled={!driveClientId}>Conectar Google Drive</button>
+            {driveToken && <button type="button" className="studio-upload" onClick={disconnectDrive}>Desconectar</button>}
+          </div>
+          {driveStatus && <p className="drive-status">{driveStatus}</p>}
+          <details className="drive-help">
+            <summary>Como criar o Client ID (uma vez)</summary>
+            <ol>
+              <li>Abra console.cloud.google.com e crie um projeto.</li>
+              <li>Ative a Google Drive API.</li>
+              <li>OAuth consent screen → External → Testing → adicione seu e-mail como test user.</li>
+              <li>Credentials → Create credentials → OAuth client ID → Web application.</li>
+              <li>Authorized JavaScript origins: https://arthurpanza123-beep.github.io</li>
+              <li>Copie o Client ID e cole acima.</li>
+            </ol>
+          </details>
+        </div>}
 
         {!projects.length && <p className="delivery-empty">Nenhuma tarefa ativa. Os editores podem acessar a área deles pelo link acima.</p>}
 
@@ -1987,10 +2113,15 @@
                         <option value="pdf">PDF</option>
                         <option value="audio">Áudio</option>
                       </select>
-                      <input type="url" required placeholder="https://drive.google.com/..." value={driveUrl} onChange={event => setDriveUrl(event.currentTarget.value)} />
+                      <input type="url" placeholder="https://drive.google.com/..." value={driveUrl} onChange={event => setDriveUrl(event.currentTarget.value)} />
                       <input placeholder="Nome (opcional)" maxLength={80} value={driveName} onChange={event => setDriveName(event.currentTarget.value)} />
-                      <button type="submit" className="studio-primary">Salvar link</button>
-                      <button type="button" className="studio-upload" onClick={() => setDriveForm(null)}>Cancelar</button>
+                      <button type="submit" className="studio-primary" disabled={driveBusy}>{driveBusy ? "Enviando..." : "Salvar"}</button>
+                      <button type="button" className="studio-upload" onClick={() => {setDriveForm(null); setDriveFile(null);}}>Cancelar</button>
+                      {driveToken
+                        ? <label className="drive-file">Ou envie um arquivo para o Drive
+                            <input type="file" accept={driveKind === "pdf" ? "application/pdf,.pdf" : "audio/*,.mp3,.m4a,.ogg,.opus,.wav"} onChange={event => setDriveFile(event.currentTarget.files[0] || null)} />
+                          </label>
+                        : <p className="drive-file-hint">Conecte o Drive para enviar arquivo; ou cole o link acima.</p>}
                       {driveError && <p role="alert">{driveError}</p>}
                     </form>}
                   </div>;
