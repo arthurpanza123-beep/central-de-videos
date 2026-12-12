@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=17" />
+  <link rel="stylesheet" href="./studio.css?v=18" />
   <script src="./production-planning.js?v=3"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1445,6 +1445,12 @@
       } catch { return ""; }
     }
 
+    function editorPortalUrl() {
+      const params = new URLSearchParams({entregas:"1"});
+      if (DEMO_MODE) params.set("demo","1");
+      return location.origin + location.pathname + "?" + params.toString();
+    }
+
     function EditorName({name}) {
       return <strong className={"editor-name " + (WEEK_EDITORS.find(editor => editor.name === name)?.tone || "neutral")}>{name}</strong>;
     }
@@ -1992,9 +1998,7 @@
       const taskCount = projects.reduce((sum,project)=>sum+project.items.length,0);
       const pendingCount = entries.filter(({video,item}) => !video.posted && !deliveryIsComplete(item)).length;
       const reviewCount = entries.filter(({video,item}) => !video.posted && item.status === "review").length;
-      const editorParams = new URLSearchParams({entregas:"1"});
-      if (DEMO_MODE) editorParams.set("demo","1");
-      const editorUrl = location.origin + location.pathname + "?" + editorParams.toString();
+      const editorUrl = editorPortalUrl();
 
       async function copyEditorLink() {
         try {
@@ -3115,6 +3119,7 @@
 
               {/* Right: Novo Projeto */}
               <div className="flex items-center gap-2.5">
+                <a className="header-editor-link" href={editorPortalUrl()} target="_blank" rel="noopener noreferrer">Área do editor ↗</a>
                 {/* Indicador de Nuvem / Sincronização PC & Celular */}
                 <button
                   type="button"
