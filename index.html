@@ -2114,7 +2114,7 @@
                         <option value="audio">Áudio</option>
                       </select>
                       <input type="url" placeholder="https://drive.google.com/..." value={driveUrl} onChange={event => setDriveUrl(event.currentTarget.value)} />
-                      <input placeholder="Nome (opcional)" maxLength={80} value={driveName} onChange={event => setDriveName(event.currentTarget.value)} />
+                      <input placeholder="Parte/editor (ex.: Arthur)" maxLength={80} value={driveName} onChange={event => setDriveName(event.currentTarget.value)} />
                       <button type="submit" className="studio-primary" disabled={driveBusy}>{driveBusy ? "Enviando..." : "Salvar"}</button>
                       <button type="button" className="studio-upload" onClick={() => {setDriveForm(null); setDriveFile(null);}}>Cancelar</button>
                       {driveToken
