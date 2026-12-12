@@ -465,7 +465,7 @@
     .jota-stage label { display: flex; gap: 8px; align-items: center; font-size: .85rem; cursor: pointer; }
     .jota-stage input { width: 17px; height: 17px; accent-color: var(--studio-blue); }
     .jota-form label { display: grid; gap: 5px; font-size: .85rem; }
-    .jota-form :is(input,textarea) { width: 100%; padding: 9px; border: 1px solid #bcc7d9; border-radius: 8px; background: #fff; color: var(--studio-ink); color-scheme: light; }
+    .jota-form :is(input,textarea,select) { width: 100%; padding: 9px; border: 1px solid #bcc7d9; border-radius: 8px; background: #fff; color: var(--studio-ink); color-scheme: light; }
     .jota-form [role="alert"] { color: #8a2d22; }
     .jota-action, .jota-tab { padding: 7px 12px; font-size: .78rem; font-weight: 700; border-radius: 8px; }
     .jota-action { border: 1px solid var(--studio-line); }
@@ -488,7 +488,7 @@
       .jota-project > :first-child { width: 100%; max-width: 360px; }
       .jota-project > .studio-upload { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
       .jota-board .jota-dates { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 10px; }
-      .jota-form :is(input,textarea), .monthly-finance form input { font-size: 16px; }
+      .jota-form :is(input,textarea,select), .monthly-finance form input { font-size: 16px; }
       .jota-card .script-reader, .jota-card .script-reader iframe { min-height: 62dvh; height: 62dvh; }
       .studio-shell .weekly-grid:not(.weekly-editors) { grid-template-columns: repeat(2,minmax(0,1fr)); }
       .studio-shell .weekly-card { padding: 10px; overflow-wrap: anywhere; }
@@ -1724,13 +1724,14 @@
       );
     }
 
-    function JotaBoard({videos, loaded, onSave, onToggle, pdfControl, downloadScript, onThumb, uploadNotes, cloudStatus}) {
+    function JotaBoard({videos, projects, loaded, onSave, onToggle, pdfControl, downloadScript, onThumb, uploadNotes, cloudStatus}) {
       const [editing, setEditing] = useState(null);
       const [error, setError] = useState("");
       const [reading, setReading] = useState(null);
       const stages = [["jotaOff", "jotaOffDone", "Narração off", "jotaOffPdf"], ["jotaCamera", "jotaCameraDone", "Narração em câmera", "jotaCameraPdf"]];
       const getPdf = (video, slot) => video[slot] || (slot === "jotaOffPdf" ? video.scriptPdf : null);
-      const missingTotal = videos.reduce((sum,video) => sum + stages.filter(([, , , slot]) => !getPdf(video,slot)?.data).length, 0);
+      const remaining = videos.filter(video => !projects.some(project => project.id === video.jotaProjectId && project.posted));
+      const missingTotal = remaining.reduce((sum,video) => sum + stages.filter(([, , , slot]) => !getPdf(video,slot)?.data).length, 0);
       function countdown(value) {
         if (!parseDateKey(value)) return "";
         const delta = (Date.parse(value) - Date.parse(localDateKey())) / 86400000;
@@ -1771,13 +1772,17 @@
       }
       return <section className="jota-board">
         <div className="jota-hero">
-          <div><h1>Linha de Produção Jota</h1><p>{missingTotal === 1 ? "1 roteiro faltando" : missingTotal + " roteiros faltando"} · {videos.filter(video => !video.jotaDeliveredAt).length} entregas pendentes</p></div>
+          <div><h1>Linha de Produção Jota</h1><p>{missingTotal === 1 ? "1 roteiro faltando" : missingTotal + " roteiros faltando"} · {remaining.filter(video => !video.jotaDeliveredAt).length} entregas pendentes</p></div>
           <button type="button" className="studio-primary jota-action" disabled={!loaded} onClick={() => start({})}>＋ Nova gravação</button>
         </div>
         {editing && <form className="jota-card jota-form" key={editing.id || "new"} onSubmit={submit}>
           <h2>{editing.id ? "Editar gravação" : "Nova gravação"}</h2>
           <label>Título<input name="jotaTitle" defaultValue={editing.jotaTitle} required maxLength={180} autoFocus /></label>
           <div className="jota-grid">
+            <label>Projeto vinculado<select name="jotaProjectId" defaultValue={editing.jotaProjectId || ""}>
+              <option value="">Sem vínculo</option>
+              {projects.filter(project => !project.posted || project.id === editing.jotaProjectId).map(project => <option key={project.id} value={project.id}>{project.titles?.find(Boolean) || "Projeto sem título"} · {project.channel === "quase" ? "Quase Relevantes" : "PANZA/FALSO 9"}</option>)}
+            </select></label>
             <label>Responsável pela gravação<input name="jotaRecorder" defaultValue={editing.jotaRecorder} maxLength={100} /></label>
             <label>Gravação ideal<input name="jotaRecordOn" type="date" defaultValue={editing.jotaRecordOn} /></label>
             <label>Prazo máximo de entrega<input name="recordBy" type="date" defaultValue={editing.recordBy} /></label>
@@ -1797,9 +1802,10 @@
           const delivered = !!video.jotaDeliveredAt;
           const late = !delivered && video.recordBy && video.recordBy < localDateKey();
           const upload = uploadNotes[video.id];
+          const published = projects.some(project => project.id === video.jotaProjectId && project.posted);
           return <article className="jota-card production-card" id={"project-" + video.id} key={video.id}>
             <div className="jota-card-head"><h2>{video.jotaTitle}</h2><span data-status={delivered ? "done" : late ? "late" : "pending"}>
-              {delivered ? "Entregue" : late ? "Entrega em atraso" : recorded === stages.length ? "Gravado" : "Em gravação"}
+              {published ? "Publicado" : delivered ? "Entregue" : late ? "Entrega em atraso" : recorded === stages.length ? "Gravado" : "Em gravação"}
             </span></div>
             <div className="compact-project jota-project" data-started={recorded > 0}>
               <ProjectCoverProgress cover={projectCover(video)} completed={recorded} total={stages.length} />
@@ -1814,6 +1820,7 @@
                 event.currentTarget.value = "";
               }} /></label>
             </div>
+            {published ? <p>Projeto publicado · anexos liberados</p> : <>
             <div className="jota-grid">{stages.map(([key, done, label, slot]) => {
               const pdf = getPdf(video, slot);
               const open = reading?.id === video.id && reading.slot === slot;
@@ -1835,6 +1842,7 @@
               <label><input type="checkbox" checked={delivered} onChange={event => onToggle(video.id, "jotaDeliveredAt", event.target.checked ? Date.now() : null)} /> {delivered ? "Entregue" : "Marcar como entregue"}</label>
             </div>
             {upload && <p role="status">{upload.kind === "queued" && cloudStatus === "synced" ? "Arquivo salvo na nuvem." : upload.message}</p>}
+            </>}
           </article>;
         })}
       </section>;
@@ -2184,7 +2192,7 @@
         try {
           const patch = await prepare();
           setCloudStatus("saving");
-          setVideos(prev => prev.map(video => video.id === id ? patch(video) : video));
+          setVideos(prev => prev.map(video => video.id === id && !video.posted && !prev.some(project => project.id === video.jotaProjectId && project.posted) ? patch(video) : video));
           noteUpload(id, "queued", "Arquivos prontos para sincronizar.", source);
         } catch (error) {
           noteUpload(id, "error", error.message || "Não foi possível ler o arquivo.", source);
@@ -2304,7 +2312,13 @@
         setPostingId(id);
         setTimeout(() => {
           setVideos((prev) =>
-            prev.map((v) => (v.id === id ? { ...v, posted: true, postedAt: Date.now() } : v))
+            prev.map(video => {
+              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null};
+              if (video.channel === "jota" && video.jotaProjectId === id) {
+                return {...video, scriptPdf:null, jotaOffPdf:null, jotaCameraPdf:null, jotaAudioUrl:"", jotaZipUrl:""};
+              }
+              return video;
+            })
           );
           setPostingId(null);
         }, 450);
@@ -2522,7 +2536,7 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded}
+            {activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
               onSave={saveJota} onToggle={(id, key, checked) => setVideos(previous => previous.map(video => video.id === id ? {...video, [key]:checked} : video))}
               pdfControl={pdfImportControl} downloadScript={downloadScript} onThumb={updateThumb} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1><p>Meta semanal: 2 vídeos, um por apresentador · 18h45</p></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
