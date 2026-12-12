@@ -823,3 +823,5 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
   background:#eef3ff; color:#2c4198; font-size:10px; font-weight:800; text-decoration:none;
 }
 .jota-detail-list p { margin:0; color:#7b88a4; font-size:11px; }
+
+.delivery-drive-links { display:grid; gap:5px; }

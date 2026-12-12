@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=25" />
+  <link rel="stylesheet" href="./studio.css?v=26" />
   <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -2101,6 +2101,7 @@
                   const complete = deliveryIsComplete(item);
                   const fresh = deliveryIsFresh(log,item,now);
                   const materials = materialsFor(video, item.id, item.editor);
+                  const deliveryUrls = item.deliveryUrls && typeof item.deliveryUrls === "object" ? item.deliveryUrls : null;
                   return <div className={"delivery-task" + (complete ? " is-complete" : "") + (fresh ? " is-fresh" : "")} key={item.id}>
                     <div className="delivery-task-head">
                       <div><EditorName name={item.editor} /> <span>{item.task}{item.share != null && item.share < 100 ? ` · ${item.share}%` : ""}</span></div>
@@ -2115,9 +2116,14 @@
                       <div className="delivery-detail-body">
                         <p><strong>Status:</strong> {DELIVERY_LABELS[item.status] || "Pendente"}</p>
                         {item.completedAt && <p><strong>Registrado:</strong> {date.format(item.completedAt)}</p>}
-                        {deliveryLink(item.deliveryUrl)
-                          ? <a className="delivery-drive-link" href={deliveryLink(item.deliveryUrl)} target="_blank" rel="noreferrer">Abrir entrega no Drive ↗</a>
-                          : <p className="delivery-no-link">Sem link de entrega do editor.</p>}
+                        {deliveryUrls && (deliveryLink(deliveryUrls.arthur) || deliveryLink(deliveryUrls.joao))
+                          ? <div className="delivery-drive-links">
+                              {deliveryLink(deliveryUrls.arthur) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.arthur)} target="_blank" rel="noreferrer">Arthur · Abrir entrega no Drive ↗</a>}
+                              {deliveryLink(deliveryUrls.joao) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.joao)} target="_blank" rel="noreferrer">João · Abrir entrega no Drive ↗</a>}
+                            </div>
+                          : deliveryLink(item.deliveryUrl)
+                            ? <a className="delivery-drive-link" href={deliveryLink(item.deliveryUrl)} target="_blank" rel="noreferrer">Abrir entrega no Drive ↗</a>
+                            : <p className="delivery-no-link">Sem link de entrega do editor.</p>}
                       </div>
                     </details>
 
