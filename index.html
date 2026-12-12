@@ -11,6 +11,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    // Local transfers never publish financial records in the repository or project sync.
+    if (location.hash.startsWith("#finance-local=")) {
+      const payload = location.hash.slice("#finance-local=".length);
+      history.replaceState(null, "", location.pathname + location.search);
+      try {
+        const input = JSON.parse(atob(payload));
+        const key = "producao_videos_sonora_v11_finance_months";
+        const saved = JSON.parse(localStorage.getItem(key) || "{}");
+        const allowed = new Set(["salary","youtube","otherIncome","extraIncome","nando","duda","gabriel","renan","luiz","otherExpenses"]);
+        for (const [month, fields] of Object.entries(input)) {
+          if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !fields || typeof fields !== "object") continue;
+          const entries = Object.entries(fields).filter(([field,cents]) => allowed.has(field) && Number.isSafeInteger(cents) && cents >= 0);
+          if (entries.length) saved[month] = {...Object.fromEntries(entries), ...saved[month]};
+        }
+        localStorage.setItem(key, JSON.stringify(saved));
+      } catch {}
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -434,6 +453,28 @@
     .monthly-finance form > label input { border: 1px solid var(--studio-line); border-radius: 8px; padding: 6px 8px; background: #fff; }
     .monthly-finance form fieldset { margin-block: 10px; }
     @media (max-width: 740px) { .monthly-finance-grid { grid-template-columns: 1fr; } }
+    .jota-recording { border-top:4px solid #43856c; }
+    .jota-recording[data-delivered="true"] { background:#f0faf3; border-color:#a9d4b9; }
+    .jota-recording .jota-dates > div { background:#f2f8f4; border-color:#d6e7dd; }
+    .jota-recording .jota-dates > div:nth-child(2) { background:#e4f4ea; border-color:#acd2bb; }
+    .jota-recording .jota-media .jota-stage { background:#f0f8f3; border-color:#d0e6d8; }
+    .jota-recording .jota-countdown:not([data-overdue="true"]) { color:#226549; }
+    .editor-project { border-top:3px solid #43856c; }
+    .studio-shell .weekly-body { block-size:auto; max-height:none; overflow:visible; scrollbar-gutter:auto; }
+    .monthly-finance-details > summary { cursor:pointer; color:var(--studio-blue); font-weight:750; padding:8px 0; }
+    .finance-chart { display:grid; gap:9px; margin:8px 0 14px; }
+    .finance-chart dt { display:flex; justify-content:space-between; gap:8px; }
+    .finance-chart dd { margin:4px 0 0; height:7px; border-radius:10px; background:#e9edf6; overflow:hidden; }
+    .finance-chart dd span { display:block; height:100%; background:#3558d6; border-radius:inherit; }
+    .finance-chart [data-kind="Despesas"] dd span { background:#a35b25; }
+    .finance-chart [data-kind="Saldo"] dd span { background:#227657; }
+    .finance-chart [data-negative="true"] dd span { background:#a83836; }
+    .editor-projects { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:14px; }
+    .editor-project .editor-card-cover { width:100%; aspect-ratio:16/7; object-fit:cover; border-radius:10px; }
+    .editor-project .editor-assets { display:flex; flex-wrap:wrap; gap:6px; }
+    .editor-project .editor-task { border-top:1px solid var(--studio-line); padding-top:12px; display:grid; gap:7px; }
+    .editor-project .editor-task p { color:var(--studio-muted); }
+    .editor-project audio { width:100%; }
     .studio-shell { --studio-bg: #fff; }
     .studio-shell .weekly-plan { background: var(--studio-paper); border-color: var(--studio-line); }
     .studio-shell input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
@@ -1338,7 +1379,7 @@
       });
       const [editing, setEditing] = useState(null);
       const [error, setError] = useState("");
-      const rows = Object.entries(months).sort(([a], [b]) => b.localeCompare(a));
+      const rows = Object.entries({"2026-11":null,"2026-12":null,...months}).sort(([a], [b]) => b.localeCompare(a));
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
       function open(month = localDateKey().slice(0, 7)) {
@@ -1374,18 +1415,21 @@
         {!rows.length && !editing && <p>Nenhum mês registrado.</p>}
         <div className="monthly-finance-grid">
           {rows.map(([month, values]) => {
-            const received = total(income, values), spent = total(expenses, values), net = received - spent;
+            const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
+            const scale = Math.max(received, spent, Math.abs(net), 1);
             return <article key={month} className="monthly-finance-card">
-              <div className="monthly-finance-head"><h3>{monthName.format(new Date(month + "-01T12:00:00Z"))}{month === localDateKey().slice(0,7) && <span className="panel-count">Em curso</span>}</h3>
+              <div className="monthly-finance-head"><h3>{monthName.format(new Date(month + "-01T12:00:00Z"))}{month === "2026-12" && <span className="panel-count">Em curso</span>}</h3>
                 {!editing && <button className="studio-upload" type="button" onClick={() => open(month)}>Editar mês</button>}
               </div>
-              <dl className="finance-results">
+              {values ? <><dl className="finance-results">
                 <div><dt>Receitas</dt><dd>{money(received)}</dd></div><div><dt>Despesas</dt><dd>{money(spent)}</dd></div>
                 <div><dt>Saldo do mês</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
               </dl>
+              <details className="monthly-finance-details"><summary>Abrir detalhes e gráfico</summary>
+              <dl className="finance-chart" aria-label="Comparativo do mês">{[["Receitas",received],["Despesas",spent],["Saldo",net]].map(([label,value]) => <div key={label} data-kind={label} data-negative={value < 0}><dt>{label}<strong>{money(value)}</strong></dt><dd aria-hidden="true"><span style={{width:(Math.abs(value) / scale * 100) + "%"}} /></dd></div>)}</dl>
               <div className="monthly-finance-grid">{groups.map(([label, entries]) => <div key={label}><h4>{label}</h4><dl className="monthly-finance-lines">
                 {entries.filter(([name]) => values[name] > 0).map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
-              </dl></div>)}</div>
+              </dl></div>)}</div></details></> : <p>Sem lançamentos neste navegador.</p>}
             </article>;
           })}
         </div>
@@ -1603,7 +1647,6 @@
 
     function WeeklyPlan({videos, onPlan, isQuase = false, jotaVideos = [], onOpenProject}) {
       const [view, setView] = useState("videos");
-      const agendaBodyRef = useRef(null);
       const currentMonday = getWeekMonday(new Date());
       const nextMonday = new Date(currentMonday);
       nextMonday.setDate(nextMonday.getDate() + 7);
@@ -1650,12 +1693,10 @@
       });
       function changeWeek(nextWeekKey) {
         if (nextWeekKey === week) return;
-        agendaBodyRef.current.scrollTop = 0;
         setWeek(nextWeekKey);
       }
       function changeView(nextView) {
         if (nextView === view) return;
-        agendaBodyRef.current.scrollTop = 0;
         setView(nextView);
       }
       return (
@@ -1689,7 +1730,7 @@
               </div>
             </div>
           </div>
-          <div className="weekly-body" ref={agendaBodyRef} role="region" aria-label="Projetos e entregas da semana" tabIndex={0}>
+          <div className="weekly-body" role="region" aria-label="Projetos e entregas da semana" tabIndex={0}>
           <p className="weekly-context">{byEditor ? "Carga da semana de produção" : isQuase ? "Publicações às 18h45 · Um vídeo por apresentador" : `Publicações às ${planning.postingTime} · Pelo menos 4 por semana e ${planning.goals.fourWeeks} a cada quatro semanas`}
             {!byEditor && extra > 0 && <span> · {extra === 1 ? "1 publicação adicional pendente para bater a meta" : `${extra} publicações adicionais pendentes para bater a meta`}</span>}</p>
           {!byEditor && fourthLabel && <p className="weekly-context weekly-fourth">Sugestão para o 4º vídeo · {fourthLabel} às {planning.postingTime}</p>}
@@ -1786,7 +1827,7 @@
           const late = !delivered && video.recordBy && video.recordBy < localDateKey();
           const upload = uploadNotes[video.id];
           const published = projects.some(project => project.id === video.jotaProjectId && project.posted);
-          return <article className="jota-card production-card" id={"project-" + video.id} key={video.id}>
+          return <article className="jota-card production-card jota-recording" data-delivered={delivered || published} id={"project-" + video.id} key={video.id}>
             <div className="jota-card-head"><h2>{video.jotaTitle}</h2><span data-status={delivered ? "done" : late ? "late" : "pending"}>
               {published ? "Publicado" : delivered ? "Entregue" : late ? "Entrega em atraso" : video.jotaAudioUrl || recorded === stages.length ? "Áudio pronto" : "Em gravação"}
             </span></div>
@@ -1848,42 +1889,61 @@
         video, item, log:video.deliveryReviews?.[item.id] || {}
       })));
     }
-    function EditorBoard({entries, now, onSave}) {
+    function EditorBoard({entries, now, onSave, recordings}) {
       const [editor, setEditor] = useState("");
-      const [selected, setSelected] = useState(null);
+      const [deliveryMode, setDeliveryMode] = useState(false);
       const [history, setHistory] = useState(false);
-      const editors = [...new Set(entries.map(({item}) => item.editor))].sort((a,b) => a.localeCompare(b, "pt-BR"));
+      const [reading, setReading] = useState(null);
+      const editors = [...new Set(entries.map(({item}) => item.editor))].sort((a,b) => a.localeCompare(b,"pt-BR"));
       const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
-      const visible = entries.filter(({video,item,log}) => {
-        if (editor && item.editor !== editor) return false;
-        const complete = ["review", "approved"].includes(item.status);
-        if (!complete) return !video.posted;
-        return history || Boolean(log.completedAt && now - log.completedAt < recentDeliveryWindow);
-      });
+      const today = localDateKey();
+      const monday = getWeekMonday(new Date());
+      const sunday = new Date(monday);
+      sunday.setDate(sunday.getDate()+6);
+      const weekStart = localDateKey(monday), weekEnd = localDateKey(sunday);
+      const grouped = new Map();
+      for (const {video,item,log} of entries) {
+        if ((editor && item.editor !== editor) || (deliveryMode && !editor)) continue;
+        const complete = ["review","approved"].includes(item.status);
+        const posting = parseDateKey(getVideoScheduledDate(video));
+        if (posting) posting.setDate(posting.getDate()-1);
+        const deadline = posting ? localDateKey(posting) : "";
+        if (complete ? (!history && !(log.completedAt && now-log.completedAt < recentDeliveryWindow)) : video.posted) continue;
+        if (deliveryMode && deadline && (deadline > weekEnd || (complete && deadline < weekStart && !history))) continue;
+        if (!grouped.has(video.id)) grouped.set(video.id,{video,deadline,items:[]});
+        grouped.get(video.id).items.push({item,log,complete});
+      }
+      const projects = [...grouped.values()].sort((a,b)=>(a.deadline || "9999").localeCompare(b.deadline || "9999"));
+      const taskCount = projects.reduce((sum,project)=>sum+project.items.length,0);
       return <section className="jota-board">
-        <div className="jota-hero"><div><h1>Produção do Editor</h1><p>{visible.length} tarefas · registros informados no painel</p></div>
-          <div className="jota-actions"><label>Editor <select className="studio-upload" value={editor} onChange={event => setEditor(event.target.value)}><option value="">Todos</option>{editors.map(name => <option key={name}>{name}</option>)}</select></label>
-            <button className="studio-upload" type="button" aria-pressed={history} onClick={() => setHistory(!history)}>{history ? "Ocultar histórico" : "Ver histórico"}</button>
+        <div className="jota-hero"><div><h1>Produção do Editor</h1><p>{taskCount} tarefas · {deliveryMode ? "Semana de " + shortDate(weekStart) + " a " + shortDate(weekEnd) : "Acompanhamento das entregas"}</p></div>
+          <div className="jota-actions"><label>Editor <select className="studio-upload" value={editor} onChange={event=>setEditor(event.target.value)}><option value="">{deliveryMode ? "Selecione seu nome" : "Todos"}</option>{editors.map(name=><option key={name}>{name}</option>)}</select></label>
+            <button type="button" className="studio-upload" aria-pressed={deliveryMode} onClick={()=>{setDeliveryMode(!deliveryMode); setEditor("");}}>{deliveryMode ? "Voltar ao acompanhamento" : "Área de entrega"}</button>
+            <button className="studio-upload" type="button" aria-pressed={history} onClick={()=>setHistory(!history)}>{history ? "Ocultar histórico" : "Ver histórico"}</button>
           </div></div>
-        {!visible.length && <p className="jota-card">Nenhuma tarefa nesta visão.</p>}
-        {visible.map(({video,item,log}) => {
-          const key = video.id + ":" + item.id;
-          const complete = ["review","approved"].includes(item.status);
-          return <article className="jota-card" key={key}>
-            <div className="jota-card-head"><h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2><span data-status={complete ? "done" : "pending"}>{item.status === "approved" ? "Conferido" : complete ? "Entregue" : item.status === "adjust" ? "Ajuste pedido" : "Pendente"}</span></div>
-            <p><EditorName name={item.editor} /> · {item.task}</p>
-            {complete && <p>{log.completedAt ? "Registrado por " + log.completedBy + " · " + date.format(log.completedAt) : "Entrega anterior sem registro de autor e horário."}</p>}
-            {!complete && <div className="jota-actions"><button type="button" className="studio-upload" onClick={() => setSelected(selected === key ? null : key)}>Marcar como concluído</button></div>}
-            {!complete && selected === key && <form className="jota-form" onSubmit={event => {
-              event.preventDefault();
-              const completedBy = String(new FormData(event.currentTarget).get("completedBy") || "").trim();
-              if (!completedBy) return;
-              onSave(video.id, {...item, status:"review", completedBy, completedAt:Date.now()});
-              setSelected(null);
-            }}><label>Seu nome<input name="completedBy" required maxLength={100} autoFocus /></label>
-            <button className="studio-upload" type="submit">Confirmar conclusão</button></form>}
+        {!projects.length && <p className="jota-card">{deliveryMode && !editor ? "Selecione o editor para ver as tarefas." : "Nenhuma tarefa nesta visão."}</p>}
+        <div className="editor-projects">{projects.map(({video,deadline,items})=>{
+          const linked = video.posted ? [] : recordings.filter(recording=>recording.jotaProjectId === video.id);
+          const pdfs = [["Roteiro",video.scriptPdf],...linked.flatMap(recording=>[["Narração off",recording.jotaOffPdf || recording.scriptPdf],["Narração em câmera",recording.jotaCameraPdf]])].filter(([,file])=>file?.data);
+          const audio = linked.map(recording=>deliveryLink(recording.jotaAudioUrl)).filter(Boolean);
+          const archives = linked.map(recording=>deliveryLink(recording.jotaZipUrl)).filter(Boolean);
+          const cover = projectCover(video);
+          return <article className="jota-card editor-project" key={video.id}>
+            {cover && <img className="editor-card-cover" src={cover} alt="" />}
+            <div className="jota-card-head"><h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2><span data-status={deadline && deadline<today ? "late" : "pending"}>{deadline ? "Entrega " + shortDate(deadline) : "Prazo a definir"}</span></div>
+            <div className="editor-assets">{pdfs.map(([label,file],index)=><button type="button" className="studio-upload" key={index} onClick={()=>setReading(reading?.file===file ? null : {id:video.id,file})}>{label} · PDF</button>)}
+              {audio.map(url=><a className="studio-upload" key={url} href={url} target="_blank" rel="noreferrer">Abrir áudio</a>)}
+              {archives.map(url=><a className="studio-upload" key={url} href={url} target="_blank" rel="noreferrer">Abrir ZIP</a>)}
+              {!pdfs.length && !audio.length && !archives.length && <p>Nenhum material anexado.</p>}
+            </div>
+            {reading?.id===video.id && pdfs.some(([,file])=>file===reading.file) && <div className="script-reader"><iframe title={reading.file.name || "Roteiro"} src={reading.file.data + "#page=1&zoom=page-fit"} /></div>}
+            {items.map(({item,log,complete})=><div className="editor-task" key={item.id}>
+              <div className="jota-card-head"><p><EditorName name={item.editor} /> · {item.task}</p><span data-status={complete ? "done" : "pending"}>{item.status==="approved" ? "Conferido" : complete ? "Entregue" : item.status==="adjust" ? "Ajuste pedido" : "Pendente"}</span></div>
+              {complete && <p>{log.completedAt ? "Registrado por " + log.completedBy + " · " + date.format(log.completedAt) : "Entrega anterior sem registro de autor e horário."}</p>}
+              {!complete && deliveryMode && editor===item.editor && <div className="jota-actions"><button type="button" className="studio-upload" onClick={()=>onSave(video.id,{...item,status:"review",completedBy:editor,completedAt:Date.now()})}>Marcar como entregue</button></div>}
+            </div>)}
           </article>;
-        })}
+        })}</div>
       </section>;
     }
 
@@ -2578,7 +2638,7 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} onSave={saveDelivery} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
+            {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} onSave={saveDelivery} recordings={videos.filter(video => video.channel === "jota")} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
               onSave={saveJotaMedia}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1><p>Meta semanal: 2 vídeos, um por apresentador · 18h45</p></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
@@ -2619,7 +2679,7 @@
                     cloudStatus === "synced" && !pendingSaveRef.current ? "Salvo na nuvem" :
                       cloudStatus === "offline" ? "Envio pendente · tente sincronizar no topo" : "Enviando para a nuvem…");
                   const completedSteps = steps.filter(step => step.complete).length;
-                  const is100Percent = completedSteps === steps.length;
+                  const is100Percent = isQuase || completedSteps === steps.length;
                   const isCurrentWeekPosted = false;
 
                   return (
@@ -2688,7 +2748,7 @@
                                       ? "bg-[#10b981] text-white border border-[#10b981] scale-105 shadow-emerald-500/40"
                                       : "bg-emerald-500 hover:bg-emerald-400 text-black border border-emerald-400 shadow-emerald-500/25"
                                   }`}
-                                  title="Todas as caixinhas marcadas! Clique para marcar como publicado no YouTube"
+                                  title="Marcar como publicado no YouTube"
                                 >
                                   <span>{postingId === video.id ? "✓" : "🚀"}</span>
                                   <span>{postingId === video.id ? "Postando..." : "Vídeo Postado ✓"}</span>
@@ -2725,15 +2785,15 @@
                           </div>
                         </div>
                         {!video.posted && <div className="compact-project" data-started={completedSteps > 0}>
-                          <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />
+                          {isQuase ? <div className="compact-cover">{projectCover(video) && <img src={projectCover(video)} alt="" />}</div> : <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />}
                           <div className="compact-project-info">
                             <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
                             {video.channel === "quase" && video.presenter && <p>{video.presenter} · {video.scheduledTime || planning.postingTime}</p>}
                             <p className="project-progress-summary">
-                              <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`}</strong>
+                              {!isQuase && <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`}</strong>}
                               {isQuase && <span>{video.thumbs?.filter(Boolean).length || 0}/3 thumbs</span>}
                             </p>
-                            {deliveries.length > 0 && <p>{deliveryProgress(deliveries)}</p>}
+                            {!isQuase && deliveries.length > 0 && <p>{deliveryProgress(deliveries)}</p>}
                           </div>
                           <div className="compact-uploads">
                             {isQuase && <label className="studio-upload" onDragOver={event => event.preventDefault()}
@@ -2752,11 +2812,11 @@
 
                         {/* Painel Expansível de Configurações (Some quando fechado!) */}
                         {!video.posted && expandedDetails[video.id] && (<>
-                          <ProjectProductionSettings video={video} onChange={changes => saveProductionSettings(video.id,changes)} />
-                          <DeliveryPanel video={video} onSave={item => saveDelivery(video.id, item)} />
+                          {!isQuase && <><ProjectProductionSettings video={video} onChange={changes => saveProductionSettings(video.id,changes)} />
+                          <DeliveryPanel video={video} onSave={item => saveDelivery(video.id, item)} /></>}
                           <div className="settings-panel">
                             <PublicationDateControl videos={channelVideos} video={video} onSchedule={date => handleDateChange(video.id, date)} onMoveVideo={moveCalendarVideo} />
-                            <div className="production-checklist">
+                            {!isQuase && <div className="production-checklist">
                               <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{steps.length}</span>
                               <div className="checklist-items">
                                 {steps.map(step => {
@@ -2770,7 +2830,7 @@
                                   </button>;
                                 })}
                               </div>
-                            </div>
+                            </div>}
                             <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
                               <span className="script-panel-title">Roteiro em PDF</span>
                               {video.scriptPdf?.name ? (
