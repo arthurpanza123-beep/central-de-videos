@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>Central Studio â€” ProduÃ§Ã£o de vÃ­deos</title>
+  <title>Central Studio — Produção de vídeos</title>
   <link rel="icon" type="image/svg+xml" href="./studio-icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -568,8 +568,8 @@
   <script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
-    // ?demo=1 abre um ambiente de teste isolado: nÃ£o lÃª nem grava na nuvem.
-    // A Ã¡rea do editor fica em um site separado (panza-entregas).
+    // ?demo=1 abre um ambiente de teste isolado: não lê nem grava na nuvem.
+    // A área do editor fica em um site separado (panza-entregas).
     const QUERY = new URLSearchParams(location.search);
     const DEMO_MODE = QUERY.has("demo");
     const EDITOR_SITE = ["127.0.0.1", "localhost"].includes(location.hostname)
@@ -640,22 +640,22 @@
 
     const WEEKDAYS = [
       { label: "Seg", day: 1, name: "Segunda" },
-      { label: "Ter", day: 2, name: "TerÃ§a" },
+      { label: "Ter", day: 2, name: "Terça" },
       { label: "Qua", day: 3, name: "Quarta" },
       { label: "Qui", day: 4, name: "Quinta" },
       { label: "Sex", day: 5, name: "Sexta" },
-      { label: "SÃ¡b", day: 6, name: "SÃ¡bado" },
+      { label: "Sáb", day: 6, name: "Sábado" },
       { label: "Dom", day: 0, name: "Domingo" },
     ];
-    const POSTING_DAYS = new Set([3, 4, 6, 0]); // quarta, quinta, sÃ¡bado e domingo
+    const POSTING_DAYS = new Set([3, 4, 6, 0]); // quarta, quinta, sábado e domingo
     const PRODUCTION_STEPS = [
       ["baseClipesSim", "Base clipes"],
       ["clipesTvSim", "Clipes TV"],
-      ["sonoraSim", "SonorizaÃ§Ã£o"],
-      ["transicoesSim", "TransiÃ§Ãµes"],
+      ["sonoraSim", "Sonorização"],
+      ["transicoesSim", "Transições"],
       ["textoSim", "Texto"],
-      ["inicioSim", "InÃ­cio"],
-      ["correcaoCorSim", "ColoraÃ§Ã£o"],
+      ["inicioSim", "Início"],
+      ["correcaoCorSim", "Coloração"],
       ["aparecendoSim", "Aparecendo"]
     ];
     function isProductionStepComplete(video, key) {
@@ -792,16 +792,16 @@
         countdownText = "Postado";
         badgeColor = "bg-zinc-900 text-zinc-300 border-zinc-800";
       } else if (daysUntil === 0) {
-        countdownText = "Posta Hoje! ðŸ”¥";
+        countdownText = "Posta Hoje! 🔥";
         badgeColor = "bg-red-950/90 text-red-400 border-red-700 animate-pulse";
       } else if (daysUntil === 1) {
-        countdownText = "AmanhÃ£ âš¡";
+        countdownText = "Amanhã ⚡";
         badgeColor = "bg-amber-950/90 text-amber-300 border-amber-700";
       } else if (daysUntil > 1) {
         countdownText = `Faltam ${daysUntil} dias`;
         badgeColor = "bg-zinc-900 text-zinc-300 border-zinc-800";
       } else {
-        countdownText = daysUntil === -1 ? "Ontem" : `Passou hÃ¡ ${Math.abs(daysUntil)} dias`;
+        countdownText = daysUntil === -1 ? "Ontem" : `Passou há ${Math.abs(daysUntil)} dias`;
         badgeColor = "bg-zinc-900 text-zinc-400 border-zinc-800";
       }
 
@@ -847,8 +847,8 @@
           thumbs: ["", "", ""],
           titles: [
             "O DIA QUE O REAL MADRID QUEBROU O MERCADO DA BOLA",
-            "COMO O REAL MADRID MONTOU A MAIOR MÃQUINA DO FUTEBOL",
-            "O SEGREDO DOS MILHÃ•ES QUE MUDARAM O FUTEBOL",
+            "COMO O REAL MADRID MONTOU A MAIOR MÁQUINA DO FUTEBOL",
+            "O SEGREDO DOS MILHÕES QUE MUDARAM O FUTEBOL",
           ],
         },
       ];
@@ -886,7 +886,7 @@
         posted: false,
         thumbs: ["", "", ""],
         titles: ["Bistecone", "", ""],
-        presenter: "JoÃ£o/Jota",
+        presenter: "João/Jota",
         scheduledTime: planning.postingTime,
         scriptPdf: null,
         deliveryReviews: {},
@@ -961,7 +961,7 @@
         request.onupgradeneeded = () => request.result.createObjectStore("state");
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
-        request.onblocked = () => reject(new Error("Armazenamento local indisponÃ­vel."));
+        request.onblocked = () => reject(new Error("Armazenamento local indisponível."));
       }).catch(error => {
         projectCache = null;
         throw error;
@@ -975,7 +975,7 @@
         const store = transaction.objectStore("state");
         const request = snapshot ? store.put(snapshot, "projects") : store.get("projects");
         transaction.oncomplete = () => resolve(request.result);
-        transaction.onabort = () => reject(transaction.error || new Error("Armazenamento local indisponÃ­vel."));
+        transaction.onabort = () => reject(transaction.error || new Error("Armazenamento local indisponível."));
       });
     }
     const BASE_KEY = STORAGE_KEY + "_cloud_fingerprints";
@@ -1057,7 +1057,7 @@
       const date = parseDateKey(dateStr);
       if (!date || dateStr < localDateKey()) throw new Error("Escolha uma data a partir de hoje.");
       if (items.some(item => (item.channel || "main") === (selected.channel || "main") && item.id !== selected.id && getVideoScheduledDate(item) === dateStr)) {
-        throw new Error("Este dia jÃ¡ tem vÃ­deo. Escolha outro.");
+        throw new Error("Este dia já tem vídeo. Escolha outro.");
       }
       const updated = withScheduledDate(selected, dateStr);
       const exists = items.some(item => item.id === selected.id);
@@ -1124,7 +1124,7 @@
       function saveDate() {
         try {
           if (creating && video.planKey === planning.pending.key && !video.titles[0]?.trim()) {
-            throw new Error("Informe o tÃ­tulo do documentÃ¡rio antes de salvar a data.");
+            throw new Error("Informe o título do documentário antes de salvar a data.");
           }
           if (target.id === video.id) onSchedule(selected);
           else { onMoveVideo(target.id, selected); onCancel?.(); }
@@ -1163,23 +1163,23 @@
       return <div className="posting-calendar visual-calendar simple-calendar"
         onPointerMove={trackDrag} onPointerUp={endDrag}
         onPointerCancel={() => { gestureRef.current = null; setDropDate(""); }}>
-        {isNew && <div className="calendar-heading"><h3>Agendar vÃ­deo</h3></div>}
+        {isNew && <div className="calendar-heading"><h3>Agendar vídeo</h3></div>}
         {isNew && <div className="production-settings-fields calendar-project-fields">
-          <label>TÃ­tulo do projeto<input value={video.titles[0] || ""} maxLength={100} placeholder="A definir"
+          <label>Título do projeto<input value={video.titles[0] || ""} maxLength={100} placeholder="A definir"
             onChange={event => onDraftChange({titles:[event.currentTarget.value,...video.titles.slice(1)]})} /></label>
           {video.channel === "quase" && <label>Apresentador<select value={video.presenter || ""} onChange={event => onDraftChange({presenter:event.currentTarget.value})}>
-            <option value="">A definir</option><option>Arthur/Panza</option><option>JoÃ£o/Jota</option>
+            <option value="">A definir</option><option>Arthur/Panza</option><option>João/Jota</option>
           </select></label>}
           <ProfileSelect value={video.productionProfile || ""} automatic={planning.profiles[planning.projectByKey.get(video.planKey)?.profile]}
             onChange={productionProfile => onDraftChange({productionProfile})} />
         </div>}
         <div className="week-navigation">
-          <button type="button" className="studio-upload week-arrow" aria-label="Semana anterior" onClick={() => moveWeek(-1)}>â€¹</button>
+          <button type="button" className="studio-upload week-arrow" aria-label="Semana anterior" onClick={() => moveWeek(-1)}>‹</button>
           <div className="week-range" aria-live="polite">
-            <strong>Semanas de publicaÃ§Ã£o</strong>
-            <span>{shortDate(week)} â€“ {shortDate(localDateKey(weekBlocks[1].days[6]))}</span>
+            <strong>Semanas de publicação</strong>
+            <span>{shortDate(week)} – {shortDate(localDateKey(weekBlocks[1].days[6]))}</span>
           </div>
-          <button type="button" className="studio-upload week-arrow" aria-label="PrÃ³xima semana" onClick={() => moveWeek(1)}>â€º</button>
+          <button type="button" className="studio-upload week-arrow" aria-label="Próxima semana" onClick={() => moveWeek(1)}>›</button>
         </div>
         <div className="week-jump">
           <label>Ir para uma data <input type="date" value={week} onChange={e => chooseWeek(e.currentTarget.value)} /></label>
@@ -1192,11 +1192,11 @@
         return (
         <section key={weekKey} className="simple-week" data-current={weekKey === currentWeek}>
           <div className="simple-week-head">
-            <strong>{weekKey === currentWeek ? "Esta semana" : index === 1 ? "PrÃ³xima semana" : "Semana de " + shortDate(weekKey)}</strong>
-            <span>{shortDate(weekKey)} â€“ {shortDate(localDateKey(days[6]))} Â· {formatWeekCount(weekVideos, video.channel)}</span>
+            <strong>{weekKey === currentWeek ? "Esta semana" : index === 1 ? "Próxima semana" : "Semana de " + shortDate(weekKey)}</strong>
+            <span>{shortDate(weekKey)} – {shortDate(localDateKey(days[6]))} · {formatWeekCount(weekVideos, video.channel)}</span>
           </div>
-          <p className="editor-load calendar-cadence">Meta mÃ­nima de 4 Â· Dias alternados quando possÃ­vel Â· {planning.postingTime}
-            {extra > 0 && ` Â· ${extra === 1 ? "1 publicaÃ§Ã£o adicional pendente" : `${extra} publicaÃ§Ãµes adicionais pendentes`}`}</p>
+          <p className="editor-load calendar-cadence">Meta mínima de 4 · Dias alternados quando possível · {planning.postingTime}
+            {extra > 0 && ` · ${extra === 1 ? "1 publicação adicional pendente" : `${extra} publicações adicionais pendentes`}`}</p>
           <div className="simple-days seven-days">
             {days.map(date => {
               const key = localDateKey(date);
@@ -1213,7 +1213,7 @@
                   <strong>{date.getDate()}{date.getMonth() !== start.getMonth() && "/" + (date.getMonth() + 1)}</strong>
                 </button>
                 {owners.map(item => {
-                  const name = item.titles?.find(Boolean) || "VÃ­deo sem tÃ­tulo";
+                  const name = item.titles?.find(Boolean) || "Vídeo sem título";
                   const thumb = projectCover(item);
                   return <div key={item.id} className="simple-calendar-card">
                     <div className={item.posted ? "" : "can-drag"}
@@ -1221,19 +1221,19 @@
                       {thumb && <img src={thumb} alt="" draggable="false" />}
                       <strong>{name}</strong>
                     </div>
-                    <span>{item.posted ? "âœ“ Postado" : `${previous && item.id === target.id ? "Data atual" : "Agendado"} Â· ${item.scheduledTime || planning.postingTime}`}</span>
+                    <span>{item.posted ? "✓ Postado" : `${previous && item.id === target.id ? "Data atual" : "Agendado"} · ${item.scheduledTime || planning.postingTime}`}</span>
                     {!item.posted && item.id !== target.id && onMoveVideo &&
                       <button type="button" className="calendar-move" aria-label={"Mover " + name} onClick={() => chooseProject(item)}>Mover</button>}
                   </div>;
                 })}
-                {!owners.length && <p className="simple-day-status">{disabled ? "Encerrado" : key === fourth ? "SugestÃ£o para o 4Âº vÃ­deo" : preferred.includes(key) ? "Sugerido" : "Livre"}</p>}
+                {!owners.length && <p className="simple-day-status">{disabled ? "Encerrado" : key === fourth ? "Sugestão para o 4º vídeo" : preferred.includes(key) ? "Sugerido" : "Livre"}</p>}
               </div>;
             })}
           </div>
-        {drafts.length > 0 && <section className="calendar-drafts" aria-label="VÃ­deos da semana sem data">
-          <h3>Planejados Â· sem data</h3>
+        {drafts.length > 0 && <section className="calendar-drafts" aria-label="Vídeos da semana sem data">
+          <h3>Planejados · sem data</h3>
           <ul>{drafts.map(item => {
-            const label = item.titles?.find(Boolean) || "VÃ­deo sem tÃ­tulo";
+            const label = item.titles?.find(Boolean) || "Vídeo sem título";
             const thumb = projectCover(item);
             return <li key={item.id}>
               {thumb && <img src={thumb} alt="" />}
@@ -1249,13 +1249,13 @@
         <div className="calendar-foot">
           {error && <p className="calendar-selection" role="alert">{error}</p>}
           <div className="calendar-selection" aria-live="polite">
-            {title && <strong>{title} Â· </strong>}{selectedDate ? `${dateLabel(selectedDate)} Â· ${target.scheduledTime || planning.postingTime}` : "Escolha um dia livre"}
+            {title && <strong>{title} · </strong>}{selectedDate ? `${dateLabel(selectedDate)} · ${target.scheduledTime || planning.postingTime}` : "Escolha um dia livre"}
           </div>
           <div className="calendar-actions">
             {onCancel && <button type="button" className="schedule-cancel" onClick={onCancel}>Cancelar</button>}
             {movingId && <button type="button" className="schedule-cancel" onClick={() => chooseProject(video)}>Projeto inicial</button>}
             <button type="button" className="schedule-confirm" disabled={!selected || (!creating && selected === getVideoScheduledDate(target))}
-              onClick={saveDate}>{creating ? "Agendar vÃ­deo" : "Salvar data"}</button>
+              onClick={saveDate}>{creating ? "Agendar vídeo" : "Salvar data"}</button>
           </div>
         </div>
       </div>;
@@ -1286,14 +1286,14 @@
       return <div className="publication-control">
         <button ref={trigger} type="button" className="date-control-trigger" aria-expanded={open}
           aria-controls={"calendar-"+video.id} onClick={()=>setOpen(true)}>
-          <span>{getVideoScheduledDate(video) ? "Alterar data" : "Agendar data"}</span><span aria-hidden="true">â–¾</span>
+          <span>{getVideoScheduledDate(video) ? "Alterar data" : "Agendar data"}</span><span aria-hidden="true">▾</span>
         </button>
         {open && ReactDOM.createPortal(
           <div className="calendar-modal-backdrop" onClick={event=>{if(event.target===event.currentTarget)setOpen(false);}}>
             <div ref={modal} id={"calendar-"+video.id} className="visual-calendar-dialog" role="dialog" aria-modal="true" aria-labelledby={"calendar-heading-"+video.id}>
               <div className="visual-calendar-header">
-                <h3 id={"calendar-heading-"+video.id}>Data de publicaÃ§Ã£o</h3>
-                <button type="button" data-calendar-close aria-label="Fechar calendÃ¡rio" onClick={()=>setOpen(false)}>âœ•</button>
+                <h3 id={"calendar-heading-"+video.id}>Data de publicação</h3>
+                <button type="button" data-calendar-close aria-label="Fechar calendário" onClick={()=>setOpen(false)}>✕</button>
               </div>
               <PostingCalendar videos={videos} video={video} onMoveVideo={onMoveVideo} onCancel={()=>setOpen(false)}
               onSchedule={date=>{onSchedule(date);setOpen(false);}} />
@@ -1309,11 +1309,11 @@
     function formatWeekCount(videos, channel) {
       if (channel === "quase") {
         const arthur = videos.filter(item => item.presenter === "Arthur/Panza").length;
-        const joao = videos.filter(item => item.presenter === "JoÃ£o/Jota").length;
-        return `Arthur/Panza ${arthur}/1 Â· JoÃ£o/Jota ${joao}/1 Â· Total ${videos.length}/2`;
+        const joao = videos.filter(item => item.presenter === "João/Jota").length;
+        return `Arthur/Panza ${arthur}/1 · João/Jota ${joao}/1 · Total ${videos.length}/2`;
       }
       const count = planning.counts(videos);
-      return `PANZA ${count.panza}/${planning.goals.panza} Â· FALSO 9 ${count.falso9}/${planning.goals.falso9} Â· Total ${count.total}/${planning.goals.total}`;
+      return `PANZA ${count.panza}/${planning.goals.panza} · FALSO 9 ${count.falso9}/${planning.goals.falso9} · Total ${count.total}/${planning.goals.total}`;
     }
 
     function publicationCadence(videos, days) {
@@ -1335,7 +1335,7 @@
       return video?.thumbs?.[index] || video?.thumbs?.find(Boolean) || "";
     }
 
-    function agendaTitle(video, fallback = "Projeto sem tÃ­tulo") {
+    function agendaTitle(video, fallback = "Projeto sem título") {
       return video?.titles?.find(title => title?.trim())?.trim() || fallback;
     }
 
@@ -1345,7 +1345,7 @@
 
     function ProjectCoverProgress({cover, completed, total}) {
       const outline = "M96 2h82a12 12 0 0 1 12 12v80a12 12 0 0 1-12 12H14A12 12 0 0 1 2 94V14A12 12 0 0 1 14 2Z";
-      return <div className="project-cover-progress" role="progressbar" aria-label="Etapas de produÃ§Ã£o"
+      return <div className="project-cover-progress" role="progressbar" aria-label="Etapas de produção"
         aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}>
         <div className="compact-cover">{cover && <img src={cover} alt="" />}</div>
         <svg viewBox="0 0 192 108" preserveAspectRatio="none" aria-hidden="true">
@@ -1359,7 +1359,7 @@
     function deliveryProgress(rows) {
       const done = rows.filter(item => deliveryIsComplete(item)).length;
       const remaining = rows.length - done;
-      return `${done}/${rows.length} concluÃ­das Â· ${remaining} ${remaining === 1 ? "falta" : "faltam"}`;
+      return `${done}/${rows.length} concluídas · ${remaining} ${remaining === 1 ? "falta" : "faltam"}`;
     }
 
     function deliveryIsComplete(item) {
@@ -1382,11 +1382,11 @@
       if (item?.status === "adjust") return "Ajuste pedido";
       if (item?.status === "pending") return "Pendente";
       const at = log?.completedAt || item?.completedAt;
-      if (!at) return "ConcluÃ­da";
+      if (!at) return "Concluída";
       const days = Math.floor((now - at) / 86400000);
-      if (days <= 0) return "ConcluÃ­da hoje";
-      if (days === 1) return "ConcluÃ­da ontem";
-      return `ConcluÃ­da hÃ¡ ${days} dias`;
+      if (days <= 0) return "Concluída hoje";
+      if (days === 1) return "Concluída ontem";
+      return `Concluída há ${days} dias`;
     }
     function materialsFor(video, taskId, editor) {
       return (video?.materials || []).filter(material =>
@@ -1401,7 +1401,7 @@
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error || new Error("NÃ£o foi possÃ­vel ler o arquivo."));
+        reader.onerror = () => reject(reader.error || new Error("Não foi possível ler o arquivo."));
         reader.readAsDataURL(file);
       });
     }
@@ -1410,17 +1410,17 @@
       if (video.channel === "quase") {
         const thumbs = video.thumbs || [];
         return [
-          {key:"quase-audio", label:"Ãudio gravado", complete:!!quaseAudioComplete},
-          {key:"quase-edited", label:"VÃ­deo editado", complete:!!video.qrEdited},
+          {key:"quase-audio", label:"Áudio gravado", complete:!!quaseAudioComplete},
+          {key:"quase-edited", label:"Vídeo editado", complete:!!video.qrEdited},
           ...[0, 1, 2].map(index => ({key:"quase-thumb-" + index, label:"Thumb " + (index + 1), complete:!!thumbs[index]}))
         ];
       }
-      const labels = {pending:"Pendente", review:"ConcluÃ­da", approved:"ConcluÃ­da", adjust:"Ajuste pedido"};
+      const labels = {pending:"Pendente", review:"Concluída", approved:"Concluída", adjust:"Ajuste pedido"};
       const technical = PRODUCTION_STEPS
         .map(([key,label]) => ({key,label,complete:isProductionStepComplete(video,key)}));
       const assigned = deliveries.map(item => ({
         key:"delivery-" + item.id,
-        label:item.task + " Â· " + item.editor,
+        label:item.task + " · " + item.editor,
         status:labels[item.status] || labels.pending,
         complete:deliveryIsComplete(item)
       }));
@@ -1444,10 +1444,10 @@
     }
 
     function ProfileSelect({value, onChange, automatic}) {
-      return <label>Modelo de produÃ§Ã£o<select value={value} onChange={event => onChange(event.currentTarget.value)}>
-        <option value="">{automatic ? "PadrÃ£o Â· " + automatic.label : "Atribuir manualmente"}</option>
+      return <label>Modelo de produção<select value={value} onChange={event => onChange(event.currentTarget.value)}>
+        <option value="">{automatic ? "Padrão · " + automatic.label : "Atribuir manualmente"}</option>
         {Object.entries(planning.profiles).map(([key, profile]) => <option key={key} value={key}>
-          {profile.label} Â· {profile.editor} / {profile.intro}
+          {profile.label} · {profile.editor} / {profile.intro}
         </option>)}
       </select></label>;
     }
@@ -1461,22 +1461,22 @@
         <div className="production-settings-fields">
           {video.planKey !== "especial-banheiristas" && <ProfileSelect value={video.productionProfile || ""}
             automatic={planning.profiles[template?.profile]} onChange={productionProfile => onChange({productionProfile})} />}
-          <label>Semana de produÃ§Ã£o<input type="date" value={video.productionWeek || calendarWeekKey(publishDate)}
+          <label>Semana de produção<input type="date" value={video.productionWeek || calendarWeekKey(publishDate)}
             onChange={event => onChange({productionWeek:calendarWeekKey(event.currentTarget.value)})} /></label>
-          <label>Meta de narraÃ§Ã£o<input value={video.narrationTarget ?? profile?.narration ?? ""} placeholder="A definir" maxLength={40}
+          <label>Meta de narração<input value={video.narrationTarget ?? profile?.narration ?? ""} placeholder="A definir" maxLength={40}
             onChange={event => onChange({narrationTarget:event.currentTarget.value})} /></label>
-          <label>DuraÃ§Ã£o final<input value={video.finalDuration || ""} placeholder="A definir" maxLength={40}
+          <label>Duração final<input value={video.finalDuration || ""} placeholder="A definir" maxLength={40}
             onChange={event => onChange({finalDuration:event.currentTarget.value})} /></label>
         </div>
-        <p>{publishDate ? `PublicaÃ§Ã£o em ${shortDate(publishDate)} Ã s ${video.scheduledTime || planning.postingTime}.` : "PublicaÃ§Ã£o sem data."}
-          {profile?.kind === "falso9" && " A meta de narraÃ§Ã£o vale para o Ã¡udio narrado. Os vÃ­deos reais entram Ã  parte, sem limite definido."}</p>
+        <p>{publishDate ? `Publicação em ${shortDate(publishDate)} às ${video.scheduledTime || planning.postingTime}.` : "Publicação sem data."}
+          {profile?.kind === "falso9" && " A meta de narração vale para o áudio narrado. Os vídeos reais entram à parte, sem limite definido."}</p>
       </details>;
     }
 
     function FinancialPlanner() {
       const storageKey = STORAGE_KEY + "_finance_months";
-      const income = [["salary", "Meu salÃ¡rio"], ["youtube", "YouTube"], ["otherIncome", "Outra receita"], ["extraIncome", "Receita adicional"]];
-      const expenses = [["nando", "Nando"], ["duda", "Duda"], ["gabriel", "Gabriel"], ["renan", "Renan"], ["luiz", "LuÃ­s Â· intro"], ["otherExpenses", "Outros gastos"]];
+      const income = [["salary", "Meu salário"], ["youtube", "YouTube"], ["otherIncome", "Outra receita"], ["extraIncome", "Receita adicional"]];
+      const expenses = [["nando", "Nando"], ["duda", "Duda"], ["gabriel", "Gabriel"], ["renan", "Renan"], ["luiz", "Luís · intro"], ["otherExpenses", "Outros gastos"]];
       const currency = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
       const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
@@ -1500,12 +1500,12 @@
           <span className="finance-drawer-summary">
             {current && (currentValues.salary || currentValues.youtube || currentValues.otherIncome || currentValues.extraIncome || currentValues.nando || currentValues.duda || currentValues.gabriel || currentValues.renan || currentValues.luiz || currentValues.otherExpenses)
               ? `${money(currentNet)} em ${shortMonth.format(new Date(currentKey + "-01T12:00:00Z"))}`
-              : "Abrir lanÃ§amentos"}
+              : "Abrir lançamentos"}
           </span>
         </summary>
         <div className="finance-body">
           <div className="finance-body-head">
-            <p>Registros guardados neste navegador. Nada Ã© publicado na nuvem.</p>
+            <p>Registros guardados neste navegador. Nada é publicado na nuvem.</p>
             <button type="button" className="studio-upload" onClick={() => { if (drawer.current) drawer.current.open = false; }}>Fechar</button>
           </div>
           <div className="finance-months">
@@ -1518,15 +1518,15 @@
                 <summary>
                   <span className="finance-month-name">{monthName.format(new Date(month + "-01T12:00:00Z"))}</span>
                   {isCurrent && <span className="panel-count">Em curso</span>}
-                  <span className="finance-month-net" data-negative={net < 0}>{hasData ? money(net) : "Sem lanÃ§amentos"}</span>
+                  <span className="finance-month-net" data-negative={net < 0}>{hasData ? money(net) : "Sem lançamentos"}</span>
                 </summary>
                 {hasData ? <div className="finance-month-body">
                   <dl className="finance-results">
                     <div><dt>Receitas</dt><dd>{money(received)}</dd></div>
                     <div><dt>Despesas</dt><dd>{money(spent)}</dd></div>
-                    <div><dt>Saldo do mÃªs</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
+                    <div><dt>Saldo do mês</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
                   </dl>
-                  <dl className="finance-chart" aria-label="Comparativo do mÃªs">
+                  <dl className="finance-chart" aria-label="Comparativo do mês">
                     {[["Receitas", received], ["Despesas", spent], ["Saldo", net]].map(([label, value]) => <div key={label} data-kind={label} data-negative={value < 0}>
                       <dt>{label}<strong>{money(value)}</strong></dt>
                       <dd aria-hidden="true"><span style={{width:(Math.abs(value) / scale * 100) + "%"}} /></dd>
@@ -1535,7 +1535,7 @@
                   <div className="finance-groups">{groups.map(([label, entries]) => <div key={label}><h4>{label}</h4><dl className="monthly-finance-lines">
                     {entries.filter(([name]) => values[name] > 0).map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
                   </dl></div>)}</div>
-                </div> : <p className="finance-empty">Sem lanÃ§amentos neste navegador.</p>}
+                </div> : <p className="finance-empty">Sem lançamentos neste navegador.</p>}
               </details>;
             })}
           </div>
@@ -1586,34 +1586,34 @@
       async function copyPlan() {
         const brief = JSON.stringify(result, null, 2);
         try {
-          await navigator.clipboard.writeText("Sugira uma ordem de ediÃ§Ã£o e distribuiÃ§Ã£o para esta semana. Considere as datas, as horas disponÃ­veis, as intros antes do fechamento e os dados que ainda faltam. NÃ£o invente estimativas nem altere responsÃ¡veis sem apresentar a proposta.\n\n" + brief);
-          setCopyStatus("Plano copiado. Cole no ChatGPT para pedir uma anÃ¡lise.");
-        } catch { setCopyStatus("NÃ£o foi possÃ­vel copiar neste navegador."); }
+          await navigator.clipboard.writeText("Sugira uma ordem de edição e distribuição para esta semana. Considere as datas, as horas disponíveis, as intros antes do fechamento e os dados que ainda faltam. Não invente estimativas nem altere responsáveis sem apresentar a proposta.\n\n" + brief);
+          setCopyStatus("Plano copiado. Cole no ChatGPT para pedir uma análise.");
+        } catch { setCopyStatus("Não foi possível copiar neste navegador."); }
       }
       return <details className="capacity-planner">
         <summary>Planejar a carga da equipe</summary>
-        <p>Informe as horas disponÃ­veis e a duraÃ§Ã£o das etapas. As sugestÃµes nÃ£o alteram a agenda.</p>
-        <fieldset><legend>Horas disponÃ­veis por editor</legend><div className="capacity-fields">
+        <p>Informe as horas disponíveis e a duração das etapas. As sugestões não alteram a agenda.</p>
+        <fieldset><legend>Horas disponíveis por editor</legend><div className="capacity-fields">
           {WEEK_EDITORS.map(({name}) => <div key={name}>{field(name, available[name], value =>
             setInput(prev => ({...prev, available:{...prev.available, [name]:value}})))}</div>)}
         </div></fieldset>
-        <fieldset><legend>Estimativa em horas por vÃ­deo</legend><div className="capacity-estimates">
+        <fieldset><legend>Estimativa em horas por vídeo</legend><div className="capacity-estimates">
           {projects.filter(item => item.rows.length).map(({key,title}) => <div key={key}><strong>{title}</strong>
-            {["edition","intro"].map(part => <div key={part}>{field(part === "edition" ? "EdiÃ§Ã£o total" : "Intro", estimates[key]?.[part], value =>
+            {["edition","intro"].map(part => <div key={part}>{field(part === "edition" ? "Edição total" : "Intro", estimates[key]?.[part], value =>
               setInput(prev => ({...prev, estimates:{...prev.estimates, [key]:{...prev.estimates[key], [part]:value}}})))}</div>)}
           </div>)}
         </div></fieldset>
         <button type="button" className="studio-upload" onClick={() => setShowPlan(true)}>Sugerir plano</button>
         {result && <div className="capacity-result" aria-live="polite">
           <h3>Carga dos editores</h3>
-          <ul>{result.editors.map(editor => <li key={editor.name}><strong>{editor.name}</strong> Â· {format(editor.hours)}
-            {editor.incomplete ? " estimadas atÃ© agora" : " previstas"}
-            {editor.available == null ? " Â· disponibilidade a informar" : ` de ${format(editor.available)} disponÃ­veis`}
-            {editor.available != null && editor.hours > editor.available && <b> Â· Acima da capacidade em {format(editor.hours - editor.available)}</b>}
+          <ul>{result.editors.map(editor => <li key={editor.name}><strong>{editor.name}</strong> · {format(editor.hours)}
+            {editor.incomplete ? " estimadas até agora" : " previstas"}
+            {editor.available == null ? " · disponibilidade a informar" : ` de ${format(editor.available)} disponíveis`}
+            {editor.available != null && editor.hours > editor.available && <b> · Acima da capacidade em {format(editor.hours - editor.available)}</b>}
           </li>)}</ul>
           <h3>Ordem sugerida</h3>
-          <ol>{result.projects.map(project => <li key={project.title}><strong>{project.title}</strong> Â· {project.date ? shortDate(project.date) : "sem data"}
-            {project.tasks.some(task => task.role === "intro") && " Â· concluir a intro antes do fechamento"}
+          <ol>{result.projects.map(project => <li key={project.title}><strong>{project.title}</strong> · {project.date ? shortDate(project.date) : "sem data"}
+            {project.tasks.some(task => task.role === "intro") && " · concluir a intro antes do fechamento"}
           </li>)}</ol>
           <button type="button" className="studio-upload" onClick={copyPlan}>Copiar plano para o ChatGPT</button>
           {copyStatus && <p role="status">{copyStatus}</p>}
@@ -1624,7 +1624,7 @@
     function AssignmentSummary({rows}) {
       if (!rows.length) return null;
       return <dl>{rows.map(row => <div key={row.id}>
-        <dt>{row.task}{row.share != null && ` Â· ${row.share}%`}</dt>
+        <dt>{row.task}{row.share != null && ` · ${row.share}%`}</dt>
         <dd><EditorName name={row.editor} /></dd>
       </div>)}</dl>;
     }
@@ -1632,10 +1632,10 @@
     function ProductionList({title, records}) {
       return <details className="production-ahead">
         <summary>{title} ({records.length})</summary>
-        {!records.length && <p className="editor-load">Nenhum projeto em produÃ§Ã£o antecipada nesta semana.</p>}
+        {!records.length && <p className="editor-load">Nenhum projeto em produção antecipada nesta semana.</p>}
         {records.map(record => <div key={record.key}>
           <a href={"#project-" + record.video.id}>{record.title}</a>
-          <span>{record.date ? "PublicaÃ§Ã£o em " + shortDate(record.date) : "PublicaÃ§Ã£o a definir"}</span>
+          <span>{record.date ? "Publicação em " + shortDate(record.date) : "Publicação a definir"}</span>
           <span className="production-list-editors">{[...new Set(record.rows.map(row => row.editor))].map(name =>
             <EditorName key={name} name={name} />)}</span>
         </div>)}
@@ -1655,7 +1655,7 @@
         return date;
       });
       const weekEnd = days[6];
-      const range = shortDate(week) + " â€“ " + shortDate(localDateKey(weekEnd));
+      const range = shortDate(week) + " – " + shortDate(localDateKey(weekEnd));
       const records = videos.map(video => {
         const definition = planning.projectByKey.get(video.planKey);
         const date = getVideoScheduledDate(video);
@@ -1688,7 +1688,7 @@
             <div className="weekly-controls">
               <div className="weekly-switch" role="group" aria-label="Semana da agenda">
                 <button type="button" aria-pressed={week === currentWeek} onClick={() => changeWeek(currentWeek)}>Esta semana</button>
-                <button type="button" aria-pressed={week === nextWeek} onClick={() => changeWeek(nextWeek)}>PrÃ³xima</button>
+                <button type="button" aria-pressed={week === nextWeek} onClick={() => changeWeek(nextWeek)}>Próxima</button>
                 {EDITORIAL_WEEKS.filter(key => key !== currentWeek && key !== nextWeek).map(key =>
                   <button type="button" key={key} aria-pressed={week === key} onClick={() => changeWeek(key)}>Semana de {shortDate(key)}</button>)}
               </div>
@@ -1705,8 +1705,8 @@
               const {video} = project;
               const thumb = projectCover(video);
               const date = parseDateKey(project.date);
-              const dateLabel = date.toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"}) + " Â· " + (video.scheduledTime || planning.postingTime);
-              const cover = thumb ? <img src={thumb} alt="" /> : <span aria-hidden="true">{project.initials || "â–¶"}</span>;
+              const dateLabel = date.toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"}) + " · " + (video.scheduledTime || planning.postingTime);
+              const cover = thumb ? <img src={thumb} alt="" /> : <span aria-hidden="true">{project.initials || "▶"}</span>;
               const tone = project.tone || (planning.kindFor(video) === "falso9" ? "mint" : "blue");
               return (
               <article className="weekly-card" key={project.key}>
@@ -1715,10 +1715,10 @@
                   : <div className={"weekly-cover " + tone}>{cover}</div>}
                 <h2>{project.title}</h2>
                 <p className="weekly-date">{dateLabel}</p>
-                <p className="editor-load">{video.channel === "quase" ? ["Quase Relevantes", video.presenter].filter(Boolean).join(" Â· ") : planning.kindFor(video) === "falso9" ? "FALSO 9" : "PANZA"}</p>
-                {project.productionWeek && project.productionWeek !== week && <p className="editor-load">ProduÃ§Ã£o na semana de {shortDate(project.productionWeek)}</p>}
+                <p className="editor-load">{video.channel === "quase" ? ["Quase Relevantes", video.presenter].filter(Boolean).join(" · ") : planning.kindFor(video) === "falso9" ? "FALSO 9" : "PANZA"}</p>
+                {project.productionWeek && project.productionWeek !== week && <p className="editor-load">Produção na semana de {shortDate(project.productionWeek)}</p>}
                 {project.note && <p className="editor-load">{project.note}</p>}
-                {video?.posted ? <p className="weekly-posted">âœ“ Postado</p> :
+                {video?.posted ? <p className="weekly-posted">✓ Postado</p> :
                   date && <p className="weekly-date">Agendado</p>}
                 <AssignmentSummary rows={project.rows} />
               </article>
@@ -1727,15 +1727,15 @@
             {openSlot && <article className="weekly-card weekly-reserved">
               <span className="weekly-monogram sand" aria-hidden="true">+</span>
               <h2>{pending.title}</h2>
-              <p className="weekly-date">Vaga reservada Â· sem data</p>
+              <p className="weekly-date">Vaga reservada · sem data</p>
               <AssignmentSummary rows={pending.rows} />
               <button type="button" className="studio-upload mt-2" onClick={() => onPlan(pending,week)}>Definir projeto</button>
             </article>}
           </div>
-          {!scheduled.length && !openSlot && <p className="weekly-empty">Nenhuma publicaÃ§Ã£o nesta semana.</p>}
-          {ahead.length > 0 && <ProductionList title="ProduÃ§Ã£o antecipada" records={ahead} />}
+          {!scheduled.length && !openSlot && <p className="weekly-empty">Nenhuma publicação nesta semana.</p>}
+          {ahead.length > 0 && <ProductionList title="Produção antecipada" records={ahead} />}
           {upcoming.length > 0 && <ProductionList title="Projetos que podem ser adiantados" records={upcoming} />}
-          {drafts.length > 0 && <ProductionList title="Em produÃ§Ã£o Â· publicaÃ§Ã£o a definir" records={drafts} />}
+          {drafts.length > 0 && <ProductionList title="Em produção · publicação a definir" records={drafts} />}
           {workload.some(project => project.rows.length > 0) && <CapacityPlanner key={week} week={week} projects={workload} />}
           </div>
           {!isQuase && <FinancialPlanner />}
@@ -1747,7 +1747,7 @@
       const [linkEditor, setLinkEditor] = useState(null);
       const [linkError, setLinkError] = useState("");
       const [reading, setReading] = useState(null);
-      const stages = [["jotaOff", "jotaOffDone", "NarraÃ§Ã£o off", "jotaOffPdf"], ["jotaCamera", "jotaCameraDone", "NarraÃ§Ã£o em cÃ¢mera", "jotaCameraPdf"]];
+      const stages = [["jotaOff", "jotaOffDone", "Narração off", "jotaOffPdf"], ["jotaCamera", "jotaCameraDone", "Narração em câmera", "jotaCameraPdf"]];
       const getPdf = (video, slot) => video[slot] || (slot === "jotaOffPdf" ? video.scriptPdf : null);
       const remaining = videos.filter(video => !projects.some(project => project.id === video.jotaProjectId && project.posted));
       function countdown(value) {
@@ -1756,7 +1756,7 @@
         if (delta === 0) return "Hoje";
         if (delta === 1) return "Falta 1 dia";
         if (delta > 1) return "Faltam " + delta + " dias";
-        return delta === -1 ? "HÃ¡ 1 dia" : "HÃ¡ " + Math.abs(delta) + " dias";
+        return delta === -1 ? "Há 1 dia" : "Há " + Math.abs(delta) + " dias";
       }
       function safeLink(value) {
         try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; }
@@ -1766,9 +1766,9 @@
       const entries = [...videos].sort((a, b) => (a.recordBy || "9999").localeCompare(b.recordBy || "9999"));
       return <section className="jota-board">
         <div className="jota-hero">
-          <div><h1>ProduÃ§Ã£o Jota</h1><p>{remaining.length} {remaining.length === 1 ? "gravaÃ§Ã£o" : "gravaÃ§Ãµes"}</p></div>
+          <div><h1>Produção Jota</h1><p>{remaining.length} {remaining.length === 1 ? "gravação" : "gravações"}</p></div>
         </div>
-        {!entries.length && <p className="jota-card" role="status">{loaded ? "Nenhuma gravaÃ§Ã£o cadastrada." : "Carregando gravaÃ§Ãµesâ€¦"}</p>}
+        {!entries.length && <p className="jota-card" role="status">{loaded ? "Nenhuma gravação cadastrada." : "Carregando gravações…"}</p>}
         {entries.map(video => {
           const delivered = !!video.jotaDeliveredAt;
           const late = !delivered && video.recordBy && video.recordBy < localDateKey();
@@ -1776,10 +1776,10 @@
           const published = projects.some(project => project.id === video.jotaProjectId && project.posted);
           return <article className="jota-card production-card jota-recording" data-delivered={delivered || published} id={"project-" + video.id} key={video.id}>
             <div className="jota-card-head"><h2>{video.jotaTitle}</h2><span data-status={delivered ? "done" : late ? "late" : "pending"}>
-              {published ? "Publicado" : delivered ? "Entregue" : late ? "Em atraso" : "Em gravaÃ§Ã£o"}
+              {published ? "Publicado" : delivered ? "Entregue" : late ? "Em atraso" : "Em gravação"}
             </span></div>
-            {published ? <p>Projeto publicado Â· anexos liberados</p> : <>
-            <div className="jota-deadline"><div><span>Prazo mÃ¡ximo</span><strong>{dateLabel(video.recordBy)}</strong></div>{video.recordBy && <b data-overdue={late}>{countdown(video.recordBy)}</b>}</div>
+            {published ? <p>Projeto publicado · anexos liberados</p> : <>
+            <div className="jota-deadline"><div><span>Prazo máximo</span><strong>{dateLabel(video.recordBy)}</strong></div>{video.recordBy && <b data-overdue={late}>{countdown(video.recordBy)}</b>}</div>
             <div className="jota-grid">{stages.map(([key, done, label, slot]) => {
               const pdf = getPdf(video, slot);
               const open = reading?.id === video.id && reading.slot === slot;
@@ -1792,7 +1792,7 @@
             })}</div>
             {reading?.id === video.id && getPdf(video, reading.slot)?.data && <div className="script-reader"><iframe title={getPdf(video, reading.slot).name || "Roteiro em PDF"} src={getPdf(video, reading.slot).data + "#page=1&zoom=page-fit"} /></div>}
             <div className="jota-grid jota-media">
-              {[["Ãudio", "jotaAudioUrl"], ["ZIP", "jotaZipUrl"]].map(([label,key]) => {
+              {[["Áudio", "jotaAudioUrl"], ["ZIP", "jotaZipUrl"]].map(([label,key]) => {
                 const url = safeLink(video[key]);
                 const editingLink = linkEditor?.id === video.id && linkEditor.key === key;
                 return <div className="jota-stage" key={key}>
@@ -1804,12 +1804,12 @@
                   {editingLink && <form className="jota-form" onSubmit={event => {
                     event.preventDefault();
                     const link = safeLink(new FormData(event.currentTarget).get("link"));
-                    if (!link) {setLinkError("Cole um link HTTPS vÃ¡lido."); return;}
+                    if (!link) {setLinkError("Cole um link HTTPS válido."); return;}
                     onSave(video.id, key, link);
                     setLinkEditor(null);
                   }}>
                     <label>Link do Google Drive ({label})<input name="link" type="url" required autoFocus defaultValue={url} placeholder="https://drive.google.com/..." /></label>
-                    <p className="jota-link-hint">O arquivo fica no Drive; a Central guarda sÃ³ o link.</p>
+                    <p className="jota-link-hint">O arquivo fica no Drive; a Central guarda só o link.</p>
                     {linkError && <p role="alert">{linkError}</p>}
                     <div className="jota-actions"><button type="submit" className="studio-upload">Salvar link</button><button type="button" className="studio-upload" onClick={() => setLinkEditor(null)}>Cancelar</button></div>
                   </form>}
@@ -1830,7 +1830,7 @@
       })));
     }
 
-    const DELIVERY_LABELS = {pending:"Pendente", review:"ConcluÃ­da", approved:"Conferida", adjust:"Ajuste pedido"};
+    const DELIVERY_LABELS = {pending:"Pendente", review:"Concluída", approved:"Conferida", adjust:"Ajuste pedido"};
 
     function EditorBoard({entries, now, actions}) {
       const [reading, setReading] = useState(null);
@@ -1874,7 +1874,7 @@
           playSound("success");
           setTimeout(() => setCopied(false), 2500);
         } catch {
-          window.prompt("Copie o link da Ã¡rea do editor:", editorUrl);
+          window.prompt("Copie o link da área do editor:", editorUrl);
         }
       }
       function toggleDrive(video, item) {
@@ -1891,7 +1891,7 @@
         if (!url) { setDriveError("Cole um link https:// do Google Drive."); return; }
         actions.addLink(video.id, {
           taskId:item.id, editor:item.editor, kind:driveKind, url,
-          name:driveName.trim() || (driveKind === "pdf" ? "Roteiro (Drive)" : "Ãudio (Drive)")
+          name:driveName.trim() || (driveKind === "pdf" ? "Roteiro (Drive)" : "Áudio (Drive)")
         });
         setDriveForm(null);
         setDriveUrl("");
@@ -1904,20 +1904,20 @@
           <div>
             <p className="delivery-kicker">Painel do administrador</p>
             <h1>Entregas</h1>
-            <p className="delivery-subtitle">{taskCount} tarefas nesta visÃ£o Â· {pendingCount} pendentes Â· {reviewCount} {reviewCount === 1 ? "concluÃ­da" : "concluÃ­das"}</p>
+            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} {reviewCount === 1 ? "concluída" : "concluídas"}</p>
           </div>
           <div className="delivery-session">
-            <a className="delivery-login-open" href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir Ã¡rea do editor â†—</a>
-            <button type="button" className="studio-upload" onClick={copyEditorLink}>{copied ? "Link copiado âœ“" : "Copiar link"}</button>
+            <a className="delivery-login-open" href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
+            <button type="button" className="studio-upload" onClick={copyEditorLink}>{copied ? "Link copiado ✓" : "Copiar link"}</button>
             {DEMO_MODE && <button type="button" className="studio-upload" onClick={() => {
-              if (!window.confirm("Resetar o modo teste? As entregas e materiais de teste serÃ£o apagados.")) return;
+              if (!window.confirm("Resetar o modo teste? As entregas e materiais de teste serão apagados.")) return;
               try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(SESSION_KEY); } catch {}
               location.reload();
             }}>Resetar teste</button>}
           </div>
         </header>
 
-        {!projects.length && <p className="delivery-empty">Nenhuma tarefa ativa. Os editores podem acessar a Ã¡rea deles pelo link acima.</p>}
+        {!projects.length && <p className="delivery-empty">Nenhuma tarefa ativa. Os editores podem acessar a área deles pelo link acima.</p>}
 
         <div className="delivery-grid">
           {projects.map(({video,deadline,items})=>{
@@ -1930,21 +1930,21 @@
             const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
             return <article className="delivery-card" key={video.id} data-progress={full ? "full" : half ? "half" : "start"}>
               <div className="delivery-card-top">
-                <div className="delivery-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">â–¶</span>}</div>
+                <div className="delivery-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">▶</span>}</div>
                 <div className="delivery-card-title">
                   <div className="delivery-card-heading">
-                    <h2>{video.titles?.find(Boolean) || "Projeto sem tÃ­tulo"}</h2>
+                    <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
                     <span className={"delivery-pct " + (full ? "full" : half ? "half" : "")}>{pct}%</span>
                   </div>
                   <p className="delivery-dates">
                     <span>Posta {shortDate(getVideoScheduledDate(video)) || "a definir"}</span>
-                    {deadline && <span>Entrega atÃ© {shortDate(deadline)}</span>}
-                    {days != null && <b data-overdue={days < 0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? `Faltam ${days} dias` : `Em atraso hÃ¡ ${Math.abs(days)} dia(s)`}</b>}
+                    {deadline && <span>Entrega até {shortDate(deadline)}</span>}
+                    {days != null && <b data-overdue={days < 0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? `Faltam ${days} dias` : `Em atraso há ${Math.abs(days)} dia(s)`}</b>}
                   </p>
                   <div className="delivery-progress" aria-hidden="true"><span style={{width:pct + "%"}} /></div>
                   {(full || half) && <div className="delivery-badges">
                     {full && <span className="is-complete">Pronto</span>}
-                    {half && <span className="is-half">Metade concluÃ­da</span>}
+                    {half && <span className="is-half">Metade concluída</span>}
                   </div>}
                 </div>
               </div>
@@ -1961,16 +1961,16 @@
                   const materials = materialsFor(video, item.id, item.editor);
                   return <div className={"delivery-task" + (complete ? " is-complete" : "") + (fresh ? " is-fresh" : "")} key={item.id}>
                     <div className="delivery-task-head">
-                      <div><EditorName name={item.editor} /> <span>{item.task}{item.share != null && item.share < 100 ? ` Â· ${item.share}%` : ""}</span></div>
+                      <div><EditorName name={item.editor} /> <span>{item.task}{item.share != null && item.share < 100 ? ` · ${item.share}%` : ""}</span></div>
                       <span className="delivery-badge" data-state={item.status}>{DELIVERY_LABELS[item.status] || "Pendente"}</span>
                     </div>
                     {complete && <p className="delivery-task-note">
-                      {log.completedAt ? `${deliveryAgeLabel(log,item,now)} Â· ${log.completedBy || "equipe"} Â· ${date.format(log.completedAt)}` : "Entrega registrada sem data."}
+                      {log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${log.completedBy || "equipe"} · ${date.format(log.completedAt)}` : "Entrega registrada sem data."}
                     </p>}
 
                     <div className="delivery-materials">
                       {materials.map(material => <div className="material-chip" key={material.id}>
-                        <span className="material-kind">{material.kind === "pdf" ? "PDF" : material.kind === "audio" ? "ÃUDIO" : "LINK"}</span>
+                        <span className="material-kind">{material.kind === "pdf" ? "PDF" : material.kind === "audio" ? "ÁUDIO" : "LINK"}</span>
                         <span className="material-name" title={material.name}>{material.name || material.label || "Material"}</span>
                         {material.size ? <small>{formatFileSize(material.size)}</small> : null}
                         {material.kind === "pdf" && material.data && <button type="button" onClick={() => setReading(reading?.material?.id === material.id ? null : {videoId:video.id,material})}>Abrir</button>}
@@ -1978,14 +1978,14 @@
                         {material.kind === "audio" && material.data && <details className="material-audio"><summary>Ouvir</summary><audio controls preload="none" src={material.data} /></details>}
                         {material.kind === "audio" && !material.data && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
                         {material.kind === "link" && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
-                        <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>Ã—</button>
+                        <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
                       </div>)}
                       <button type="button" className="material-upload" title="Colar link do Google Drive" onClick={() => toggleDrive(video,item)}>+ Link do Drive</button>
                     </div>
                     {driveForm?.videoId === video.id && driveForm?.itemId === item.id && <form className="drive-form" onSubmit={event => submitDrive(event,video,item)}>
                       <select value={driveKind} onChange={event => setDriveKind(event.currentTarget.value)}>
                         <option value="pdf">PDF</option>
-                        <option value="audio">Ãudio</option>
+                        <option value="audio">Áudio</option>
                       </select>
                       <input type="url" required placeholder="https://drive.google.com/..." value={driveUrl} onChange={event => setDriveUrl(event.currentTarget.value)} />
                       <input placeholder="Nome (opcional)" maxLength={80} value={driveName} onChange={event => setDriveName(event.currentTarget.value)} />
@@ -2088,7 +2088,7 @@
       }
       function reportCloudError(error) {
         const message = error instanceof TypeError || error.name === "TimeoutError"
-          ? "O navegador nÃ£o conseguiu chegar Ã  nuvem."
+          ? "O navegador não conseguiu chegar à nuvem."
           : error.message;
         setCloudError(message);
         setCloudStatus("offline");
@@ -2102,13 +2102,13 @@
         if (response.status === 304) return null;
         if (!response.ok) throw new Error(`A nuvem recusou a leitura (HTTP ${response.status}).`);
         const data = await response.json();
-        if (!Array.isArray(data.videos)) throw new Error("Resposta invÃ¡lida da nuvem");
+        if (!Array.isArray(data.videos)) throw new Error("Resposta inválida da nuvem");
         return {videos: data.videos, etag: response.headers.get("ETag")};
       }
       async function sessionToken(force = false) {
         if (!force && cloudSessionRef.current?.expiresAt > Date.now() + 60000) return cloudSessionRef.current.token;
         const response = await fetch(SYNC_API + "/session", {method:"POST", signal: AbortSignal.timeout(25000)});
-        if (!response.ok) throw new Error(`Falha ao iniciar a sincronizaÃ§Ã£o (HTTP ${response.status}).`);
+        if (!response.ok) throw new Error(`Falha ao iniciar a sincronização (HTTP ${response.status}).`);
         cloudSessionRef.current = await response.json();
         return cloudSessionRef.current.token;
       }
@@ -2149,7 +2149,7 @@
           let saved = null;
           for (let attempt = 0; attempt < 4; attempt++) {
             const remote = await readCloud();
-            if (!remote?.etag) throw new Error("A nuvem nÃ£o informou a versÃ£o dos projetos. Tente sincronizar novamente.");
+            if (!remote?.etag) throw new Error("A nuvem não informou a versão dos projetos. Tente sincronizar novamente.");
             const merged = mergeScheduledEdits(remote.videos, snapshot, base);
             const token = await sessionToken(attempt > 0);
             const upload = videos => fetch(SYNC_API + "/videos", {
@@ -2159,7 +2159,7 @@
               body:JSON.stringify({videos})
             });
             let outbound = merged;
-            // MantÃ©m a nuvem abaixo do limite de 12 MB antes de tentar o envio.
+            // Mantém a nuvem abaixo do limite de 12 MB antes de tentar o envio.
             if (JSON.stringify(outbound).length > 9.5 * 1024 * 1024) {
               outbound = await compactCloudThumbnails(outbound, 700, 0.74, true);
             }
@@ -2173,12 +2173,12 @@
               response = await upload(outbound);
             }
             if (response.status === 412 || response.status === 401) continue;
-            if (response.status === 413) throw new Error("A nuvem chegou ao limite de 12 MB. Remova materiais antigos ou use um link (Drive) para Ã¡udios grandes.");
+            if (response.status === 413) throw new Error("A nuvem chegou ao limite de 12 MB. Remova materiais antigos ou use um link (Drive) para áudios grandes.");
             if (!response.ok) throw new Error(`A nuvem recusou o envio (HTTP ${response.status}).`);
             saved = {videos:outbound,etag:response.headers.get("ETag")};
             break;
           }
-          if (!saved) throw new Error("AtualizaÃ§Ãµes simultÃ¢neas. Tentaremos novamente.");
+          if (!saved) throw new Error("Atualizações simultâneas. Tentaremos novamente.");
           rememberCloud(saved.videos, saved.etag);
           if (revision === saveRevisionRef.current) {
             pendingSaveRef.current = false;
@@ -2297,7 +2297,7 @@
 
       function addNewVideo(template, startingWeek) {
         if (template && videosRef.current.some(video => video.planKey === template.key)) {
-          setScheduleNotice("Este projeto jÃ¡ estÃ¡ na Central de VÃ­deos.");
+          setScheduleNotice("Este projeto já está na Central de Vídeos.");
           return;
         }
         playSound("click");
@@ -2333,12 +2333,12 @@
         const {calendarStart, ...project} = selected;
         const current = videosRef.current;
         if (newVideo?.id === id && project.planKey && current.some(video => video.planKey === project.planKey)) {
-          throw new Error("Este projeto jÃ¡ existe na Central de VÃ­deos.");
+          throw new Error("Este projeto já existe na Central de Vídeos.");
         }
         const result = scheduleVideo(current, project, dateStr);
         playSound("success");
         setVideos(result.videos);
-        setScheduleNotice("VÃ­deo agendado para " + shortDate(dateStr) + (result.moves.length ? ". " + result.moves.length + " vÃ­deo(s) remanejado(s)." : "."));
+        setScheduleNotice("Vídeo agendado para " + shortDate(dateStr) + (result.moves.length ? ". " + result.moves.length + " vídeo(s) remanejado(s)." : "."));
         setNewVideo(null);
         if (project.channel === "quase") { setQuaseTab("producao"); setActiveTab("quase"); }
         else setActiveTab("producao");
@@ -2347,11 +2347,11 @@
       function moveCalendarVideo(id, date) {
         const current=videosRef.current;
         const moving=current.find(v=>v.id===id);
-        if (!moving || moving.posted) throw new Error("Este projeto nÃ£o pode mais ser movido.");
+        if (!moving || moving.posted) throw new Error("Este projeto não pode mais ser movido.");
         const result=scheduleVideo(current,moving,date);
         videosRef.current=result.videos;
         setVideos(result.videos);
-        setScheduleNotice("VÃ­deo movido para "+shortDate(date)+".");
+        setScheduleNotice("Vídeo movido para "+shortDate(date)+".");
         playSound("click");
       }
 
@@ -2374,14 +2374,14 @@
       async function stageUpload(id, prepare, source = "thumbs") {
         if (uploadingRef.current.has(id)) return;
         uploadingRef.current.add(id);
-        noteUpload(id, "processing", "Preparando arquivosâ€¦", source);
+        noteUpload(id, "processing", "Preparando arquivos…", source);
         try {
           const patch = await prepare();
           setCloudStatus("saving");
           setVideos(prev => prev.map(video => video.id === id && !video.posted && !prev.some(project => project.id === video.jotaProjectId && project.posted) ? patch(video) : video));
           noteUpload(id, "queued", "Arquivos prontos para sincronizar.", source);
         } catch (error) {
-          noteUpload(id, "error", error.message || "NÃ£o foi possÃ­vel ler o arquivo.", source);
+          noteUpload(id, "error", error.message || "Não foi possível ler o arquivo.", source);
         } finally {
           uploadingRef.current.delete(id);
         }
@@ -2393,7 +2393,7 @@
         return stageUpload(id, async () => {
           const video = videosRef.current.find(item => item.id === id);
           const slots = replaceIndex === undefined ? [0, 1, 2].filter(index => !video?.thumbs?.[index]) : [replaceIndex];
-          if (images.length > slots.length) throw new Error(`HÃ¡ ${slots.length} vaga(s) livre(s). Para trocar uma thumb, abra o projeto.`);
+          if (images.length > slots.length) throw new Error(`Há ${slots.length} vaga(s) livre(s). Para trocar uma thumb, abra o projeto.`);
           if (images.some(file => !file.type.startsWith("image/"))) throw new Error("Escolha apenas arquivos de imagem.");
           const encoded = await Promise.all(images.map(file => compressImage(file)));
           return current => {
@@ -2412,8 +2412,8 @@
         if (!file) return;
         return stageUpload(id, async () => {
           if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) throw new Error("Escolha um arquivo PDF.");
-          if (file.size > 8 * 1024 * 1024) throw new Error("O PDF pode ter atÃ© 8 MB.");
-          if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("O arquivo nÃ£o parece ser um PDF vÃ¡lido.");
+          if (file.size > 8 * 1024 * 1024) throw new Error("O PDF pode ter até 8 MB.");
+          if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("O arquivo não parece ser um PDF válido.");
           const data = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
@@ -2425,7 +2425,7 @@
       }
 
       function pdfImportControl(video, slot = "scriptPdf", description = "", pdf = video[slot]) {
-        const label = (pdf?.data ? "Trocar PDF" : "Importar PDF") + (description ? " Â· " + description : "");
+        const label = (pdf?.data ? "Trocar PDF" : "Importar PDF") + (description ? " · " + description : "");
         return <label className="studio-upload">
           {label}
           <input className="sr-only" aria-label={label} type="file" accept="application/pdf,.pdf"
@@ -2523,7 +2523,7 @@
       }
 
       function deleteVideo(id) {
-        if (window.confirm("Deseja realmente excluir este projeto de vÃ­deo?")) {
+        if (window.confirm("Deseja realmente excluir este projeto de vídeo?")) {
           playSound("delete");
           setVideos((prev) => prev.filter((v) => v.id !== id));
         }
@@ -2552,7 +2552,7 @@
               setVideos(parsed);
               alert("Backup restaurado com sucesso! " + parsed.length + " projetos carregados.");
             } else {
-              alert("Arquivo de backup invÃ¡lido.");
+              alert("Arquivo de backup inválido.");
             }
           } catch (err) {
             alert("Erro ao ler o arquivo de backup.");
@@ -2561,8 +2561,8 @@
         reader.readAsText(file);
       }
 
-      // Os vÃ­deos em produÃ§Ã£o sÃ£o organizados por data de publicaÃ§Ã£o:
-      // a data mais prÃ³xima aparece automaticamente no topo (ex: dia 18 antes do dia 22).
+      // Os vídeos em produção são organizados por data de publicação:
+      // a data mais próxima aparece automaticamente no topo (ex: dia 18 antes do dia 22).
       const activeVideos = [...channelVideos]
         .filter((v) => !v.posted)
         .sort((a, b) => {
@@ -2594,7 +2594,7 @@
           : video));
       }
       function removeMaterial(id, materialId) {
-        if (!window.confirm("Remover este material? Ele tambÃ©m sai da nuvem.")) return;
+        if (!window.confirm("Remover este material? Ele também sai da nuvem.")) return;
         playSound("delete");
         setVideos(prev => prev.map(video => video.id === id
           ? {...video, materials:(video.materials || []).filter(material => material.id !== materialId)}
@@ -2619,7 +2619,7 @@
           {/* HEADER MINIMALISTA NO TOPO (ABINHA PEQUENA + TELONA CHEIA) */}
           <header className="studio-header sticky top-0 z-30 border-b px-4 sm:px-6 lg:px-8 py-2.5">
             <div className="flex items-center justify-between gap-3 max-w-[1920px] mx-auto flex-wrap">
-              {/* Left: Abinhas (Em ProduÃ§Ã£o / Postados) */}
+              {/* Left: Abinhas (Em Produção / Postados) */}
               <nav aria-label="Projetos" className="studio-nav flex items-center gap-1 p-1 rounded-lg border">
 
                 <button
@@ -2635,8 +2635,8 @@
                       : "text-zinc-400 hover:text-white hover:bg-[#121212]"
                   }`}
                 >
-                  <span>ðŸŽ¬</span>
-                  <span>ProduÃ§Ã£o</span>
+                  <span>🎬</span>
+                  <span>Produção</span>
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
                       activeTab === "producao"
@@ -2648,7 +2648,7 @@
                   </span>
                 </button>
 
-                {[["quase", "Quase", quaseCount, "Quase Relevantes"], ["jota", "Jota", jotaCount, "Linha de ProduÃ§Ã£o Jota"], ["editor", "Entregas", editorPending, "ProduÃ§Ã£o do Editor"]].map(([tab,label,count,title]) =>
+                {[["quase", "Quase", quaseCount, "Quase Relevantes"], ["jota", "Jota", jotaCount, "Linha de Produção Jota"], ["editor", "Entregas", editorPending, "Produção do Editor"]].map(([tab,label,count,title]) =>
                   <button key={tab} type="button" className="jota-tab" title={title} aria-current={activeTab === tab ? "page" : undefined}
                     onClick={() => {playSound("click"); setActiveTab(tab);}}><span>{label}</span><span className="panel-count">{count}</span></button>)}
 
@@ -2665,7 +2665,7 @@
                       : "text-zinc-400 hover:text-white hover:bg-[#121212]"
                   }`}
                 >
-                  <span>âœ“</span>
+                  <span>✓</span>
                   <span>Postados</span>
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
@@ -2681,13 +2681,13 @@
 
               {/* Right: Novo Projeto */}
               <div className="flex items-center gap-2.5">
-                {/* Indicador de Nuvem / SincronizaÃ§Ã£o PC & Celular */}
+                {/* Indicador de Nuvem / Sincronização PC & Celular */}
                 <button
                   type="button"
                   onClick={() => { if (DEMO_MODE) return; if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current); else syncFromCloud(); }}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-black transition border cursor-pointer hover:bg-[#141414] active:scale-95"
                   data-sync={DEMO_MODE ? "demo" : cloudStatus}
-                  title={DEMO_MODE ? "Modo de teste: nada Ã© enviado para a nuvem." : "SincronizaÃ§Ã£o automÃ¡tica entre PC e celular. Clique para atualizar agora."}
+                  title={DEMO_MODE ? "Modo de teste: nada é enviado para a nuvem." : "Sincronização automática entre PC e celular. Clique para atualizar agora."}
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
@@ -2698,16 +2698,16 @@
                     }`}
                   ></span>
                   <span className="hidden sm:inline">
-                    {DEMO_MODE ? "Modo teste Â· sem nuvem" : cloudStatus === "saving"
+                    {DEMO_MODE ? "Modo teste · sem nuvem" : cloudStatus === "saving"
                       ? "Salvando na Nuvem..."
                       : cloudStatus === "syncing"
                       ? "Sincronizando..."
-                      : cloudStatus === "synced" ? "Nuvem sincronizada" : "Falha ao sincronizar â€¢ tentar agora"}
+                      : cloudStatus === "synced" ? "Nuvem sincronizada" : "Falha ao sincronizar • tentar agora"}
                   </span>
                   <span className="sm:hidden">
                     {DEMO_MODE ? "Teste" : cloudStatus === "saving" ? "Salvando..." : cloudStatus === "syncing" ? "Sync..." : cloudStatus === "synced" ? "Nuvem OK" : "Falha no sync"}
                   </span>
-                  <span className="text-zinc-500 text-[10px]">ðŸ”„</span>
+                  <span className="text-zinc-500 text-[10px]">🔄</span>
                 </button>
 
               </div>
@@ -2715,25 +2715,25 @@
           </header>
 
           {cloudStatus === "offline" && <div className="schedule-notice" role="status">
-            <span>{cloudError} {localSaveFailed && "O navegador tambÃ©m nÃ£o conseguiu guardar as alteraÃ§Ãµes. Mantenha esta aba aberta atÃ© sincronizar."}</span>
+            <span>{cloudError} {localSaveFailed && "O navegador também não conseguiu guardar as alterações. Mantenha esta aba aberta até sincronizar."}</span>
           </div>}
           {newVideo && <div className="schedule-dialog-backdrop" onClick={(e) => {if(e.target === e.currentTarget) setNewVideo(null);}}>
-            <div className="schedule-dialog" role="dialog" aria-modal="true" aria-label="Agendar novo vÃ­deo"
+            <div className="schedule-dialog" role="dialog" aria-modal="true" aria-label="Agendar novo vídeo"
               onKeyDown={(e) => {if(e.key === "Escape") setNewVideo(null);}}>
-              <button autoFocus type="button" className="dialog-close" aria-label="Fechar agendamento" onClick={() => setNewVideo(null)}>âœ•</button>
+              <button autoFocus type="button" className="dialog-close" aria-label="Fechar agendamento" onClick={() => setNewVideo(null)}>✕</button>
               <PostingCalendar videos={videos.filter(video => onChannel(video, newVideo.channel))} video={newVideo} onMoveVideo={moveCalendarVideo} isNew onCancel={() => setNewVideo(null)}
                 onDraftChange={changes => setNewVideo(previous => ({...previous,...changes}))} onSchedule={date => handleDateChange(newVideo.id, date)} />
             </div>
           </div>}
-          {scheduleNotice && <div className="schedule-notice" role="status"><span>{scheduleNotice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setScheduleNotice("")}>âœ•</button></div>}
-          {/* ÃREA DOS VÃDEOS EM TELONA CHEIA */}
+          {scheduleNotice && <div className="schedule-notice" role="status"><span>{scheduleNotice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setScheduleNotice("")}>✕</button></div>}
+          {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
             {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} actions={deliveryActions} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
               onSave={saveJotaMedia} onRecorded={(id,value)=>saveProductionSettings(id,{jotaRecorded:value})}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
-              {[["producao", "ProduÃ§Ã£o"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
+              {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
                 aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}<span className="panel-count">{view === "producao" ? activeVideos.length : postedVideos.length}</span></button>)}
             </nav></div>}
             {activeTab === "producao" && <WeeklyPlan key={activeTab} isQuase={isQuase}
@@ -2745,14 +2745,14 @@
                 requestAnimationFrame(() => document.getElementById("project-" + video.id)?.scrollIntoView({block:"start"}));
               }} />}
             <datalist id="production-editors">{WEEK_EDITORS.map(editor => <option key={editor.name} value={editor.name} />)}</datalist>
-            <div className="workspace-heading">{projectView === "producao" ? <h2>Em produÃ§Ã£o</h2> : <h2>Postados</h2>}<span>{displayedVideos.length} projetos</span></div>
+            <div className="workspace-heading">{projectView === "producao" ? <h2>Em produção</h2> : <h2>Postados</h2>}<span>{displayedVideos.length} projetos</span></div>
             {displayedVideos.length === 0 ? (
               <div className="studio-empty text-center py-24 rounded-2xl border p-8 max-w-xl mx-auto my-12">
-                <span className="text-4xl block mb-3 opacity-60">ðŸŽ¬</span>
+                <span className="text-4xl block mb-3 opacity-60">🎬</span>
                 <p className="text-zinc-500 text-sm mb-4 font-semibold">
                   {projectView === "producao"
-                    ? "Nenhum vÃ­deo em produÃ§Ã£o no momento."
-                    : "Nenhum vÃ­deo marcado como postado."}
+                    ? "Nenhum vídeo em produção no momento."
+                    : "Nenhum vídeo marcado como postado."}
                 </p>
               </div>
             ) : (
@@ -2770,7 +2770,7 @@
                   const upload = uploadNotes[video.id];
                   const uploadText = upload && (upload.kind !== "queued" ? upload.message :
                     cloudStatus === "synced" && !pendingSaveRef.current ? "Salvo na nuvem" :
-                      cloudStatus === "offline" ? "Envio pendente Â· tente sincronizar no topo" : "Enviando para a nuvemâ€¦");
+                      cloudStatus === "offline" ? "Envio pendente · tente sincronizar no topo" : "Enviando para a nuvem…");
                   const completedSteps = steps.filter(step => step.complete).length;
                   const progressPct = steps.length ? Math.round(completedSteps / steps.length * 100) : 0;
                   const is100Percent = completedSteps === steps.length;
@@ -2785,20 +2785,20 @@
                     >
                       {/* CARD TOOLBAR */}
                       <div className="flex flex-col space-y-3 pb-4 border-b border-[#202026]">
-                        {/* Top bar: Badge do Dia + Configurar â‹¯ + BotÃ£o Postar */}
+                        {/* Top bar: Badge do Dia + Configurar ⋯ + Botão Postar */}
                         <div className="flex items-center justify-between gap-4 flex-wrap">
-                          {/* Left: Badge do Dia com botÃ£o de expandir â‹¯ */}
+                          {/* Left: Badge do Dia com botão de expandir ⋯ */}
                           <div className="flex items-center gap-3 flex-wrap">
                             <div className={"video-date-toolbar flex items-center gap-3 px-4 py-2.5 rounded-2xl shadow-md " + (isCurrentWeekPosted ? "bg-[#153b2b] border border-[#3e9b6b]" : "bg-[#131317] border border-[#2b2b34]")}>
                               <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-zinc-950 text-xl font-black select-none shadow-sm">
-                                ðŸ“…
+                                📅
                               </div>
                               <div className="video-date-summary flex items-center gap-2.5">
                                 {video.posted ? (
                                   <div className="flex flex-col gap-1">
-                                    <span className="text-base font-black text-emerald-300 uppercase tracking-tight">Publicado âœ“</span>
+                                    <span className="text-base font-black text-emerald-300 uppercase tracking-tight">Publicado ✓</span>
                                     {video.channel === "quase" && video.presenter && <span>{video.presenter}</span>}
-                                    {isCurrentWeekPosted && <span className="text-[11px] font-bold text-emerald-100/70 uppercase tracking-wide">VÃ­deo publicado nesta semana</span>}
+                                    {isCurrentWeekPosted && <span className="text-[11px] font-bold text-emerald-100/70 uppercase tracking-wide">Vídeo publicado nesta semana</span>}
                                   </div>
                                 ) : awaitingDate ? (
                                   <>
@@ -2823,7 +2823,7 @@
                                       ? "bg-white text-black shadow-md"
                                       : "bg-[#202028] text-zinc-300 hover:text-white hover:bg-[#2c2c38]"
                                   }`}
-                                  title={expandedDetails[video.id] ? "Ocultar configuraÃ§Ãµes" : "Configurar data e status"}
+                                  title={expandedDetails[video.id] ? "Ocultar configurações" : "Configurar data e status"}
                                 >
                                   {expandedDetails[video.id] ? "Recolher projeto" : "Abrir projeto"}
                                 </button>
@@ -2831,7 +2831,7 @@
                             </div>
                           </div>
 
-                          {/* Right: BotÃ£o Postar e Lixeira */}
+                          {/* Right: Botão Postar e Lixeira */}
                           <div className="flex items-center gap-2">
                             {!video.posted ? (
                               is100Percent ? (
@@ -2845,18 +2845,18 @@
                                   }`}
                                   title="Marcar como publicado no YouTube"
                                 >
-                                  <span>{postingId === video.id ? "âœ“" : "ðŸš€"}</span>
-                                  <span>{postingId === video.id ? "Postando..." : "VÃ­deo Postado âœ“"}</span>
+                                  <span>{postingId === video.id ? "✓" : "🚀"}</span>
+                                  <span>{postingId === video.id ? "Postando..." : "Vídeo Postado ✓"}</span>
                                 </button>
                               ) : (
                                 <button
                                   type="button"
                                   disabled
                                   className="text-xs sm:text-sm font-black px-4 py-2 rounded-xl opacity-40 cursor-not-allowed bg-[#18181b] text-zinc-400 border border-[#27272a] flex items-center gap-2 select-none"
-                                  title={`Conclua as etapas de produÃ§Ã£o e confira as entregas dos editores (${completedSteps}/${steps.length})`}
+                                  title={`Conclua as etapas de produção e confira as entregas dos editores (${completedSteps}/${steps.length})`}
                                 >
-                                  <span>ðŸ”’</span>
-                                  <span>VÃ­deo Postado ({completedSteps}/{steps.length})</span>
+                                  <span>🔒</span>
+                                  <span>Vídeo Postado ({completedSteps}/{steps.length})</span>
                                 </button>
                               )
                             ) : (
@@ -2864,9 +2864,9 @@
                                 type="button"
                                 onClick={() => restoreToProduction(video.id)}
                                 className="posted-restore border text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
-                                title="VÃ­deo postado! (Clique para voltar a Em ProduÃ§Ã£o)"
+                                title="Vídeo postado! (Clique para voltar a Em Produção)"
                               >
-                                <span>Voltar para produÃ§Ã£o</span>
+                                <span>Voltar para produção</span>
                               </button>
                             )}
 
@@ -2875,21 +2875,21 @@
                               className="text-zinc-500 hover:text-red-400 p-2 rounded-xl hover:bg-red-950/40 transition cursor-pointer"
                               title="Excluir Projeto"
                             >
-                              ðŸ—‘ï¸
+                              🗑️
                             </button>
                           </div>
                         </div>
                         {!video.posted && <div className="compact-project" data-started={completedSteps > 0}>
                           <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />
                           <div className="compact-project-info">
-                            <h3>{video.titles?.find(Boolean) || "Projeto sem tÃ­tulo"}</h3>
-                            {video.channel === "quase" && video.presenter && <p>{video.presenter} Â· {video.scheduledTime || planning.postingTime}</p>}
+                            <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
+                            {video.channel === "quase" && video.presenter && <p>{video.presenter} · {video.scheduledTime || planning.postingTime}</p>}
                             <div className="jota-actions">
-                              <button type="button" className="studio-upload" aria-pressed={!!video.audioRecorded || recordedByJota} disabled={recordedByJota} onClick={() => saveProductionSettings(video.id,{audioRecorded:!video.audioRecorded})}>Ãudio gravado</button>
-                              {isQuase && <button type="button" className="studio-upload" aria-pressed={!!video.qrEdited} onClick={() => saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>VÃ­deo editado</button>}
+                              <button type="button" className="studio-upload" aria-pressed={!!video.audioRecorded || recordedByJota} disabled={recordedByJota} onClick={() => saveProductionSettings(video.id,{audioRecorded:!video.audioRecorded})}>Áudio gravado</button>
+                              {isQuase && <button type="button" className="studio-upload" aria-pressed={!!video.qrEdited} onClick={() => saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>Vídeo editado</button>}
                             </div>
                             <p className="project-progress-summary">
-                              <strong>{is100Percent ? "âœ“ Pronto para postar" : `${completedSteps}/${steps.length} etapas`}</strong>
+                              <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas`}</strong>
                               {isQuase && <span>{video.thumbs?.filter(Boolean).length || 0}/3 thumbs</span>}
                             </p>
                             {!isQuase && deliveries.length > 0 && <p>{deliveryProgress(deliveries)}</p>}
@@ -2909,29 +2909,29 @@
                           </div>
                         </div>}
 
-                        {/* Painel ExpansÃ­vel de ConfiguraÃ§Ãµes (Some quando fechado!) */}
+                        {/* Painel Expansível de Configurações (Some quando fechado!) */}
                         {!video.posted && expandedDetails[video.id] && (<>
                           {!isQuase && <ProjectProductionSettings video={video} onChange={changes => saveProductionSettings(video.id,changes)} />}
                           <div className="settings-panel">
                             <PublicationDateControl videos={channelVideos} video={video} onSchedule={date => handleDateChange(video.id, date)} onMoveVideo={moveCalendarVideo} />
                             {!isQuase && <div className="production-checklist">
-                              <span className="checklist-count" title="Etapas concluÃ­das">{completedSteps}/{steps.length}</span>
+                              <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{steps.length}</span>
                               <div className="checklist-items">
                                 {steps.map(step => {
                                   const className = "checklist-item " + (step.complete ? "complete" : "");
                                   if (step.status) return <div className={className} key={step.key}>
-                                    <span>{step.label}</span><b>{step.complete ? "âœ“" : step.status}</b>
+                                    <span>{step.label}</span><b>{step.complete ? "✓" : step.status}</b>
                                   </div>;
                                   return <button type="button" key={step.key} className={className} aria-pressed={step.complete}
                                     onClick={() => toggleProcess(video.id, step.key)}>
-                                    <span>{step.label}</span><b>{step.complete ? "âœ“" : "â—‹"}</b>
+                                    <span>{step.label}</span><b>{step.complete ? "✓" : "○"}</b>
                                   </button>;
                                 })}
                               </div>
                             </div>}
                             <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
-                              <span className="script-panel-title">{isQuase ? "Roteiro geral de produÃ§Ã£o" : "Roteiro em PDF"}</span>
-                              {isQuase && video.presenter === "Arthur/Panza" && <div className="jota-actions">{[["qrOffPdf","NarraÃ§Ã£o off"],["qrCameraPdf","NarraÃ§Ã£o em cÃ¢mera"]].map(([slot,label]) => <div key={slot}>{pdfImportControl(video,slot,label)} {video[slot]?.data && <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:video[slot]})}>Abrir {label}</button>}</div>)}</div>}
+                              <span className="script-panel-title">{isQuase ? "Roteiro geral de produção" : "Roteiro em PDF"}</span>
+                              {isQuase && video.presenter === "Arthur/Panza" && <div className="jota-actions">{[["qrOffPdf","Narração off"],["qrCameraPdf","Narração em câmera"]].map(([slot,label]) => <div key={slot}>{pdfImportControl(video,slot,label)} {video[slot]?.data && <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:video[slot]})}>Abrir {label}</button>}</div>)}</div>}
                               {video.scriptPdf?.name ? (
                                 <span className="script-panel-name" title={video.scriptPdf.name}>{video.scriptPdf.name}</span>
                               ) : (
@@ -2953,7 +2953,7 @@
                         </>)}
                       </div>
 
-                      {/* 3 Variations: 3 Thumbs + 3 BIG TITLES com SeparaÃ§Ã£o NÃ­tida */}
+                      {/* 3 Variations: 3 Thumbs + 3 BIG TITLES com Separação Nítida */}
                       {(video.posted || expandedDetails[video.id]) && <div className="production-options-grid grid grid-cols-1 md:grid-cols-3 gap-[3px] pt-2">
                         {[0, 1, 2].map((idx) => {
                           const thumb = video.thumbs[idx];
@@ -2969,16 +2969,16 @@
                               <div className="flex items-center justify-between pb-2 border-b border-[#1c1c22]">
                                 <span className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
                                   <span className="w-2 h-2 rounded-full bg-white inline-block shadow-sm shadow-white/40"></span>
-                                  OPÃ‡ÃƒO {idx + 1}
+                                  OPÇÃO {idx + 1}
                                 </span>
                                 {thumb && (
                                   <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-0.5 rounded-md">
-                                    Thumb pronta âœ“
+                                    Thumb pronta ✓
                                   </span>
                                 )}
                               </div>
 
-                              {/* 16:9 Thumbnail Box com moldura nÃ­tida */}
+                              {/* 16:9 Thumbnail Box com moldura nítida */}
                               <div className="space-y-2">
                                 <div
                                   className={`relative rounded-xl overflow-hidden cursor-pointer group aspect-video !aspect-video transition duration-200 flex items-center justify-center border-2 ${
@@ -2991,12 +2991,12 @@
                                   {thumb ? (
                                     <img
                                       src={thumb}
-                                      alt={`OpÃ§Ã£o ${idx + 1}`}
+                                      alt={`Opção ${idx + 1}`}
                                       className="w-full h-full object-contain bg-black transition duration-300"
                                     />
                                   ) : (
                                     <div className="relative w-full h-full flex flex-col items-center justify-center p-3 text-zinc-400 group-hover:text-white transition">
-                                      <span className="text-3xl mb-1.5 opacity-80 group-hover:scale-110 transition">ðŸ“</span>
+                                      <span className="text-3xl mb-1.5 opacity-80 group-hover:scale-110 transition">📁</span>
                                       <span className="text-xs font-black tracking-wider uppercase text-zinc-300">
                                         {isQuase && !video.posted ? "Subir thumbnail" : "Sem thumbnail"}
                                       </span>
@@ -3033,24 +3033,24 @@
                                       onClick={() => removeThumb(video.id, idx)}
                                       className="text-xs font-bold text-zinc-500 hover:text-red-400 transition cursor-pointer"
                                     >
-                                      Remover foto âœ•
+                                      Remover foto ✕
                                     </button>
                                   </div>
                                 )}
                               </div>
 
-                              {/* LINHA DE SEPARAÃ‡ÃƒO NÃTIDA ENTRE THUMBNAIL E TÃTULO */}
+                              {/* LINHA DE SEPARAÇÃO NÍTIDA ENTRE THUMBNAIL E TÍTULO */}
                               <div className="thumb-divider border-t border-[#1c1c24] my-1" />
                               {!video.posted && thumb && <button type="button" className="studio-upload"
                                 aria-pressed={projectCoverIndex(video) === idx}
                                 onClick={() => setVideos(prev => prev.map(item => item.id === video.id ? {...item, coverThumb:idx} : item))}>
-                                {projectCoverIndex(video) === idx ? "Capa da agenda âœ“" : "Usar como capa"}
+                                {projectCoverIndex(video) === idx ? "Capa da agenda ✓" : "Usar como capa"}
                               </button>}
 
                               {/* Title Section com caixa e borda visualmente separadas */}
                               <div className="space-y-2 flex-1 flex flex-col justify-between">
                                 <div className="title-editor-label flex items-center justify-between text-xs font-bold text-zinc-400">
-                                  <span>TÃ­tulo do VÃ­deo:</span>
+                                  <span>Título do Vídeo:</span>
                                   <span
                                     className={
                                       titleLength > 90
@@ -3067,7 +3067,7 @@
                                   value={title}
                                   onChange={(e) => updateTitle(video.id, idx, e.target.value)}
                                   maxLength={100}
-                                  placeholder={`TÃ­tulo em destaque para a OpÃ§Ã£o ${idx + 1}...`}
+                                  placeholder={`Título em destaque para a Opção ${idx + 1}...`}
                                   className="title-editor w-full bg-[#131318] hover:bg-[#16161d] focus:bg-[#16161d] border border-[#2b2b36] focus:border-white focus:ring-1 focus:ring-white/20 text-lg sm:text-xl font-black text-white p-4 rounded-xl focus:outline-none resize-none transition leading-snug placeholder:text-zinc-600 placeholder:font-normal shadow-inner"
                                 />
                               </div>
@@ -3090,4 +3090,3 @@
   </script>
 </body>
 </html>
-
