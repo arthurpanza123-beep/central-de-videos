@@ -17,8 +17,8 @@
   <script src="https://unpkg.com/@babel/standalone@7.29.10/babel.min.js"></script>
   <style>
     body {
-      background-color: #000000;
-      color: #f4f4f5;
+      background-color: #fff;
+      color: #18203a;
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0;
       -webkit-font-smoothing: antialiased;
@@ -27,15 +27,13 @@
     ::-webkit-scrollbar-track { background: #000000; }
     ::-webkit-scrollbar-thumb { background: #1f1f1f; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #2e2e2e; }
-    :root { color-scheme: dark; }
-    body { background: #090909 !important; }
-    #root > div { background: #090909 !important; }
+    :root { color-scheme: light; }
     header {
       background: #0c0c0c !important;
       border-color: #202020 !important;
       box-shadow: none;
     }
-    main { max-width: 1920px !important; background: #090909 !important; }
+    main { max-width: 1920px !important; }
     main > div > section {
       background: #101010 !important;
       border-color: #242424 !important;
@@ -421,36 +419,44 @@
   <link rel="stylesheet" href="./studio.css?v=14" />
   <script src="./production-planning.js?v=2"></script>
   <style>
+    .studio-shell { --studio-bg: #fff; }
+    .studio-shell .weekly-plan { background: var(--studio-paper); border-color: var(--studio-line); }
+    .studio-shell input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
     .studio-nav { flex-wrap: wrap; }
     .jota-board { display: grid; gap: 18px; max-width: 1100px; margin-inline: auto; }
-    .jota-hero, .jota-card { border: 1px solid #30303a; border-radius: 18px; padding: clamp(16px, 3vw, 30px); }
-    .jota-hero { background: linear-gradient(115deg, #202032, #15151b 70%); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .jota-hero, .jota-card {
+      border: 1px solid var(--studio-line);
+      border-radius: 16px;
+      padding: clamp(16px, 3vw, 28px);
+      background: var(--studio-paper);
+      color: var(--studio-ink);
+    }
+    .jota-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
     .jota-hero h1 { font-size: clamp(23px, 4vw, 36px); font-weight: 800; letter-spacing: -.04em; }
-    .jota-hero p, .jota-dates dt { color: #a8a8b5; font-size: .85rem; }
-    .jota-card { display: grid; gap: 16px; min-width: 0; background: #141419; }
+    .jota-hero p, .jota-dates dt { color: var(--studio-muted); font-size: .85rem; }
+    .jota-card { display: grid; gap: 16px; min-width: 0; }
     .jota-card-head, .jota-actions, .jota-dates { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
     .jota-card-head { justify-content: space-between; }
     .jota-card h2 { font-size: 1.2rem; font-weight: 750; overflow-wrap: anywhere; }
-    .jota-card-head span { color: #e5cc9f; background: #342b1d; border-radius: 100px; font-size: .75rem; padding: 5px 10px; }
-    .jota-card-head [data-status="done"] { color: #a6f1c8; background: #193329; }
-    .jota-card-head [data-status="late"] { color: #ffb7ba; background: #421e27; }
+    .jota-card-head span { color: #794e0c; background: #fff2dc; border-radius: 100px; font-size: .75rem; padding: 5px 10px; }
+    .jota-card-head [data-status="done"] { color: #245c40; background: #e6f5ec; }
+    .jota-card-head [data-status="late"] { color: #8a2d22; background: #fcebe5; }
     .jota-dates { gap: 24px; }
     .jota-dates dd { font-weight: 650; }
     .jota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .jota-stage { border: 1px solid #2f2f38; background: #1a1a21; border-radius: 12px; padding: 14px; display: grid; gap: 8px; }
+    .jota-stage { border: 1px solid var(--studio-line); background: #f6f7fb; border-radius: 12px; padding: 14px; display: grid; gap: 8px; }
     .jota-stage h3 { font-weight: 750; }
-    .jota-stage p { white-space: pre-wrap; overflow-wrap: anywhere; color: #d0d0db; }
+    .jota-stage p { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--studio-muted); }
     .jota-stage label { display: flex; gap: 8px; align-items: center; font-size: .85rem; cursor: pointer; }
-    .jota-stage input { width: 17px; height: 17px; accent-color: #8e82ff; }
+    .jota-stage input { width: 17px; height: 17px; accent-color: var(--studio-blue); }
     .jota-form label { display: grid; gap: 5px; font-size: .85rem; }
-    .jota-form :is(input,textarea) { width: 100%; padding: 9px; border: 1px solid #43434d; border-radius: 8px; background: #0f0f13; color: #fff; color-scheme: dark; }
+    .jota-form :is(input,textarea) { width: 100%; padding: 9px; border: 1px solid #bcc7d9; border-radius: 8px; background: #fff; color: var(--studio-ink); color-scheme: light; }
+    .jota-form [role="alert"] { color: #8a2d22; }
     .jota-action, .jota-tab { padding: 7px 12px; font-size: .78rem; font-weight: 700; border-radius: 8px; }
-    .jota-action { border: 1px solid #43434d; }
+    .jota-action { border: 1px solid var(--studio-line); }
     .jota-action:disabled { opacity: .6; }
-    .jota-tab { color: #bcbccb; }
-    .jota-tab:hover { background: #292938; color: #fff; }
-    .jota-tab[aria-current="page"] { background: #efeffa; color: #14141a; }
     .jota-subnav { display: flex; padding: 4px; gap: 4px; }
+    .jota-actions .script-download { border-radius: 8px; padding: 7px 12px; font-size: .78rem; font-weight: 700; overflow-wrap: anywhere; }
     @media (max-width: 560px) { .jota-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
