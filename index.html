@@ -1006,6 +1006,9 @@
         {isNew && <div className="production-settings-fields calendar-project-fields">
           <label>Título do projeto<input value={video.titles[0] || ""} maxLength={100} placeholder="A definir"
             onChange={event => onDraftChange({titles:[event.currentTarget.value,...video.titles.slice(1)]})} /></label>
+          {video.channel === "quase" && <label>Apresentador<select value={video.presenter || ""} onChange={event => onDraftChange({presenter:event.currentTarget.value})}>
+            <option value="">A definir</option><option>Arthur/Panza</option><option>João/Jota</option>
+          </select></label>}
           <ProfileSelect value={video.productionProfile || ""} automatic={planning.profiles[planning.projectByKey.get(video.planKey)?.profile]}
             onChange={productionProfile => onDraftChange({productionProfile})} />
         </div>}
@@ -1023,12 +1026,13 @@
         </div>
         <div className="simple-weeks">
         {weekBlocks.map(({start, key:weekKey, days, videos:weekVideos, drafts}, index) => {
-        const {preferred,extra,fourth} = publicationCadence(videos,days);
+        const {preferred,extra,fourth} = video.channel === "quase"
+          ? {preferred:[], extra:0, fourth:""} : publicationCadence(videos,days);
         return (
         <section key={weekKey} className="simple-week" data-current={weekKey === currentWeek}>
           <div className="simple-week-head">
             <strong>{weekKey === currentWeek ? "Esta semana" : index === 1 ? "Próxima semana" : "Semana de " + shortDate(weekKey)}</strong>
-            <span>{shortDate(weekKey)} – {shortDate(localDateKey(days[6]))} · {formatWeekCount(weekVideos)}</span>
+            <span>{shortDate(weekKey)} – {shortDate(localDateKey(days[6]))} · {formatWeekCount(weekVideos, video.channel)}</span>
           </div>
           <p className="editor-load calendar-cadence">Meta mínima de 4 · Dias alternados quando possível · {planning.postingTime}
             {extra > 0 && ` · ${extra === 1 ? "1 publicação adicional pendente" : `${extra} publicações adicionais pendentes`}`}</p>
@@ -1141,7 +1145,12 @@
     const planning = ProductionPlanning;
     const {projects:WEEK_PROJECTS, team:WEEK_EDITORS, deliveryRows} = planning;
     const EDITORIAL_WEEKS = [...new Set(WEEK_PROJECTS.map(project => project.week))];
-    function formatWeekCount(videos) {
+    function formatWeekCount(videos, channel) {
+      if (channel === "quase") {
+        const arthur = videos.filter(item => item.presenter === "Arthur/Panza").length;
+        const joao = videos.filter(item => item.presenter === "João/Jota").length;
+        return `Arthur/Panza ${arthur}/1 · João/Jota ${joao}/1 · Total ${videos.length}/2`;
+      }
       const count = planning.counts(videos);
       return `PANZA ${count.panza}/${planning.goals.panza} · FALSO 9 ${count.falso9}/${planning.goals.falso9} · Total ${count.total}/${planning.goals.total}`;
     }
@@ -2389,7 +2398,7 @@
             {activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded}
               onSave={saveJota} onToggle={(id, key, checked) => setVideos(previous => previous.map(video => video.id === id ? {...video, [key]:checked} : video))}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
-            {isQuase && <div className="jota-hero"><h1>Quase Relevantes</h1><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
+            {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1><p>Meta semanal: 2 vídeos, um por apresentador · 18h45</p></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
               {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
                 aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}</button>)}
             </nav></div>}
@@ -2450,6 +2459,7 @@
                                 {video.posted ? (
                                   <div className="flex flex-col gap-1">
                                     <span className="text-base font-black text-emerald-300 uppercase tracking-tight">Publicado ✓</span>
+                                    {video.channel === "quase" && video.presenter && <span>{video.presenter}</span>}
                                     {isCurrentWeekPosted && <span className="text-[11px] font-bold text-emerald-100/70 uppercase tracking-wide">Vídeo publicado nesta semana</span>}
                                   </div>
                                 ) : awaitingDate ? (
@@ -2535,6 +2545,7 @@
                           <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />
                           <div className="compact-project-info">
                             <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
+                            {video.channel === "quase" && video.presenter && <p>{video.presenter} · {video.scheduledTime || planning.postingTime}</p>}
                             <p className="project-progress-summary">
                               <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`}</strong>
                               <span>{video.thumbs?.filter(Boolean).length || 0}/3 thumbs</span>
