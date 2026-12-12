@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=15" />
+  <link rel="stylesheet" href="./studio.css?v=16" />
   <script src="./production-planning.js?v=3"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -568,7 +568,11 @@
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     // ?demo=1 abre um ambiente de teste isolado: não lê nem grava na nuvem.
-    const DEMO_MODE = new URLSearchParams(location.search).has("demo");
+    // ?entregas=1 abre a área separada do editor (mobile).
+    const QUERY = new URLSearchParams(location.search);
+    const DEMO_MODE = QUERY.has("demo");
+    const EDITOR_PORTAL = QUERY.has("entregas");
+    const PORTAL_NAME = QUERY.get("nome") || "";
     const DEMO_KEY = STORAGE_KEY + "_demo";
     const FRESH_DELIVERY_MS = 2 * 24 * 60 * 60 * 1000; // entrega fica verde por 2 dias
     const SESSION_KEY = STORAGE_KEY + "_editor_session";
@@ -863,7 +867,7 @@
     function demoVideos() {
       const monday = getWeekMonday(new Date());
       monday.setDate(monday.getDate() + 7);
-      return planning.projects.slice(0, 5).map((project, index) => {
+      const almost = planning.projects.slice(0, 5).map((project, index) => {
         const date = new Date(monday);
         date.setDate(date.getDate() + 2 + index);
         return {
@@ -881,6 +885,24 @@
           materials: []
         };
       });
+      const saturday = new Date(monday);
+      saturday.setDate(saturday.getDate() + 5);
+      almost.push({
+        id: "demo-quase-bistecone",
+        channel: "quase",
+        scheduledDate: localDateKey(saturday),
+        weekday: saturday.getDay(),
+        weekOffset: 0,
+        posted: false,
+        thumbs: ["", "", ""],
+        titles: ["Bistecone", "", ""],
+        presenter: "João/Jota",
+        scheduledTime: planning.postingTime,
+        scriptPdf: null,
+        deliveryReviews: {},
+        materials: []
+      });
+      return almost;
     }
 
     function compressImage(file) {
@@ -1394,7 +1416,15 @@
       });
     }
 
-    function projectChecklist(video, deliveries) {
+    function projectChecklist(video, deliveries, quaseAudioComplete = false) {
+      if (video.channel === "quase") {
+        const thumbs = video.thumbs || [];
+        return [
+          {key:"quase-audio", label:"Áudio gravado", complete:!!quaseAudioComplete},
+          {key:"quase-edited", label:"Vídeo editado", complete:!!video.qrEdited},
+          ...[0, 1, 2].map(index => ({key:"quase-thumb-" + index, label:"Thumb " + (index + 1), complete:!!thumbs[index]}))
+        ];
+      }
       const labels = {pending:"Pendente", review:"Para conferir", approved:"Conferida", adjust:"Ajuste pedido"};
       const technical = PRODUCTION_STEPS
         .map(([key,label]) => ({key,label,complete:isProductionStepComplete(video,key)}));
@@ -1876,7 +1906,6 @@
                 const editingLink = linkEditor?.id === video.id && linkEditor.key === key;
                 return <div className="jota-stage" key={key}>
                   <h3>{label}</h3>
-                  {key === "jotaAudioUrl" && <button type="button" className="studio-upload" aria-pressed={!!(video.jotaRecorded || url)} onClick={() => onRecorded(video.id, !video.jotaRecorded)} disabled={!!url}>{video.jotaRecorded || url ? "Áudio gravado" : "Marcar áudio gravado"}</button>}
                   <div className="jota-actions">
                     {url && <a className="studio-upload" href={url} target="_blank" rel="noreferrer">Abrir {label}</a>}
                     <button type="button" className="studio-upload" aria-expanded={editingLink} onClick={() => {setLinkError(""); setLinkEditor(editingLink ? null : {id:video.id, key});}}>{url ? "Trocar " + label : "Adicionar " + label}</button>
@@ -1934,31 +1963,16 @@
       return {session, setSession, login};
     }
 
-    function EditorBoard({entries, now, recordings, actions}) {
-      const {session, setSession, login} = useEditorSession();
-      const [loginOpen, setLoginOpen] = useState(false);
-      const [loginName, setLoginName] = useState("");
-      const [pin, setPin] = useState("");
-      const [loginError, setLoginError] = useState("");
-      const [filterEditor, setFilterEditor] = useState("");
-      const [history, setHistory] = useState(false);
+    function EditorBoard({entries, now, actions}) {
       const [reading, setReading] = useState(null);
       const [linkForm, setLinkForm] = useState(null);
       const [linkValue, setLinkValue] = useState("");
       const [linkLabel, setLinkLabel] = useState("");
-      const me = session && !session.admin ? session.name : "";
-      const isAdmin = !!session?.admin;
+      const [copied, setCopied] = useState(false);
       const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
       const today = localDateKey();
-      const accessNames = Object.entries(planning.access || {}).sort(([a,ea],[b,eb]) =>
-        Number(!!eb.admin) - Number(!!ea.admin) || a.localeCompare(b, "pt-BR")).map(([name]) => name);
-      const editors = [...new Set(entries.map(({item}) => item.editor))]
-        .filter(name => accessNames.includes(name) || WEEK_EDITORS.some(editor => editor.name === name))
-        .sort((a,b) => a.localeCompare(b,"pt-BR"));
-
-      const scoped = entries.filter(({item}) => (!me || item.editor === me) && (!filterEditor || item.editor === filterEditor));
       const grouped = new Map();
-      for (const {video,item,log} of scoped) {
+      for (const {video,item,log} of entries) {
         const posting = parseDateKey(getVideoScheduledDate(video));
         if (posting) posting.setDate(posting.getDate()-1);
         const deadline = posting ? localDateKey(posting) : "";
@@ -1968,34 +1982,28 @@
       const projects = [...grouped.values()].map(project => ({
         ...project,
         items:project.items.filter(({item,log}) => {
-          const complete = deliveryIsComplete(item);
-          if (!complete) return !project.video.posted;
-          if (history) return true;
-          if (item.status === "review") return true; // entregue aguardando conferência continua visível
+          if (project.video.posted) return false;
+          if (!deliveryIsComplete(item)) return true;
+          if (item.status === "review") return true;
           return deliveryIsRecent(log,item,now);
         })
       })).filter(project => project.items.length)
         .sort((a,b)=>(a.deadline || "9999").localeCompare(b.deadline || "9999"));
       const taskCount = projects.reduce((sum,project)=>sum+project.items.length,0);
-      const pendingCount = scoped.filter(({item}) => !deliveryIsComplete(item)).length;
-      const reviewCount = scoped.filter(({item}) => item.status === "review").length;
-      const freshCount = scoped.filter(({item,log}) => deliveryIsFresh(log,item,now)).length;
+      const pendingCount = entries.filter(({video,item}) => !video.posted && !deliveryIsComplete(item)).length;
+      const reviewCount = entries.filter(({video,item}) => !video.posted && item.status === "review").length;
+      const editorParams = new URLSearchParams({entregas:"1"});
+      if (DEMO_MODE) editorParams.set("demo","1");
+      const editorUrl = location.origin + location.pathname + "?" + editorParams.toString();
 
-      function openLogin() {
-        setLoginOpen(true);
-        setLoginError("");
-        setPin("");
-      }
-      function submitLogin(event) {
-        event.preventDefault();
+      async function copyEditorLink() {
         try {
-          login(loginName, pin);
-          setLoginOpen(false);
-          setPin("");
+          await navigator.clipboard.writeText(editorUrl);
+          setCopied(true);
           playSound("success");
-        } catch (error) {
-          setLoginError(error.message);
-          playSound("delete");
+          setTimeout(() => setCopied(false), 2500);
+        } catch {
+          window.prompt("Copie o link da área do editor:", editorUrl);
         }
       }
       function toggleLink(video, item) {
@@ -2018,63 +2026,22 @@
       return <section className="delivery-board">
         <header className="delivery-hero">
           <div>
-            <p className="delivery-kicker">Entregas</p>
-            <h1>Produção do Editor</h1>
-            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} para conferir{freshCount ? ` · ${freshCount} entrega(s) recente(s)` : ""}</p>
+            <p className="delivery-kicker">Painel do administrador</p>
+            <h1>Entregas</h1>
+            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} para conferir</p>
           </div>
           <div className="delivery-session">
-            {session ? <>
-              <span className={"session-pill " + (session.admin ? "admin" : "")}>{session.admin ? "Admin" : session.name}</span>
-              <button type="button" className="studio-upload" onClick={() => {setSession(null); setLoginOpen(false);}}>Sair</button>
-            </> : <button type="button" className="delivery-login-open" onClick={openLogin}>Entrar</button>}
+            <a className="delivery-login-open" href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
+            <button type="button" className="studio-upload" onClick={copyEditorLink}>{copied ? "Link copiado ✓" : "Copiar link"}</button>
+            {DEMO_MODE && <button type="button" className="studio-upload" onClick={() => {
+              if (!window.confirm("Resetar o modo teste? As entregas e materiais de teste serão apagados.")) return;
+              try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(SESSION_KEY); } catch {}
+              location.reload();
+            }}>Resetar teste</button>}
           </div>
         </header>
 
-        {loginOpen && !session && <form className="delivery-login" onSubmit={submitLogin}>
-          <div className="delivery-login-head">
-            <div><strong>Entrar na sua produção</strong><span>Escolha seu nome e digite o PIN.</span></div>
-            <button type="button" aria-label="Fechar" onClick={() => setLoginOpen(false)}>✕</button>
-          </div>
-          <label>Quem é você?<select value={loginName} onChange={event => setLoginName(event.currentTarget.value)}>
-            <option value="">Escolha seu nome</option>
-            {accessNames.map(name => <option key={name} value={name}>{name}{planning.access[name].admin ? " · admin" : ""}</option>)}
-          </select></label>
-          <label>PIN<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={8} value={pin} onChange={event => setPin(event.currentTarget.value)} placeholder="••••" autoFocus /></label>
-          <button type="submit" className="delivery-login-submit">Entrar</button>
-          {DEMO_MODE ? <small>Modo teste · PIN 1234 · admin 0000</small> : <small>Primeiro acesso? Peça o PIN ao Arthur.</small>}
-          {loginError && <p role="alert">{loginError}</p>}
-        </form>}
-
-        {session && <div className="delivery-scope">
-          <span>{session.admin
-            ? "Você está vendo todas as tarefas como administrador. Pode conferir, pedir ajuste e desfazer entregas."
-            : `Você está vendo as tarefas de ${session.name}. Entregue e cancele quando precisar.`}</span>
-          {!session.admin && <button type="button" className="studio-upload" onClick={() => setSession(null)}>Ver todos</button>}
-        </div>}
-
-        <div className="delivery-toolbar">
-          <div className="delivery-filters">
-            {!me && <label>Editor
-              <select value={filterEditor} onChange={event => setFilterEditor(event.currentTarget.value)}>
-                <option value="">Todos</option>
-                {editors.map(name => <option key={name}>{name}</option>)}
-              </select>
-            </label>}
-            <button type="button" className="studio-upload" aria-pressed={history} onClick={() => setHistory(!history)}>
-              {history ? "Ocultar histórico" : "Ver histórico"}
-            </button>
-          </div>
-          <span className="delivery-legend"><i aria-hidden="true"></i> Entrega fica verde por 2 dias</span>
-          {DEMO_MODE && <button type="button" className="studio-upload" onClick={() => {
-            if (!window.confirm("Resetar o modo teste? As entregas e materiais de teste serão apagados.")) return;
-            try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(SESSION_KEY); } catch {}
-            location.reload();
-          }}>Resetar teste</button>}
-        </div>
-
-        {!projects.length && <p className="delivery-empty">
-          {me ? "Nenhuma tarefa sua nesta visão." : "Nenhuma tarefa nesta visão. Tente abrir o histórico."}
-        </p>}
+        {!projects.length && <p className="delivery-empty">Nenhuma tarefa ativa. Os editores podem acessar a área deles pelo link acima.</p>}
 
         <div className="delivery-grid">
           {projects.map(({video,deadline,items})=>{
@@ -2083,10 +2050,6 @@
             const pct = allItems.length ? Math.round(done / allItems.length * 100) : 0;
             const full = pct >= 100;
             const half = pct >= 50 && !full;
-            const linked = video.posted ? [] : recordings.filter(recording=>recording.jotaProjectId === video.id);
-            const legacyPdfs = [["Roteiro",video.scriptPdf],...linked.flatMap(recording=>[["Narração off",recording.jotaOffPdf || recording.scriptPdf],["Narração em câmera",recording.jotaCameraPdf]])].filter(([,file])=>file?.data);
-            const legacyAudio = linked.map(recording=>deliveryLink(recording.jotaAudioUrl)).filter(Boolean);
-            const legacyArchives = linked.map(recording=>deliveryLink(recording.jotaZipUrl)).filter(Boolean);
             const cover = projectCover(video);
             const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
             return <article className="delivery-card" key={video.id} data-progress={full ? "full" : half ? "half" : "start"}>
@@ -2111,34 +2074,19 @@
                 </div>
               </div>
 
-              {(legacyPdfs.length > 0 || legacyAudio.length > 0 || legacyArchives.length > 0) && <div className="delivery-legacy">
-                {legacyPdfs.map(([label,file],index) => <button type="button" className="material-chip" key={"pdf"+index}
-                  onClick={() => setReading(reading?.file === file ? null : {videoId:video.id,file})}>
-                  <span className="material-kind">PDF</span><span className="material-name">{label}</span>
-                </button>)}
-                {legacyAudio.map(url=><a className="material-chip" key={url} href={url} target="_blank" rel="noreferrer">
-                  <span className="material-kind">ÁUDIO</span><span className="material-name">Ouvir</span>
-                </a>)}
-                {legacyArchives.map(url=><a className="material-chip" key={url} href={url} target="_blank" rel="noreferrer">
-                  <span className="material-kind">ZIP</span><span className="material-name">Abrir</span>
-                </a>)}
-              </div>}
-              {reading?.videoId === video.id && (reading.file || reading.material?.data) && <div className="delivery-reader">
-                <div className="delivery-reader-head"><span>{(reading.file || reading.material).name || "Roteiro"}</span><button type="button" onClick={() => setReading(null)}>Fechar</button></div>
-                <iframe title={(reading.file || reading.material).name || "Roteiro"} src={(reading.file || reading.material).data + "#page=1&zoom=page-fit"} />
+              {reading?.videoId === video.id && reading.material?.data && <div className="delivery-reader">
+                <div className="delivery-reader-head"><span>{reading.material.name || "Roteiro"}</span><button type="button" onClick={() => setReading(null)}>Fechar</button></div>
+                <iframe title={reading.material.name || "Roteiro"} src={reading.material.data + "#page=1&zoom=page-fit"} />
               </div>}
 
               <div className="delivery-tasks">
                 {items.map(({item,log})=>{
                   const complete = deliveryIsComplete(item);
                   const fresh = deliveryIsFresh(log,item,now);
-                  const mine = me === item.editor;
-                  const canDeliver = mine && !complete;
-                  const canCancel = (mine && item.status === "review") || (isAdmin && complete);
                   const materials = materialsFor(video, item.id, item.editor);
                   return <div className={"delivery-task" + (complete ? " is-complete" : "") + (fresh ? " is-fresh" : "")} key={item.id}>
                     <div className="delivery-task-head">
-                      <div><EditorName name={item.editor} /> <span>{item.task}{item.share != null ? ` · ${item.share}%` : ""}</span></div>
+                      <div><EditorName name={item.editor} /> <span>{item.task}{item.share != null && item.share < 100 ? ` · ${item.share}%` : ""}</span></div>
                       <span className="delivery-badge" data-state={item.status}>{DELIVERY_LABELS[item.status] || "Pendente"}</span>
                     </div>
                     {complete && <p className="delivery-task-note">
@@ -2146,23 +2094,20 @@
                     </p>}
 
                     <div className="delivery-task-actions">
-                      {canDeliver && <button type="button" className="deliver-button" onClick={() => {actions.deliver(video.id,item,me); playSound("celebration");}}>
-                        Entreguei
-                      </button>}
-                      {isAdmin && !complete && <button type="button" className="deliver-button" onClick={() => {actions.deliver(video.id,item,session.name); playSound("celebration");}}>
+                      {!complete && <button type="button" className="deliver-button" onClick={() => {actions.deliver(video.id,item,"Admin"); playSound("celebration");}}>
                         Marcar entregue
                       </button>}
-                      {canCancel && <button type="button" className="deliver-button is-cancel" onClick={() => {actions.cancel(video.id,item,session?.name || "admin"); playSound("delete");}}>
+                      {complete && <button type="button" className="deliver-button is-cancel" onClick={() => {actions.cancel(video.id,item,"Admin"); playSound("delete");}}>
                         Cancelar entrega
                       </button>}
-                      {isAdmin && item.status === "review" && <>
-                        <button type="button" className="studio-upload" onClick={() => {actions.approve(video.id,item,session.name); playSound("success");}}>Conferir ✓</button>
-                        <button type="button" className="studio-upload" onClick={() => actions.adjust(video.id,item,session.name)}>Pedir ajuste</button>
+                      {item.status === "review" && <>
+                        <button type="button" className="studio-upload" onClick={() => {actions.approve(video.id,item,"Admin"); playSound("success");}}>Conferir ✓</button>
+                        <button type="button" className="studio-upload" onClick={() => actions.adjust(video.id,item,"Admin")}>Pedir ajuste</button>
                       </>}
-                      {isAdmin && item.status === "approved" && <button type="button" className="studio-upload" onClick={() => actions.reopen(video.id,item,session.name)}>Reabrir</button>}
+                      {item.status === "approved" && <button type="button" className="studio-upload" onClick={() => actions.reopen(video.id,item,"Admin")}>Reabrir</button>}
                     </div>
 
-                    {(materials.length > 0 || mine || isAdmin) && <div className="delivery-materials">
+                    <div className="delivery-materials">
                       {materials.map(material => <div className="material-chip" key={material.id}>
                         <span className="material-kind">{material.kind === "pdf" ? "PDF" : material.kind === "audio" ? "ÁUDIO" : "LINK"}</span>
                         <span className="material-name" title={material.name}>{material.name || material.label || "Material"}</span>
@@ -2170,26 +2115,24 @@
                         {material.kind === "pdf" && material.data && <button type="button" onClick={() => setReading(reading?.material?.id === material.id ? null : {videoId:video.id,material})}>Abrir</button>}
                         {material.kind === "audio" && material.data && <details className="material-audio"><summary>Ouvir</summary><audio controls preload="none" src={material.data} /></details>}
                         {material.kind === "link" && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
-                        {(mine || isAdmin) && <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>}
+                        <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
                       </div>)}
-                      {(mine || isAdmin) && <>
-                        <label className="material-upload">+ Roteiro
-                          <input type="file" accept="application/pdf,.pdf" multiple onChange={event => {
-                            const files = [...event.currentTarget.files];
-                            event.currentTarget.value = "";
-                            actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"pdf"}, files);
-                          }} />
-                        </label>
-                        <label className="material-upload">+ Áudio
-                          <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav" multiple onChange={event => {
-                            const files = [...event.currentTarget.files];
-                            event.currentTarget.value = "";
-                            actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"audio"}, files);
-                          }} />
-                        </label>
-                        <button type="button" className="material-upload" onClick={() => toggleLink(video,item)}>+ Link</button>
-                      </>}
-                    </div>}
+                      <label className="material-upload">+ Roteiro da parte
+                        <input type="file" accept="application/pdf,.pdf" multiple onChange={event => {
+                          const files = [...event.currentTarget.files];
+                          event.currentTarget.value = "";
+                          actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"pdf"}, files);
+                        }} />
+                      </label>
+                      <label className="material-upload">+ Áudio de referência
+                        <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav" multiple onChange={event => {
+                          const files = [...event.currentTarget.files];
+                          event.currentTarget.value = "";
+                          actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"audio"}, files);
+                        }} />
+                      </label>
+                      <button type="button" className="material-upload" onClick={() => toggleLink(video,item)}>+ Link</button>
+                    </div>
 
                     {linkForm?.videoId === video.id && linkForm?.itemId === item.id && <form className="material-link" onSubmit={event => submitLink(event,video,item)}>
                       <input type="url" required placeholder="https://drive.google.com/..." value={linkValue} onChange={event => setLinkValue(event.currentTarget.value)} />
@@ -2205,6 +2148,206 @@
           })}
         </div>
       </section>;
+    }
+
+    function EditorPortal({entries, now, actions, cloudStatus}) {
+      const {session, setSession, login} = useEditorSession();
+      const [name, setName] = useState(() => planning.access?.[PORTAL_NAME] ? PORTAL_NAME : "");
+      const [pin, setPin] = useState("");
+      const [error, setError] = useState("");
+      const [reading, setReading] = useState(null);
+      const [playing, setPlaying] = useState(null);
+      const isAdmin = !!session?.admin;
+      const me = session && !session.admin ? session.name : "";
+      const accessNames = Object.entries(planning.access || {}).sort(([a,ea],[b,eb]) =>
+        Number(!!eb.admin) - Number(!!ea.admin) || a.localeCompare(b, "pt-BR")).map(([key]) => key);
+      const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
+      const today = localDateKey();
+      const grouped = new Map();
+      for (const {video,item,log} of entries) {
+        if (session && !isAdmin && item.editor !== session.name) continue;
+        const posting = parseDateKey(getVideoScheduledDate(video));
+        if (posting) posting.setDate(posting.getDate()-1);
+        const deadline = posting ? localDateKey(posting) : "";
+        if (!grouped.has(video.id)) grouped.set(video.id,{video,deadline,items:[]});
+        grouped.get(video.id).items.push({item,log});
+      }
+      const projects = session ? [...grouped.values()].map(project => ({
+        ...project,
+        items:project.items.filter(({item,log}) => {
+          if (project.video.posted) return false;
+          if (!deliveryIsComplete(item)) return true;
+          if (item.status === "review") return true;
+          return deliveryIsRecent(log,item,now);
+        })
+      })).filter(project => project.items.length)
+        .sort((a,b)=>(a.deadline || "9999").localeCompare(b.deadline || "9999")) : [];
+      const taskCount = projects.reduce((sum,project)=>sum+project.items.length,0);
+      const pendingCount = session ? entries.filter(({video,item}) => !video.posted && (isAdmin || item.editor === session.name) && !deliveryIsComplete(item)).length : 0;
+
+      function submitLogin(event) {
+        event.preventDefault();
+        try {
+          login(name, pin);
+          setError("");
+          setPin("");
+          playSound("success");
+        } catch (problem) {
+          setError(problem.message);
+          playSound("delete");
+        }
+      }
+      function syncLabel() {
+        if (DEMO_MODE) return "Modo teste";
+        if (cloudStatus === "saving") return "Salvando";
+        if (cloudStatus === "syncing") return "Atualizando";
+        if (cloudStatus === "offline") return "Sem conexão";
+        return "Sincronizado";
+      }
+
+      if (!session) {
+        return <div className="portal-shell">
+          <header className="portal-top">
+            <span className="portal-brand">PANZA <b>STUDIO</b></span>
+            <span className="portal-sync" data-state={DEMO_MODE ? "demo" : cloudStatus}><i aria-hidden="true"></i>{syncLabel()}</span>
+          </header>
+          <main className="portal-main portal-login-page">
+            <section className="portal-login-card">
+              <p className="portal-kicker">Central de Vídeos</p>
+              <h1>Entregas</h1>
+              <p className="portal-login-text">Escolha seu nome e digite o PIN para ver suas tarefas.</p>
+              <form onSubmit={submitLogin}>
+                <label>Quem é você?
+                  <select value={name} onChange={event => setName(event.currentTarget.value)}>
+                    <option value="">Escolha seu nome</option>
+                    {accessNames.map(editor => <option key={editor} value={editor}>{editor}{planning.access[editor].admin ? " · admin" : ""}</option>)}
+                  </select>
+                </label>
+                <label>PIN
+                  <input type="password" inputMode="numeric" autoComplete="current-password" maxLength={8} value={pin} onChange={event => setPin(event.currentTarget.value)} placeholder="••••" />
+                </label>
+                <button type="submit" className="portal-login-submit">Entrar</button>
+                {error && <p className="portal-error" role="alert">{error}</p>}
+                <small>{DEMO_MODE ? "Modo teste · PIN 1234 · admin 0000" : "Primeiro acesso? Peça o PIN ao Arthur."}</small>
+              </form>
+            </section>
+          </main>
+        </div>;
+      }
+
+      return <div className="portal-shell">
+        <header className="portal-top">
+          <span className="portal-brand">PANZA <b>STUDIO</b></span>
+          <div className="portal-top-actions">
+            <span className="portal-sync" data-state={DEMO_MODE ? "demo" : cloudStatus}><i aria-hidden="true"></i>{syncLabel()}</span>
+            <button type="button" className="portal-exit" onClick={() => setSession(null)}>Sair</button>
+          </div>
+        </header>
+        <main className="portal-main">
+          <header className="portal-hero">
+            <p className="portal-kicker">Central de Vídeos</p>
+            <h1>Suas entregas</h1>
+            <p className="portal-identity">{isAdmin ? "Administrador" : session.name} · {pendingCount} pendente(s)</p>
+            {isAdmin && <a className="portal-admin-link" href={location.pathname}>Voltar ao painel</a>}
+          </header>
+
+          <div className="portal-section-head">
+            <h2>{taskCount ? "Próximas entregas" : "Tudo em dia"}</h2>
+            <span>{taskCount} tarefa(s)</span>
+          </div>
+
+          {!projects.length && <p className="portal-empty">Nenhuma tarefa pendente agora. Quando o Arthur enviar um novo projeto, ele aparece aqui.</p>}
+
+          <div className="portal-cards">
+            {projects.map(({video,deadline,items}) => {
+              const allItems = grouped.get(video.id)?.items || items;
+              const done = allItems.filter(({item}) => deliveryIsComplete(item)).length;
+              const pct = allItems.length ? Math.round(done / allItems.length * 100) : 0;
+              const full = pct >= 100;
+              const half = pct >= 50 && !full;
+              const cover = projectCover(video);
+              const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
+              return <article className="portal-card" data-progress={full ? "full" : half ? "half" : "start"} key={video.id}>
+                <div className="portal-card-top">
+                  <div className="portal-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">▶</span>}</div>
+                  <div className="portal-card-title">
+                    <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
+                    <p>{items.map(({item}) => item.task).join(" · ")}</p>
+                    <span className={"portal-pct " + (full ? "full" : half ? "half" : "")}>{pct}%</span>
+                  </div>
+                </div>
+
+                <div className="portal-deadline">
+                  <div><span>Postagem prevista</span><strong>{shortDate(getVideoScheduledDate(video)) || "A definir"}</strong></div>
+                  <div><span>Entregar até</span><strong>{deadline ? shortDate(deadline) : "A definir"}</strong></div>
+                  {days != null && <b data-overdue={days < 0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? `Faltam ${days} dias` : `Em atraso há ${Math.abs(days)} dia(s)`}</b>}
+                </div>
+
+                {items.map(({item,log}) => {
+                  const complete = deliveryIsComplete(item);
+                  const fresh = deliveryIsFresh(log,item,now);
+                  const materials = materialsFor(video, item.id, item.editor);
+                  const pdf = [...materials].reverse().find(material => material.kind === "pdf");
+                  const audio = [...materials].reverse().find(material => material.kind === "audio");
+                  const audioLink = [...materials].reverse().find(material => material.kind === "link" &&
+                    (/áudio|audio|narra/i.test(material.name || "") || /\.(mp3|m4a|wav|ogg|opus)(\?|$)/i.test(material.url || "")));
+                  const extraLinks = materials.filter(material => material.kind === "link" && material !== audioLink);
+                  return <div className={"portal-task" + (fresh ? " is-fresh" : "")} key={item.id}>
+                    <div className="portal-task-head">
+                      <span><EditorName name={item.editor} /> · {item.task}{item.share != null && item.share < 100 ? ` · ${item.share}%` : ""}</span>
+                      <span className={"portal-status " + (complete ? (item.status === "approved" ? "approved" : "done") : "")}>
+                        {item.status === "approved" ? "Conferido" : complete ? "Entregue" : item.status === "adjust" ? "Ajuste pedido" : "A fazer"}
+                      </span>
+                    </div>
+                    {complete && <p className="portal-task-note">{log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${date.format(log.completedAt)}` : "Entrega registrada."}</p>}
+
+                    <div className="portal-assets">
+                      {pdf ? (pdf.data
+                        ? <button type="button" className="portal-asset" onClick={() => setReading({videoId:video.id,material:pdf})}>
+                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
+                          </button>
+                        : <a className="portal-asset" href={pdf.url} target="_blank" rel="noreferrer">
+                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
+                          </a>)
+                        : <span className="portal-asset is-empty"><span className="portal-asset-icon">PDF</span><span>Ainda não enviado</span></span>}
+                      {audio ? (audio.data
+                        ? <button type="button" className="portal-asset" aria-pressed={playing === audio.id} onClick={() => setPlaying(playing === audio.id ? null : audio.id)}>
+                            <span className="portal-asset-icon">▶</span><span>Áudio</span>
+                          </button>
+                        : <a className="portal-asset" href={audio.url} target="_blank" rel="noreferrer">
+                            <span className="portal-asset-icon">▶</span><span>Áudio</span>
+                          </a>)
+                        : audioLink
+                          ? <a className="portal-asset" href={audioLink.url} target="_blank" rel="noreferrer">
+                              <span className="portal-asset-icon">▶</span><span>Áudio</span>
+                            </a>
+                          : <span className="portal-asset is-empty"><span className="portal-asset-icon">▶</span><span>Ainda não enviado</span></span>}
+                    </div>
+                    {playing === audio?.id && audio?.data && <audio className="portal-audio" controls autoPlay src={audio.data} />}
+                    {extraLinks.length > 0 && <div className="portal-links">
+                      {extraLinks.map(material => <a key={material.id} href={material.url} target="_blank" rel="noreferrer">{material.name || "Material extra"}</a>)}
+                    </div>}
+
+                    {item.status === "approved"
+                      ? <button type="button" className="portal-deliver is-approved" disabled>Conferido ✓</button>
+                      : complete
+                        ? <button type="button" className="portal-deliver is-cancel" onClick={() => {actions.cancel(video.id,item,session.name); playSound("delete");}}>Cancelar entrega</button>
+                        : <button type="button" className="portal-deliver" onClick={() => {actions.deliver(video.id,item,session.name); playSound("celebration");}}>Entregue</button>}
+                  </div>;
+                })}
+              </article>;
+            })}
+          </div>
+        </main>
+
+        {reading && <div className="portal-reader" role="dialog" aria-modal="true">
+          <div className="portal-reader-head">
+            <span>{reading.material.name || "Roteiro"}</span>
+            <button type="button" onClick={() => setReading(null)}>Fechar</button>
+          </div>
+          <iframe title={reading.material.name || "Roteiro"} src={reading.material.data + "#page=1&zoom=page-fit"} />
+        </div>}
+      </div>;
     }
 
     function App() {
@@ -2884,6 +3027,21 @@
         }));
       }
 
+      const deliveryActions = {
+        deliver: deliverTask,
+        cancel: cancelTask,
+        approve: approveTask,
+        adjust: adjustTask,
+        reopen: reopenTask,
+        upload: (id, meta, files) => uploadMaterials(id, {...meta, by: meta.editor}, files),
+        addLink: addMaterial,
+        removeMaterial
+      };
+
+      if (EDITOR_PORTAL) {
+        return <EditorPortal entries={editorEntries} now={queueTime} actions={deliveryActions} cloudStatus={cloudStatus} />;
+      }
+
       return (
         <div className="studio-shell min-h-screen flex flex-col">
           {/* HEADER MINIMALISTA NO TOPO (ABINHA PEQUENA + TELONA CHEIA) */}
@@ -2999,17 +3157,7 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} recordings={videos.filter(video => video.channel === "jota")}
-              actions={{
-                deliver: deliverTask,
-                cancel: cancelTask,
-                approve: approveTask,
-                adjust: adjustTask,
-                reopen: reopenTask,
-                upload: (id, meta, files) => uploadMaterials(id, {...meta, by: meta.editor}, files),
-                addLink: addMaterial,
-                removeMaterial
-              }} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
+            {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} actions={deliveryActions} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
               onSave={saveJotaMedia} onRecorded={(id,value)=>saveProductionSettings(id,{jotaRecorded:value})}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1><p>Meta semanal: 2 vídeos, um por apresentador · 18h45</p></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
@@ -3046,19 +3194,21 @@
                   const deliveries = deliveryRows(video);
                   const jota = videos.find(item => item.channel === "jota" && item.jotaProjectId === video.id);
                   const recordedByJota = !!(jota?.jotaRecorded || jota?.jotaAudioUrl || (jota?.jotaOffDone && jota?.jotaCameraDone));
-                  const steps = projectChecklist(video, deliveries);
+                  const steps = projectChecklist(video, deliveries, !!(video.audioRecorded || recordedByJota));
                   const upload = uploadNotes[video.id];
                   const uploadText = upload && (upload.kind !== "queued" ? upload.message :
                     cloudStatus === "synced" && !pendingSaveRef.current ? "Salvo na nuvem" :
                       cloudStatus === "offline" ? "Envio pendente · tente sincronizar no topo" : "Enviando para a nuvem…");
                   const completedSteps = steps.filter(step => step.complete).length;
-                  const is100Percent = isQuase || completedSteps === steps.length;
+                  const progressPct = steps.length ? Math.round(completedSteps / steps.length * 100) : 0;
+                  const is100Percent = completedSteps === steps.length;
                   const isCurrentWeekPosted = false;
 
                   return (
                     <section
                       key={video.id}
                       id={"project-" + video.id}
+                      data-progress={is100Percent ? "full" : progressPct >= 50 ? "half" : "start"}
                       className={(video.posted ? "posted-card " : "") + "production-card rounded-2xl p-4 sm:p-5 lg:p-6 shadow-2xl space-y-4 " + (isCurrentWeekPosted ? "bg-[#102a20] border border-[#2f8f62]" : "bg-[#080808] border border-[#1a1a1a]")}
                     >
                       {/* CARD TOOLBAR */}
@@ -3158,7 +3308,7 @@
                           </div>
                         </div>
                         {!video.posted && <div className="compact-project" data-started={completedSteps > 0}>
-                          {isQuase ? <div className="compact-cover">{projectCover(video) && <img src={projectCover(video)} alt="" />}</div> : <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />}
+                          <ProjectCoverProgress cover={projectCover(video)} completed={completedSteps} total={steps.length} />
                           <div className="compact-project-info">
                             <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
                             {video.channel === "quase" && video.presenter && <p>{video.presenter} · {video.scheduledTime || planning.postingTime}</p>}
@@ -3167,7 +3317,7 @@
                               {isQuase && <button type="button" className="studio-upload" aria-pressed={!!video.qrEdited} onClick={() => saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>Vídeo editado</button>}
                             </div>
                             <p className="project-progress-summary">
-                              {!isQuase && <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`}</strong>}
+                              <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas`}</strong>
                               {isQuase && <span>{video.thumbs?.filter(Boolean).length || 0}/3 thumbs</span>}
                             </p>
                             {!isQuase && deliveries.length > 0 && <p>{deliveryProgress(deliveries)}</p>}
