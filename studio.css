@@ -790,3 +790,36 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .drive-file { grid-column:1/-1; display:grid; gap:4px; color:#4b5a7a; font-size:10px; font-weight:700; }
 .drive-file input { width:100%; padding:6px; border:1px dashed #c9d6f4; border-radius:8px; background:#f8faff; font-size:11px; }
 .drive-file-hint { grid-column:1/-1; margin:0; color:#7b88a4; font-size:10px; }
+
+/* Detalhes da entrega do editor */
+.delivery-details { font-size:11px; }
+.delivery-details summary { cursor:pointer; color:#4054b8; font-size:10px; font-weight:700; }
+.delivery-detail-body {
+  display:grid; gap:4px; margin-top:6px; padding:8px 10px;
+  border:1px solid #e1e6f2; border-radius:8px; background:#f8faff;
+}
+.delivery-detail-body p { margin:0; color:#5f6d88; font-size:10px; }
+.delivery-drive-link {
+  display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:6px 10px;
+  border:1px solid #b7e8cc; border-radius:8px; background:#e9f9f0; color:#0f6b3c;
+  font-size:11px; font-weight:800; text-decoration:none; width:max-content; max-width:100%;
+}
+.delivery-no-link { color:#8a95aa !important; }
+
+/* Detalhes do Jota */
+.jota-details {
+  margin-top:10px; padding:10px 12px; border:1px solid #dce4f1; border-radius:12px; background:#fbfcff;
+}
+.jota-details summary { cursor:pointer; color:#33415e; font-size:12px; font-weight:800; }
+.jota-detail-list { display:grid; gap:8px; margin-top:8px; }
+.jota-detail-list > div { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.jota-detail-list span { color:#5f6d88; font-size:10px; font-weight:800; text-transform:uppercase; }
+.jota-detail-list code {
+  flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:#6b7892; font-size:10px;
+}
+.jota-detail-list a {
+  flex:none; padding:5px 9px; border:1px solid #c9d6f4; border-radius:7px;
+  background:#eef3ff; color:#2c4198; font-size:10px; font-weight:800; text-decoration:none;
+}
+.jota-detail-list p { margin:0; color:#7b88a4; font-size:11px; }

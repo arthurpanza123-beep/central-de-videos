@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=24" />
+  <link rel="stylesheet" href="./studio.css?v=25" />
   <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1851,6 +1851,14 @@
                 </div>;
               })}
             </div>
+            <details className="jota-details">
+              <summary>Detalhes</summary>
+              <div className="jota-detail-list">
+                {safeLink(video.jotaAudioUrl) && <div><span>Áudio</span><code>{safeLink(video.jotaAudioUrl)}</code><a href={safeLink(video.jotaAudioUrl)} target="_blank" rel="noreferrer">Abrir no Drive ↗</a></div>}
+                {safeLink(video.jotaZipUrl) && <div><span>ZIP</span><code>{safeLink(video.jotaZipUrl)}</code><a href={safeLink(video.jotaZipUrl)} target="_blank" rel="noreferrer">Abrir no Drive ↗</a></div>}
+                {!safeLink(video.jotaAudioUrl) && !safeLink(video.jotaZipUrl) && <p>Nenhum link adicionado.</p>}
+              </div>
+            </details>
             {upload && <p role="status">{upload.kind === "queued" && cloudStatus === "synced" ? "Arquivo salvo na nuvem." : upload.message}</p>}
             </>}
           </article>;
@@ -2101,6 +2109,17 @@
                     {complete && <p className="delivery-task-note">
                       {log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${log.completedBy || "equipe"} · ${date.format(log.completedAt)}` : "Entrega registrada sem data."}
                     </p>}
+
+                    <details className="delivery-details">
+                      <summary>Ver detalhes</summary>
+                      <div className="delivery-detail-body">
+                        <p><strong>Status:</strong> {DELIVERY_LABELS[item.status] || "Pendente"}</p>
+                        {item.completedAt && <p><strong>Registrado:</strong> {date.format(item.completedAt)}</p>}
+                        {deliveryLink(item.deliveryUrl)
+                          ? <a className="delivery-drive-link" href={deliveryLink(item.deliveryUrl)} target="_blank" rel="noreferrer">Abrir entrega no Drive ↗</a>
+                          : <p className="delivery-no-link">Sem link de entrega do editor.</p>}
+                      </div>
+                    </details>
 
                     <div className="delivery-materials">
                       {materials.map(material => <div className="material-chip" key={material.id}>
