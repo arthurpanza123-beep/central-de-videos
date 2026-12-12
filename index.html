@@ -584,68 +584,56 @@
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return;
         const ctx = new AudioContextClass();
-        if (ctx.state === "suspended") {
-          ctx.resume();
-        }
-        if (type === "celebration") {
-          const start = ctx.currentTime;
-          const notes = [523.25, 659.25, 783.99, 1046.50];
-          notes.forEach((frequency, index) => {
-            const tone = ctx.createOscillator();
-            const volume = ctx.createGain();
-            const at = start + index * 0.085;
-            tone.type = "triangle";
-            tone.frequency.value = frequency;
-            tone.connect(volume);
-            volume.connect(ctx.destination);
-            volume.gain.setValueAtTime(0.0001, at);
-            volume.gain.exponentialRampToValueAtTime(0.07, at + 0.018);
-            volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-            if (index === notes.length - 1) tone.onended = () => ctx.close().catch(() => {});
-            tone.start(at);
-            tone.stop(at + 0.23);
-          });
-          return;
-        }
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        const now = ctx.currentTime;
-        if (type === "click") {
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(640, now);
-          osc.frequency.exponentialRampToValueAtTime(220, now + 0.035);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-          osc.start(now);
-          osc.stop(now + 0.035);
-        } else if (type === "toggle") {
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(380, now);
-          osc.frequency.exponentialRampToValueAtTime(760, now + 0.05);
-          gain.gain.setValueAtTime(0.09, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-          osc.start(now);
-          osc.stop(now + 0.05);
-        } else if (type === "success") {
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(523.25, now);
-          osc.frequency.setValueAtTime(659.25, now + 0.06);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-          osc.start(now);
-          osc.stop(now + 0.22);
-        } else if (type === "delete") {
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(240, now);
-          osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
-          gain.gain.setValueAtTime(0.1, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-          osc.start(now);
-          osc.stop(now + 0.08);
-        }
+        const play = () => {
+          const now = ctx.currentTime + 0.02;
+          const beep = (frequency, at, duration, volume, wave = "sine", endFrequency = null) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(frequency, at);
+            if (endFrequency) osc.frequency.exponentialRampToValueAtTime(endFrequency, at + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            gain.gain.setValueAtTime(0.0001, at);
+            gain.gain.exponentialRampToValueAtTime(volume, at + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+            osc.start(at);
+            osc.stop(at + duration + 0.03);
+          };
+          if (type === "victory") {
+            const melody = [523.25, 659.25, 783.99, 1046.50];
+            melody.forEach((frequency, index) => beep(frequency, now + index * 0.12, 0.42, 0.09, "triangle"));
+            [523.25, 659.25, 783.99, 1046.50].forEach(frequency => beep(frequency, now + 0.55, 1.15, 0.05, "sine"));
+            beep(1567.98, now + 0.62, 0.55, 0.035, "sine");
+            setTimeout(() => ctx.close().catch(() => {}), 2100);
+            return;
+          }
+          if (type === "celebration") {
+            [523.25, 659.25, 783.99, 1046.50].forEach((frequency, index) =>
+              beep(frequency, now + index * 0.085, 0.28, 0.07, "triangle"));
+            setTimeout(() => ctx.close().catch(() => {}), 900);
+            return;
+          }
+          if (type === "success") {
+            beep(523.25, now, 0.22, 0.1, "sine");
+            beep(659.25, now + 0.07, 0.24, 0.1, "sine");
+            setTimeout(() => ctx.close().catch(() => {}), 500);
+            return;
+          }
+          if (type === "delete") {
+            beep(240, now, 0.12, 0.09, "sine", 80);
+            setTimeout(() => ctx.close().catch(() => {}), 300);
+            return;
+          }
+          if (type === "toggle") {
+            beep(380, now, 0.07, 0.08, "triangle", 760);
+          } else {
+            beep(640, now, 0.05, 0.07, "sine", 220);
+          }
+          setTimeout(() => ctx.close().catch(() => {}), 200);
+        };
+        if (ctx.state === "suspended") ctx.resume().then(play).catch(() => {});
+        else play();
       } catch (e) {}
     }
 
@@ -1368,9 +1356,9 @@
     }
 
     function deliveryProgress(rows) {
-      const remaining = rows.filter(item => item.status === "pending" || item.status === "adjust").length;
-      const review = rows.filter(item => item.status === "review").length;
-      return `${rows.length - remaining}/${rows.length} entregues · ${remaining} faltam · ${review} a conferir`;
+      const done = rows.filter(item => deliveryIsComplete(item)).length;
+      const remaining = rows.length - done;
+      return `${done}/${rows.length} concluídas · ${remaining} ${remaining === 1 ? "falta" : "faltam"}`;
     }
 
     function deliveryIsComplete(item) {
@@ -1426,14 +1414,14 @@
           ...[0, 1, 2].map(index => ({key:"quase-thumb-" + index, label:"Thumb " + (index + 1), complete:!!thumbs[index]}))
         ];
       }
-      const labels = {pending:"Pendente", review:"Para conferir", approved:"Conferida", adjust:"Ajuste pedido"};
+      const labels = {pending:"Pendente", review:"Concluída", approved:"Concluída", adjust:"Ajuste pedido"};
       const technical = PRODUCTION_STEPS
         .map(([key,label]) => ({key,label,complete:isProductionStepComplete(video,key)}));
       const assigned = deliveries.map(item => ({
         key:"delivery-" + item.id,
         label:item.task + " · " + item.editor,
         status:labels[item.status] || labels.pending,
-        complete:item.status === "approved"
+        complete:deliveryIsComplete(item)
       }));
       const thumbnails = video.thumbs?.filter(Boolean).length || 0;
       return [...technical, ...assigned, {key:"thumbs", label:"Thumbs", status:thumbnails + "/3", complete:thumbnails === 3}];
@@ -1552,82 +1540,6 @@
           </div>
         </div>
       </details>;
-    }
-
-    function DeliveryPanel({video, onSave}) {
-      const rows = deliveryRows(video);
-      const historical = planning.historicalRows(video);
-      const [editing, setEditing] = useState(null);
-      const [error, setError] = useState("");
-      const labels = {pending:"Pendente", review:"Para conferir", approved:"Conferida", adjust:"Ajuste pedido"};
-      function openEditor(item) {
-        setEditing({...item, role:planning.roleFor(item), url:item.url || "", note:item.note || ""});
-        setError("");
-      }
-      function submit(event) {
-        event.preventDefault();
-        const action = event.nativeEvent.submitter?.value;
-        const status = action === "assignment" ? editing.status || "pending" : action === "pending" ? "pending" : "review";
-        const name = editing.editor.trim(), task = editing.task.trim();
-        const editor = WEEK_EDITORS.find(item => item.name.toLowerCase() === name.toLowerCase())?.name || name;
-        const url = editing.url.trim();
-        if (!editor || !task) { setError("Informe o editor e a etapa."); return; }
-        if (url && !deliveryLink(url)) { setError("Use um link que comece com https://."); return; }
-        const existing = rows.find(item => item.id === editing.id);
-        const candidate = {...editing, editor, task, url, status, id:existing?.id || crypto.randomUUID(),
-          share:editing.role === "edition" ? Math.round(planning.editionShare(editing) * 100) : null};
-        const changed = !existing || ["editor","role","share"].some(key => candidate[key] !== existing[key]);
-        const issue = changed && planning.assignmentIssue(video,rows,candidate);
-        if (issue) { setError(issue); return; }
-        onSave(candidate);
-        setEditing(null);
-      }
-      return <div className="delivery-panel">
-        <div className="delivery-heading">
-          <div><h3>Entregas dos editores</h3><p>{rows.length ? deliveryProgress(rows) : "Nenhuma entrega cadastrada."}</p></div>
-          <button type="button" className="studio-upload" onClick={() => openEditor({editor:"", task:"", role:"other"})}>Adicionar etapa de editor</button>
-        </div>
-        {rows.map(item => <div className="delivery-row" key={item.id}>
-          <div>
-            <EditorName name={item.editor} /> <span>· {item.task}{item.share != null && ` · ${item.share}%`}</span>
-            {item.note && <p>{item.note}</p>}
-            {deliveryLink(item.url) && <a className="delivery-link" href={deliveryLink(item.url)} target="_blank" rel="noopener noreferrer">Abrir entrega</a>}
-          </div>
-          <div className="delivery-actions">
-            <span className="delivery-status" data-state={item.status}>{labels[item.status]}</span>
-            {item.status === "review" && <>
-              <button type="button" className="studio-upload" onClick={() => onSave({...item,status:"approved"})}>Conferido ✓</button>
-              <button type="button" className="studio-upload" onClick={() => onSave({...item,status:"adjust"})}>Pedir ajuste</button>
-            </>}
-            <button type="button" className="studio-upload" onClick={() => openEditor(item)}>
-              {item.status === "pending" || item.status === "adjust" ? "Marcar entrega" : "Editar entrega"}
-            </button>
-          </div>
-        </div>)}
-        {editing && <form className="delivery-form" onSubmit={submit}>
-          <label>Editor<input list="production-editors" value={editing.editor} maxLength={60} onChange={e => setEditing({...editing,editor:e.target.value})} /></label>
-          <label>Etapa<input value={editing.task} maxLength={100} onChange={e => setEditing({...editing,task:e.target.value})} /></label>
-          <label>Tipo de etapa<select value={editing.role} onChange={e => setEditing({...editing,role:e.target.value})}>
-            <option value="edition">Edição</option><option value="intro">Intro</option><option value="other">Outra etapa</option>
-          </select></label>
-          {editing.role === "edition" && <label>Parte da edição (%)<input type="number" min="1" max="100" value={editing.share ?? Math.round(planning.editionShare(editing) * 100)}
-            onChange={e => setEditing({...editing,share:e.target.value})} required /></label>}
-          <label>Link da entrega (opcional)<input type="url" value={editing.url} maxLength={2000} onChange={e => setEditing({...editing,url:e.target.value})} /></label>
-          <label>O que foi feito (opcional)<textarea rows={2} value={editing.note} maxLength={800} onChange={e => setEditing({...editing,note:e.target.value})} /></label>
-          {error && <p role="alert">{error}</p>}
-          <div className="delivery-actions">
-            <button type="submit" value="review" className="studio-primary px-3 rounded-lg">Enviar para conferir</button>
-            <button type="submit" value="assignment" className="studio-upload">Salvar atribuição</button>
-            <button type="submit" value="pending" className="studio-upload">Salvar como pendente</button>
-            <button type="button" className="studio-upload" onClick={() => setEditing(null)}>Cancelar</button>
-          </div>
-        </form>}
-        {historical.length > 0 && <details className="delivery-history"><summary>Atribuições anteriores ({historical.length})</summary>
-          {historical.map(item => <p key={item.id}><EditorName name={item.editor} /> · {item.task} · {labels[item.status]}
-            {item.note && <> · {item.note}</>}{deliveryLink(item.url) && <> · <a href={deliveryLink(item.url)} target="_blank" rel="noopener noreferrer">Abrir entrega</a></>}
-          </p>)}
-        </details>}
-      </div>;
     }
 
     function planCapacity(editorialProjects, available, estimates) {
@@ -1988,7 +1900,7 @@
           <div>
             <p className="delivery-kicker">Painel do administrador</p>
             <h1>Entregas</h1>
-            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} {reviewCount === 1 ? "concluída" : "concluídas"} para conferir</p>
+            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} {reviewCount === 1 ? "concluída" : "concluídas"}</p>
             <p className="delivery-hint">Anexe o PDF da parte e o áudio de referência em cada tarefa. O editor vê só isso.</p>
           </div>
           <div className="delivery-session">
@@ -2053,20 +1965,6 @@
                     {complete && <p className="delivery-task-note">
                       {log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${log.completedBy || "equipe"} · ${date.format(log.completedAt)}` : "Entrega registrada sem data."}
                     </p>}
-
-                    <div className="delivery-task-actions">
-                      {!complete && <button type="button" className="admin-mark" onClick={() => {actions.deliver(video.id,item,"Admin"); playSound("celebration");}}>
-                        marcar entrega no lugar do editor
-                      </button>}
-                      {complete && <button type="button" className="admin-mark is-cancel" onClick={() => {actions.cancel(video.id,item,"Admin"); playSound("delete");}}>
-                        desfazer entrega
-                      </button>}
-                      {item.status === "review" && <>
-                        <button type="button" className="studio-upload" onClick={() => {actions.approve(video.id,item,"Admin"); playSound("success");}}>Conferir ✓</button>
-                        <button type="button" className="studio-upload" onClick={() => actions.adjust(video.id,item,"Admin")}>Pedir ajuste</button>
-                      </>}
-                      {item.status === "approved" && <button type="button" className="studio-upload" onClick={() => actions.reopen(video.id,item,"Admin")}>Reabrir</button>}
-                    </div>
 
                     <div className="delivery-materials">
                       {materials.map(material => <div className="material-chip" key={material.id}>
@@ -2595,7 +2493,7 @@
 
       function markAsPosted(id) {
         if (postingId || !videosRef.current.some(video => video.id === id && !video.posted)) return;
-        playSound("celebration");
+        playSound("victory");
         setPostingId(id);
         setTimeout(() => {
           setVideos((prev) =>
@@ -2688,43 +2586,6 @@
         }));
       }
 
-      function updateDelivery(id, item, changes, by) {
-        setVideos(prev => prev.map(video => {
-          if (video.id !== id) return video;
-          const old = video.deliveryReviews?.[item.id] || {};
-          const next = {...old, ...item, ...changes};
-          const events = [...(old.events || [])];
-          const nextStatus = changes.status || item.status;
-          if (nextStatus && nextStatus !== old.status) {
-            events.push({status:nextStatus, at:Date.now(), by:by || changes.completedBy || changes.approvedBy || "sistema"});
-          }
-          return {...video, deliveryReviews:{...video.deliveryReviews, [item.id]:{...next, events:events.slice(-20)}}};
-        }));
-      }
-      function saveDelivery(id, item) {
-        const previousItem = videosRef.current.find(video => video.id === id)?.deliveryReviews?.[item.id];
-        if (item.status === "review" && !["review", "approved"].includes(previousItem?.status)) playSound("celebration");
-        updateDelivery(id, item, {
-          ...(item.status === "adjust" || item.status === "pending" ? {completedAt:null, completedBy:"", approvedAt:null, approvedBy:""} : {})
-        }, item.completedBy || item.approvedBy || "");
-      }
-      function deliverTask(id, item, by) {
-        updateDelivery(id, item, {status:"review", completedAt:Date.now(), completedBy:by, cancelledAt:null, approvedAt:null, approvedBy:""}, by);
-      }
-      function cancelTask(id, item, by) {
-        updateDelivery(id, item, {status:"pending", completedAt:null, completedBy:"", cancelledAt:Date.now(), cancelledBy:by, approvedAt:null, approvedBy:""}, by);
-      }
-      function approveTask(id, item, by) {
-        updateDelivery(id, item, {status:"approved", approvedAt:Date.now(), approvedBy:by}, by);
-      }
-      function adjustTask(id, item, by) {
-        updateDelivery(id, item, {status:"adjust", completedAt:null, completedBy:"", approvedAt:null, approvedBy:""}, by);
-      }
-      function reopenTask(id, item, by) {
-        const old = videosRef.current.find(video => video.id === id)?.deliveryReviews?.[item.id] || {};
-        updateDelivery(id, item, {status:"review", completedAt:old.completedAt || Date.now(), completedBy:old.completedBy || by, approvedAt:null, approvedBy:""}, by);
-      }
-
       function removeMaterial(id, materialId) {
         if (!window.confirm("Remover este material? Ele também sai da nuvem.")) return;
         playSound("delete");
@@ -2775,11 +2636,6 @@
       }
 
       const deliveryActions = {
-        deliver: deliverTask,
-        cancel: cancelTask,
-        approve: approveTask,
-        adjust: adjustTask,
-        reopen: reopenTask,
         upload: (id, meta, files) => uploadMaterials(id, {...meta, by: meta.editor}, files),
         removeMaterial
       };
@@ -3081,8 +2937,7 @@
 
                         {/* Painel Expansível de Configurações (Some quando fechado!) */}
                         {!video.posted && expandedDetails[video.id] && (<>
-                          {!isQuase && <><ProjectProductionSettings video={video} onChange={changes => saveProductionSettings(video.id,changes)} />
-                          <DeliveryPanel video={video} onSave={item => saveDelivery(video.id, item)} /></>}
+                          {!isQuase && <ProjectProductionSettings video={video} onChange={changes => saveProductionSettings(video.id,changes)} />}
                           <div className="settings-panel">
                             <PublicationDateControl videos={channelVideos} video={video} onSchedule={date => handleDateChange(video.id, date)} onMoveVideo={moveCalendarVideo} />
                             {!isQuase && <div className="production-checklist">
