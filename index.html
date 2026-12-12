@@ -1648,8 +1648,12 @@
         event.preventDefault();
         const values = Object.fromEntries(new FormData(event.currentTarget));
         for (const key of Object.keys(values)) values[key] = values[key].trim();
-        if (!values.jotaTitle || (!values.jotaOff && !values.jotaCamera)) {
-          setError("Informe o título e pelo menos uma instrução de gravação.");
+        if (!values.jotaTitle) {
+          setError("Informe o título da gravação.");
+          return;
+        }
+        if (values.jotaRecordOn && values.recordBy && values.jotaRecordOn > values.recordBy) {
+          setError("A gravação ideal precisa ser até o prazo de entrega.");
           return;
         }
         if (values.recordBy && values.jotaPublishOn && values.recordBy > values.jotaPublishOn) {
@@ -1669,8 +1673,11 @@
           <h2>{editing.id ? "Editar gravação" : "Nova gravação"}</h2>
           <label>Título<input name="jotaTitle" defaultValue={editing.jotaTitle} required maxLength={180} autoFocus /></label>
           <div className="jota-grid">
-            <label>Gravar até<input name="recordBy" type="date" defaultValue={editing.recordBy} /></label>
+            <label>Responsável pela gravação<input name="jotaRecorder" defaultValue={editing.jotaRecorder} maxLength={100} /></label>
+            <label>Gravação ideal<input name="jotaRecordOn" type="date" defaultValue={editing.jotaRecordOn} /></label>
+            <label>Prazo máximo de entrega<input name="recordBy" type="date" defaultValue={editing.recordBy} /></label>
             <label>Postagem prevista<input name="jotaPublishOn" type="date" defaultValue={editing.jotaPublishOn} /></label>
+            <label>Horário da postagem<input name="jotaPublishTime" type="time" defaultValue={editing.jotaPublishTime} /></label>
             {stages.map(([key, , label]) => <label key={key}>{label}<textarea name={key} defaultValue={editing[key]} rows={4} maxLength={5000} /></label>)}
           </div>
           {error && <p role="alert" className="text-amber-300">{error}</p>}
@@ -1684,7 +1691,11 @@
           const upload = uploadNotes[video.id];
           return <article className="jota-card" key={video.id}>
             <div className="jota-card-head"><h2>{video.jotaTitle}</h2><span data-status={complete ? "done" : late ? "late" : "pending"}>{complete ? "Concluída" : late ? "Em atraso" : "Pendente"}</span></div>
-            <dl className="jota-dates"><div><dt>Gravar até</dt><dd>{dateLabel(video.recordBy)}</dd></div><div><dt>Postagem prevista</dt><dd>{dateLabel(video.jotaPublishOn)}</dd></div></dl>
+            <dl className="jota-dates">
+              <div><dt>Gravação ideal{video.jotaRecorder && " · " + video.jotaRecorder}</dt><dd>{dateLabel(video.jotaRecordOn)}</dd></div>
+              <div><dt>Prazo máximo de entrega</dt><dd>{dateLabel(video.recordBy)}</dd></div>
+              <div><dt>Postagem prevista</dt><dd>{dateLabel(video.jotaPublishOn)}{video.jotaPublishOn && video.jotaPublishTime && " · " + video.jotaPublishTime}</dd></div>
+            </dl>
             <div className="jota-grid">{required.map(([key, done, label]) => <div key={key} className="jota-stage"><h3>{label}</h3><p>{video[key]}</p><label><input type="checkbox" checked={!!video[done]} onChange={event => onToggle(video.id, done, event.target.checked)} />{video[done] ? "Concluída" : "Marcar como concluída"}</label></div>)}</div>
             <div className="jota-actions"><button type="button" className="jota-action" onClick={() => start(video)}>Editar</button>{pdfControl(video)}{video.scriptPdf?.name && <button type="button" className="script-download" onClick={() => downloadScript(video)}>Baixar {video.scriptPdf.name}</button>}</div>
             {upload && <p role="status">{upload.kind === "queued" && cloudStatus === "synced" ? "Roteiro salvo na nuvem." : upload.message}</p>}
