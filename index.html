@@ -1718,7 +1718,7 @@
       );
     }
 
-    function JotaBoard({videos, projects, loaded, onSave, pdfControl, downloadScript, uploadNotes, cloudStatus}) {
+    function JotaBoard({videos, projects, loaded, onSave, onRecorded, pdfControl, downloadScript, uploadNotes, cloudStatus}) {
       const [linkEditor, setLinkEditor] = useState(null);
       const [linkError, setLinkError] = useState("");
       const [reading, setReading] = useState(null);
@@ -1774,6 +1774,7 @@
                 const editingLink = linkEditor?.id === video.id && linkEditor.key === key;
                 return <div className="jota-stage" key={key}>
                   <h3>{label}</h3>
+                  {key === "jotaAudioUrl" && <button type="button" className="studio-upload" aria-pressed={!!(video.jotaRecorded || url)} onClick={() => onRecorded(video.id, !video.jotaRecorded)} disabled={!!url}>{video.jotaRecorded || url ? "Áudio gravado" : "Marcar áudio gravado"}</button>}
                   <div className="jota-actions">
                     {url && <a className="studio-upload" href={url} target="_blank" rel="noreferrer">Abrir {label}</a>}
                     <button type="button" className="studio-upload" aria-expanded={editingLink} onClick={() => {setLinkError(""); setLinkEditor(editingLink ? null : {id:video.id, key});}}>{url ? "Trocar " + label : "Adicionar " + label}</button>
@@ -2344,7 +2345,7 @@
         setTimeout(() => {
           setVideos((prev) =>
             prev.map(video => {
-              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null};
+              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null, qrOffPdf:null, qrCameraPdf:null};
               if (video.channel === "jota" && video.jotaProjectId === id) {
                 return {...video, scriptPdf:null, jotaOffPdf:null, jotaCameraPdf:null, jotaAudioUrl:"", jotaZipUrl:""};
               }
@@ -2481,6 +2482,10 @@
                   </span>
                 </button>
 
+                {[["quase", "Quase Relevantes", quaseCount], ["jota", "Linha de Produção Jota", jotaCount], ["editor", "Produção do Editor", editorPending]].map(([tab,label,count]) =>
+                  <button key={tab} type="button" className="jota-tab" aria-current={activeTab === tab ? "page" : undefined}
+                    onClick={() => {playSound("click"); setActiveTab(tab);}}><span>{label}</span><span className="panel-count">{count}</span></button>)}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -2506,9 +2511,6 @@
                     {videos.filter(video => onChannel(video, "main") && video.posted).length}
                   </span>
                 </button>
-                {[["jota", "Linha de Produção Jota", jotaCount], ["quase", "Quase Relevantes", quaseCount], ["editor", "Produção do Editor", editorPending]].map(([tab,label,count]) =>
-                  <button key={tab} type="button" className="jota-tab" aria-current={activeTab === tab ? "page" : undefined}
-                    onClick={() => {playSound("click"); setActiveTab(tab);}}><span>{label}</span><span className="panel-count">{count}</span></button>)}
               </nav>
 
               {/* Right: Novo Projeto */}
@@ -2561,7 +2563,7 @@
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
             {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} onSave={saveDelivery} recordings={videos.filter(video => video.channel === "jota")} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
-              onSave={saveJotaMedia}
+              onSave={saveJotaMedia} onRecorded={(id,value)=>saveProductionSettings(id,{jotaRecorded:value})}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1><p>Meta semanal: 2 vídeos, um por apresentador · 18h45</p></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
               {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
@@ -2595,6 +2597,8 @@
                   const todayStr = new Date().toISOString().slice(0, 10);
 
                   const deliveries = deliveryRows(video);
+                  const jota = videos.find(item => item.channel === "jota" && item.jotaProjectId === video.id);
+                  const recordedByJota = !!(jota?.jotaRecorded || jota?.jotaAudioUrl || (jota?.jotaOffDone && jota?.jotaCameraDone));
                   const steps = projectChecklist(video, deliveries);
                   const upload = uploadNotes[video.id];
                   const uploadText = upload && (upload.kind !== "queued" ? upload.message :
@@ -2711,6 +2715,10 @@
                           <div className="compact-project-info">
                             <h3>{video.titles?.find(Boolean) || "Projeto sem título"}</h3>
                             {video.channel === "quase" && video.presenter && <p>{video.presenter} · {video.scheduledTime || planning.postingTime}</p>}
+                            <div className="jota-actions">
+                              <button type="button" className="studio-upload" aria-pressed={!!video.audioRecorded || recordedByJota} disabled={recordedByJota} onClick={() => saveProductionSettings(video.id,{audioRecorded:!video.audioRecorded})}>Áudio gravado</button>
+                              {isQuase && <button type="button" className="studio-upload" aria-pressed={!!video.qrEdited} onClick={() => saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>Vídeo editado</button>}
+                            </div>
                             <p className="project-progress-summary">
                               {!isQuase && <strong>{is100Percent ? "✓ Pronto para postar" : `${completedSteps}/${steps.length} etapas concluídas`}</strong>}
                               {isQuase && <span>{video.thumbs?.filter(Boolean).length || 0}/3 thumbs</span>}
@@ -2755,6 +2763,7 @@
                             </div>}
                             <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
                               <span className="script-panel-title">{isQuase ? "Roteiro geral de produção" : "Roteiro em PDF"}</span>
+                              {isQuase && video.presenter === "Arthur/Panza" && <div className="jota-actions">{[["qrOffPdf","Narração off"],["qrCameraPdf","Narração em câmera"]].map(([slot,label]) => <div key={slot}>{pdfImportControl(video,slot,label)} {video[slot]?.data && <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:video[slot]})}>Abrir {label}</button>}</div>)}</div>}
                               {video.scriptPdf?.name ? (
                                 <span className="script-panel-name" title={video.scriptPdf.name}>{video.scriptPdf.name}</span>
                               ) : (
