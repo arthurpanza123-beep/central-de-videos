@@ -729,3 +729,5 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 }
 .header-editor-link:hover { background:#e1e9ff; border-color:#9fb2dd; }
 @media (max-width: 640px) { .header-editor-link { min-height:36px; } }
+
+.delivery-hint { margin:5px 0 0; color:#6b7899; font-size:11px; }
