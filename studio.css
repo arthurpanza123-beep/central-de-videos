@@ -752,3 +752,15 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .jota-hero h1 { font-size:clamp(24px,3vw,32px); letter-spacing:-.04em; }
 .jota-card { padding:16px; }
 .jota-stage { padding:12px; }
+
+/* Link do Google Drive por tarefa */
+.drive-form {
+  display:grid; grid-template-columns:100px minmax(0,1.5fr) minmax(0,1fr) auto auto;
+  gap:6px; align-items:center; padding:8px; border:1px solid #dbe3f2; border-radius:10px; background:#fff;
+}
+.drive-form select, .drive-form input {
+  min-width:0; min-height:32px; padding:6px 8px; border:1px solid #d4ddec; border-radius:7px;
+  font:600 11px inherit; color:var(--studio-ink); background:#fff;
+}
+.drive-form [role="alert"] { grid-column:1/-1; margin:0; color:#9b332d; font-size:11px; font-weight:700; }
+@media (max-width:760px) { .drive-form { grid-template-columns:1fr 1fr; } }
