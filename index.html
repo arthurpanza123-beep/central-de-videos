@@ -435,8 +435,8 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=14" />
-  <script src="./production-planning.js?v=2"></script>
+  <link rel="stylesheet" href="./studio.css?v=15" />
+  <script src="./production-planning.js?v=3"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
     .monthly-finance h2 { font-size: 1.15rem; font-weight: 800; }
@@ -567,6 +567,11 @@
   <script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
+    // ?demo=1 abre um ambiente de teste isolado: não lê nem grava na nuvem.
+    const DEMO_MODE = new URLSearchParams(location.search).has("demo");
+    const DEMO_KEY = STORAGE_KEY + "_demo";
+    const FRESH_DELIVERY_MS = 2 * 24 * 60 * 60 * 1000; // entrega fica verde por 2 dias
+    const SESSION_KEY = STORAGE_KEY + "_editor_session";
 
     // Web Audio API Sound Effects
     function playSound(type = "click") {
@@ -853,6 +858,29 @@
           ],
         },
       ];
+    }
+
+    function demoVideos() {
+      const monday = getWeekMonday(new Date());
+      monday.setDate(monday.getDate() + 7);
+      return planning.projects.slice(0, 5).map((project, index) => {
+        const date = new Date(monday);
+        date.setDate(date.getDate() + 2 + index);
+        return {
+          id: "demo-" + project.key,
+          planKey: project.key,
+          productionProfile: project.profile,
+          scheduledDate: localDateKey(date),
+          weekday: date.getDay(),
+          weekOffset: 0,
+          posted: false,
+          thumbs: ["", "", ""],
+          titles: [project.title, "", ""],
+          scriptPdf: null,
+          deliveryReviews: {},
+          materials: []
+        };
+      });
     }
 
     function compressImage(file) {
@@ -1322,6 +1350,50 @@
       return `${rows.length - remaining}/${rows.length} entregues · ${remaining} faltam · ${review} a conferir`;
     }
 
+    function deliveryIsComplete(item) {
+      return ["review", "approved"].includes(item?.status);
+    }
+    function deliveryIsFresh(log, item, now = Date.now()) {
+      if (item?.status !== "review") return false;
+      const at = log?.completedAt || item?.completedAt;
+      return !!at && now - at < FRESH_DELIVERY_MS;
+    }
+    function deliveryIsRecent(log, item, now = Date.now()) {
+      if (item?.status === "approved") {
+        const at = log?.approvedAt || item?.approvedAt;
+        return !!at && now - at < FRESH_DELIVERY_MS;
+      }
+      return deliveryIsFresh(log, item, now);
+    }
+    function deliveryAgeLabel(log, item, now = Date.now()) {
+      if (item?.status === "approved") return "Conferido";
+      if (item?.status === "adjust") return "Ajuste pedido";
+      if (item?.status === "pending") return "Pendente";
+      const at = log?.completedAt || item?.completedAt;
+      if (!at) return "Entregue";
+      const days = Math.floor((now - at) / 86400000);
+      if (days <= 0) return "Entregue hoje";
+      if (days === 1) return "Entregue ontem";
+      return `Entregue há ${days} dias`;
+    }
+    function materialsFor(video, taskId, editor) {
+      return (video?.materials || []).filter(material =>
+        (!taskId || material.taskId === taskId) && (!editor || material.editor === editor));
+    }
+    function formatFileSize(bytes) {
+      if (!bytes) return "";
+      if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
+      return (bytes / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
+    }
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error("Não foi possível ler o arquivo."));
+        reader.readAsDataURL(file);
+      });
+    }
+
     function projectChecklist(video, deliveries) {
       const labels = {pending:"Pendente", review:"Para conferir", approved:"Conferida", adjust:"Ajuste pedido"};
       const technical = PRODUCTION_STEPS
@@ -1383,6 +1455,7 @@
       const expenses = [["nando", "Nando"], ["duda", "Duda"], ["gabriel", "Gabriel"], ["renan", "Renan"], ["luiz", "Luís · intro"], ["otherExpenses", "Outros gastos"]];
       const currency = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
+      const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
       const [months] = useState(() => {
         try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
         catch { return {}; }
@@ -1391,30 +1464,59 @@
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
       const groups = [["Origem das receitas", income], ["Quem recebeu", expenses]];
-      return <section className="capacity-planner financial-planner monthly-finance" aria-labelledby="monthly-finance-title">
-        <div className="monthly-finance-head">
-          <div><h2 id="monthly-finance-title">Financeiro mensal</h2><p>Registros guardados neste navegador.</p></div>
+      const now = new Date();
+      const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const drawer = useRef(null);
+      const current = rows.find(([month]) => month === currentKey);
+      const currentValues = current?.[1] || {};
+      const currentNet = total(income, currentValues) - total(expenses, currentValues);
+      return <details className="production-ahead finance-drawer" ref={drawer}>
+        <summary>
+          <span>Financeiro mensal</span>
+          <span className="finance-drawer-summary">
+            {current && (currentValues.salary || currentValues.youtube || currentValues.otherIncome || currentValues.extraIncome || currentValues.nando || currentValues.duda || currentValues.gabriel || currentValues.renan || currentValues.luiz || currentValues.otherExpenses)
+              ? `${money(currentNet)} em ${shortMonth.format(new Date(currentKey + "-01T12:00:00Z"))}`
+              : "Abrir lançamentos"}
+          </span>
+        </summary>
+        <div className="finance-body">
+          <div className="finance-body-head">
+            <p>Registros guardados neste navegador. Nada é publicado na nuvem.</p>
+            <button type="button" className="studio-upload" onClick={() => { if (drawer.current) drawer.current.open = false; }}>Fechar</button>
+          </div>
+          <div className="finance-months">
+            {rows.map(([month, values]) => {
+              const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
+              const scale = Math.max(received, spent, Math.abs(net), 1);
+              const isCurrent = month === currentKey;
+              const hasData = !!values;
+              return <details className="finance-month" key={month}>
+                <summary>
+                  <span className="finance-month-name">{monthName.format(new Date(month + "-01T12:00:00Z"))}</span>
+                  {isCurrent && <span className="panel-count">Em curso</span>}
+                  <span className="finance-month-net" data-negative={net < 0}>{hasData ? money(net) : "Sem lançamentos"}</span>
+                </summary>
+                {hasData ? <div className="finance-month-body">
+                  <dl className="finance-results">
+                    <div><dt>Receitas</dt><dd>{money(received)}</dd></div>
+                    <div><dt>Despesas</dt><dd>{money(spent)}</dd></div>
+                    <div><dt>Saldo do mês</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
+                  </dl>
+                  <dl className="finance-chart" aria-label="Comparativo do mês">
+                    {[["Receitas", received], ["Despesas", spent], ["Saldo", net]].map(([label, value]) => <div key={label} data-kind={label} data-negative={value < 0}>
+                      <dt>{label}<strong>{money(value)}</strong></dt>
+                      <dd aria-hidden="true"><span style={{width:(Math.abs(value) / scale * 100) + "%"}} /></dd>
+                    </div>)}
+                  </dl>
+                  <div className="finance-groups">{groups.map(([label, entries]) => <div key={label}><h4>{label}</h4><dl className="monthly-finance-lines">
+                    {entries.filter(([name]) => values[name] > 0).map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
+                  </dl></div>)}</div>
+                </div> : <p className="finance-empty">Sem lançamentos neste navegador.</p>}
+              </details>;
+            })}
+          </div>
         </div>
-        <div className="monthly-finance-grid">
-          {rows.map(([month, values]) => {
-            const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
-            const scale = Math.max(received, spent, Math.abs(net), 1);
-            return <article key={month} className="monthly-finance-card">
-              <div className="monthly-finance-head"><h3>{monthName.format(new Date(month + "-01T12:00:00Z"))}{month === "2026-12" && <span className="panel-count">Em curso</span>}</h3>
-              </div>
-              {values ? <><dl className="finance-results">
-                <div><dt>Receitas</dt><dd>{money(received)}</dd></div><div><dt>Despesas</dt><dd>{money(spent)}</dd></div>
-                <div><dt>Saldo do mês</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
-              </dl>
-              <details className="monthly-finance-details"><summary><span className="finance-open-label">Abrir detalhes e gráfico</span><span className="finance-close-label">Fechar detalhes</span></summary>
-              <dl className="finance-chart" aria-label="Comparativo do mês">{[["Receitas",received],["Despesas",spent],["Saldo",net]].map(([label,value]) => <div key={label} data-kind={label} data-negative={value < 0}><dt>{label}<strong>{money(value)}</strong></dt><dd aria-hidden="true"><span style={{width:(Math.abs(value) / scale * 100) + "%"}} /></dd></div>)}</dl>
-              <div className="monthly-finance-grid">{groups.map(([label, entries]) => <div key={label}><h4>{label}</h4><dl className="monthly-finance-lines">
-                {entries.filter(([name]) => values[name] > 0).map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
-              </dl></div>)}</div></details></> : <p>Sem lançamentos neste navegador.</p>}
-            </article>;
-          })}
-        </div>
-      </section>;
+      </details>;
     }
 
     function DeliveryPanel({video, onSave}) {
@@ -1800,74 +1902,301 @@
       </section>;
     }
 
-    const recentDeliveryWindow = 3 * 86400000;
+    const recentDeliveryWindow = FRESH_DELIVERY_MS;
     function editorQueue(videos) {
       return videos.filter(video => video.channel !== "jota").flatMap(video => deliveryRows(video).map(item => ({
         video, item, log:video.deliveryReviews?.[item.id] || {}
       })));
     }
-    function EditorBoard({entries, now, onSave, recordings}) {
-      const [editor, setEditor] = useState("");
-      const [deliveryMode, setDeliveryMode] = useState(false);
-      const [deliveryDraft, setDeliveryDraft] = useState(null);
+
+    const DELIVERY_LABELS = {pending:"Pendente", review:"Entregue", approved:"Conferido", adjust:"Ajuste pedido"};
+
+    function useEditorSession() {
+      const [session, setSession] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+          if (saved?.name && saved.expiresAt > Date.now() && planning.access?.[saved.name]) return saved;
+        } catch {}
+        return null;
+      });
+      useEffect(() => {
+        try {
+          if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+          else localStorage.removeItem(SESSION_KEY);
+        } catch {}
+      }, [session]);
+      function login(name, pin) {
+        const account = planning.access?.[name];
+        if (!account) throw new Error("Escolha seu nome na lista.");
+        if (String(pin || "").trim() !== account.pin) throw new Error("PIN incorreto. Confira com o Arthur.");
+        setSession({name, admin:!!account.admin, expiresAt:Date.now() + 30 * 86400000});
+      }
+      return {session, setSession, login};
+    }
+
+    function EditorBoard({entries, now, recordings, actions}) {
+      const {session, setSession, login} = useEditorSession();
+      const [loginOpen, setLoginOpen] = useState(false);
+      const [loginName, setLoginName] = useState("Duda");
+      const [pin, setPin] = useState("");
+      const [loginError, setLoginError] = useState("");
+      const [filterEditor, setFilterEditor] = useState("");
       const [history, setHistory] = useState(false);
       const [reading, setReading] = useState(null);
-      const editors = [...new Set(entries.map(({item}) => item.editor))].sort((a,b) => a.localeCompare(b,"pt-BR"));
+      const [linkForm, setLinkForm] = useState(null);
+      const [linkValue, setLinkValue] = useState("");
+      const [linkLabel, setLinkLabel] = useState("");
+      const me = session && !session.admin ? session.name : "";
+      const isAdmin = !!session?.admin;
       const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
       const today = localDateKey();
-      const monday = getWeekMonday(new Date());
-      const sunday = new Date(monday);
-      sunday.setDate(sunday.getDate()+6);
-      const weekStart = localDateKey(monday), weekEnd = localDateKey(sunday);
+      const accessNames = Object.entries(planning.access || {}).sort(([a,ea],[b,eb]) =>
+        Number(!!eb.admin) - Number(!!ea.admin) || a.localeCompare(b, "pt-BR")).map(([name]) => name);
+      const editors = [...new Set(entries.map(({item}) => item.editor))]
+        .filter(name => accessNames.includes(name) || WEEK_EDITORS.some(editor => editor.name === name))
+        .sort((a,b) => a.localeCompare(b,"pt-BR"));
+
+      const scoped = entries.filter(({item}) => (!me || item.editor === me) && (!filterEditor || item.editor === filterEditor));
       const grouped = new Map();
-      for (const {video,item,log} of entries) {
-        if ((editor && item.editor !== editor) || (deliveryMode && !editor)) continue;
-        const complete = ["review","approved"].includes(item.status);
+      for (const {video,item,log} of scoped) {
         const posting = parseDateKey(getVideoScheduledDate(video));
         if (posting) posting.setDate(posting.getDate()-1);
         const deadline = posting ? localDateKey(posting) : "";
-        if (complete ? (!history && !(log.completedAt && now-log.completedAt < recentDeliveryWindow)) : video.posted) continue;
-        if (deliveryMode && deadline && (deadline > weekEnd || (complete && deadline < weekStart && !history))) continue;
         if (!grouped.has(video.id)) grouped.set(video.id,{video,deadline,items:[]});
-        grouped.get(video.id).items.push({item,log,complete});
+        grouped.get(video.id).items.push({item,log});
       }
-      const projects = [...grouped.values()].sort((a,b)=>(a.deadline || "9999").localeCompare(b.deadline || "9999"));
+      const projects = [...grouped.values()].map(project => ({
+        ...project,
+        items:project.items.filter(({item,log}) => {
+          const complete = deliveryIsComplete(item);
+          if (!complete) return !project.video.posted;
+          if (history) return true;
+          if (item.status === "review") return true; // entregue aguardando conferência continua visível
+          return deliveryIsRecent(log,item,now);
+        })
+      })).filter(project => project.items.length)
+        .sort((a,b)=>(a.deadline || "9999").localeCompare(b.deadline || "9999"));
       const taskCount = projects.reduce((sum,project)=>sum+project.items.length,0);
-      return <section className="jota-board">
-        <div className="jota-hero"><div><h1>Produção do Editor</h1><p>{taskCount} tarefas · {deliveryMode ? "Semana de " + shortDate(weekStart) + " a " + shortDate(weekEnd) : "Acompanhamento das entregas"}</p></div>
-          <div className="jota-actions"><label>Editor <select className="studio-upload" value={editor} onChange={event=>setEditor(event.target.value)}><option value="">{deliveryMode ? "Selecione seu nome" : "Todos"}</option>{editors.map(name=><option key={name}>{name}</option>)}</select></label>
-            <button type="button" className="studio-upload" aria-pressed={deliveryMode} onClick={()=>{setDeliveryMode(!deliveryMode); setEditor("");}}>{deliveryMode ? "Voltar ao acompanhamento" : "Área de entrega"}</button>
-            <button className="studio-upload" type="button" aria-pressed={history} onClick={()=>setHistory(!history)}>{history ? "Ocultar histórico" : "Ver histórico"}</button>
-          </div></div>
-        {!projects.length && <p className="jota-card">{deliveryMode && !editor ? "Selecione o editor para ver as tarefas." : "Nenhuma tarefa nesta visão."}</p>}
-        <div className="editor-projects">{projects.map(({video,deadline,items})=>{
-          const linked = video.posted ? [] : recordings.filter(recording=>recording.jotaProjectId === video.id);
-          const pdfs = [["Roteiro",video.scriptPdf],...linked.flatMap(recording=>[["Narração off",recording.jotaOffPdf || recording.scriptPdf],["Narração em câmera",recording.jotaCameraPdf]])].filter(([,file])=>file?.data);
-          const audio = linked.map(recording=>deliveryLink(recording.jotaAudioUrl)).filter(Boolean);
-          const archives = linked.map(recording=>deliveryLink(recording.jotaZipUrl)).filter(Boolean);
-          const cover = projectCover(video);
-          return <article className="jota-card editor-project" key={video.id}>
-            {cover && <img className="editor-card-cover" src={cover} alt="" />}
-            <div className="jota-card-head"><h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2></div>
-            <div className="jota-deadline"><div><span>Postagem prevista</span><strong>{shortDate(getVideoScheduledDate(video)) || "A definir"}</strong><small>{deadline ? "Entregar até " + shortDate(deadline) : "Entrega a definir"}</small></div>
-              {deadline && (()=>{ const days = (Date.parse(deadline)-Date.parse(today))/86400000; return <b data-overdue={days<0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? "Faltam " + days + " dias" : "Em atraso há " + Math.abs(days) + (days === -1 ? " dia" : " dias")}</b>; })()}</div>
-            <div className="editor-assets">{pdfs.map(([label,file],index)=><button type="button" className="studio-upload" key={index} onClick={()=>setReading(reading?.file===file ? null : {id:video.id,file})}>{label} · PDF</button>)}
-              {audio.map(url=><a className="studio-upload" key={url} href={url} target="_blank" rel="noreferrer">Abrir áudio</a>)}
-              {archives.map(url=><a className="studio-upload" key={url} href={url} target="_blank" rel="noreferrer">Abrir ZIP</a>)}
-              {!pdfs.length && !audio.length && !archives.length && <p>Nenhum material anexado.</p>}
-            </div>
-            {reading?.id===video.id && pdfs.some(([,file])=>file===reading.file) && <div className="script-reader"><iframe title={reading.file.name || "Roteiro"} src={reading.file.data + "#page=1&zoom=page-fit"} /></div>}
-            {items.map(({item,log,complete})=><div className="editor-task" key={item.id}>
-              <div className="jota-card-head"><p><EditorName name={item.editor} /> · {item.task}</p><span data-status={complete ? "done" : "pending"}>{item.status==="approved" ? "Conferido" : complete ? "Entregue" : item.status==="adjust" ? "Ajuste pedido" : "Pendente"}</span></div>
-              {complete && <p>{log.completedAt ? "Registrado por " + log.completedBy + " · " + date.format(log.completedAt) : "Entrega anterior sem registro de autor e horário."}</p>}
-              {!deliveryMode && !video.posted && item.editor === "Nando" && <div className="jota-actions"><a className="studio-upload" href={"https://entregas-central-panza.niftycondor4.chatgpt.site/materiais?" + new URLSearchParams({video:video.id,id:item.id})} target="_blank" rel="noopener noreferrer">Enviar PDF e áudio</a></div>}
-              {!complete && deliveryMode && editor===item.editor && <div className="jota-actions">
-                <button type="button" className="studio-primary editor-delivery-button" aria-pressed={deliveryDraft === video.id + ":" + item.id} onClick={()=>setDeliveryDraft(deliveryDraft === video.id + ":" + item.id ? null : video.id + ":" + item.id)}>{deliveryDraft === video.id + ":" + item.id ? "Cancelar" : "Entregue"}</button>
-                {deliveryDraft === video.id + ":" + item.id && <button type="button" className="studio-upload editor-delivery-button" onClick={()=>{onSave(video.id,{...item,status:"review",completedBy:editor,completedAt:Date.now()});setDeliveryDraft(null);}}>Confirmar entrega</button>}
+      const pendingCount = scoped.filter(({item}) => !deliveryIsComplete(item)).length;
+      const reviewCount = scoped.filter(({item}) => item.status === "review").length;
+      const freshCount = scoped.filter(({item,log}) => deliveryIsFresh(log,item,now)).length;
+
+      function openLogin() {
+        setLoginOpen(true);
+        setLoginError("");
+        setPin("");
+      }
+      function submitLogin(event) {
+        event.preventDefault();
+        try {
+          login(loginName, pin);
+          setLoginOpen(false);
+          setPin("");
+          playSound("success");
+        } catch (error) {
+          setLoginError(error.message);
+          playSound("delete");
+        }
+      }
+      function toggleLink(video, item) {
+        const same = linkForm?.videoId === video.id && linkForm?.itemId === item.id;
+        setLinkForm(same ? null : {videoId:video.id,itemId:item.id,editor:item.editor});
+        setLinkValue("");
+        setLinkLabel("");
+      }
+      function submitLink(event, video, item) {
+        event.preventDefault();
+        const url = deliveryLink(linkValue.trim());
+        if (!url) { setLinkForm({...linkForm,error:"Use um link que comece com https://"}); return; }
+        actions.addLink(video.id, {taskId:item.id, editor:item.editor, kind:"link", name:linkLabel.trim() || "Link", url});
+        setLinkForm(null);
+        setLinkValue("");
+        setLinkLabel("");
+        playSound("success");
+      }
+
+      return <section className="delivery-board">
+        <header className="delivery-hero">
+          <div>
+            <p className="delivery-kicker">Entregas</p>
+            <h1>Produção do Editor</h1>
+            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} para conferir{freshCount ? ` · ${freshCount} entrega(s) recente(s)` : ""}</p>
+          </div>
+          <div className="delivery-session">
+            {session ? <>
+              <span className={"session-pill " + (session.admin ? "admin" : "")}>{session.admin ? "Admin" : session.name}</span>
+              <button type="button" className="studio-upload" onClick={() => {setSession(null); setLoginOpen(false);}}>Sair</button>
+            </> : <button type="button" className="delivery-login-open" onClick={openLogin}>Entrar</button>}
+          </div>
+        </header>
+
+        {loginOpen && !session && <form className="delivery-login" onSubmit={submitLogin}>
+          <div className="delivery-login-head">
+            <div><strong>Entrar na sua produção</strong><span>Escolha seu nome e digite o PIN.</span></div>
+            <button type="button" aria-label="Fechar" onClick={() => setLoginOpen(false)}>✕</button>
+          </div>
+          <label>Quem é você?<select value={loginName} onChange={event => setLoginName(event.currentTarget.value)}>
+            {accessNames.map(name => <option key={name} value={name}>{name}{planning.access[name].admin ? " · admin" : ""}</option>)}
+          </select></label>
+          <label>PIN<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={8} value={pin} onChange={event => setPin(event.currentTarget.value)} placeholder="••••" autoFocus /></label>
+          <button type="submit" className="delivery-login-submit">Entrar</button>
+          {DEMO_MODE && <small>Modo teste · PIN 1234 · admin 0000</small>}
+          {loginError && <p role="alert">{loginError}</p>}
+        </form>}
+
+        {session && <div className="delivery-scope">
+          <span>{session.admin
+            ? "Você está vendo todas as tarefas como administrador. Pode conferir, pedir ajuste e desfazer entregas."
+            : `Você está vendo as tarefas de ${session.name}. Entregue e cancele quando precisar.`}</span>
+          {!session.admin && <button type="button" className="studio-upload" onClick={() => setSession(null)}>Ver todos</button>}
+        </div>}
+
+        <div className="delivery-toolbar">
+          <div className="delivery-filters">
+            {!me && <label>Editor
+              <select value={filterEditor} onChange={event => setFilterEditor(event.currentTarget.value)}>
+                <option value="">Todos</option>
+                {editors.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>}
+            <button type="button" className="studio-upload" aria-pressed={history} onClick={() => setHistory(!history)}>
+              {history ? "Ocultar histórico" : "Ver histórico"}
+            </button>
+          </div>
+          <span className="delivery-legend"><i aria-hidden="true"></i> Entrega fica verde por 2 dias</span>
+        </div>
+
+        {!projects.length && <p className="delivery-empty">
+          {me ? "Nenhuma tarefa sua nesta visão." : "Nenhuma tarefa nesta visão. Tente abrir o histórico."}
+        </p>}
+
+        <div className="delivery-grid">
+          {projects.map(({video,deadline,items})=>{
+            const allItems = grouped.get(video.id)?.items || items;
+            const done = allItems.filter(({item}) => deliveryIsComplete(item)).length;
+            const pct = allItems.length ? Math.round(done / allItems.length * 100) : 0;
+            const full = pct >= 100;
+            const half = pct >= 50 && !full;
+            const linked = video.posted ? [] : recordings.filter(recording=>recording.jotaProjectId === video.id);
+            const legacyPdfs = [["Roteiro",video.scriptPdf],...linked.flatMap(recording=>[["Narração off",recording.jotaOffPdf || recording.scriptPdf],["Narração em câmera",recording.jotaCameraPdf]])].filter(([,file])=>file?.data);
+            const legacyAudio = linked.map(recording=>deliveryLink(recording.jotaAudioUrl)).filter(Boolean);
+            const legacyArchives = linked.map(recording=>deliveryLink(recording.jotaZipUrl)).filter(Boolean);
+            const cover = projectCover(video);
+            const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
+            return <article className="delivery-card" key={video.id} data-progress={full ? "full" : half ? "half" : "start"}>
+              <div className="delivery-card-top">
+                <div className="delivery-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">▶</span>}</div>
+                <div className="delivery-card-title">
+                  <div className="delivery-card-heading">
+                    <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
+                    <span className={"delivery-pct " + (full ? "full" : half ? "half" : "")}>{pct}%</span>
+                  </div>
+                  <p className="delivery-dates">
+                    <span>Posta {shortDate(getVideoScheduledDate(video)) || "a definir"}</span>
+                    {deadline && <span>Entrega até {shortDate(deadline)}</span>}
+                    {days != null && <b data-overdue={days < 0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? `Faltam ${days} dias` : `Em atraso há ${Math.abs(days)} dia(s)`}</b>}
+                  </p>
+                  <div className="delivery-progress" aria-hidden="true"><span style={{width:pct + "%"}} /></div>
+                  <div className="delivery-badges">
+                    <span>{done}/{allItems.length} entregues</span>
+                    {full && <span className="is-complete">Pronto</span>}
+                    {half && <span className="is-half">Metade concluída</span>}
+                  </div>
+                </div>
+              </div>
+
+              {(legacyPdfs.length > 0 || legacyAudio.length > 0 || legacyArchives.length > 0) && <div className="delivery-legacy">
+                {legacyPdfs.map(([label,file],index) => <button type="button" className="material-chip" key={"pdf"+index}
+                  onClick={() => setReading(reading?.file === file ? null : {videoId:video.id,file})}>
+                  <span className="material-kind">PDF</span><span className="material-name">{label}</span>
+                </button>)}
+                {legacyAudio.map(url=><a className="material-chip" key={url} href={url} target="_blank" rel="noreferrer">
+                  <span className="material-kind">ÁUDIO</span><span className="material-name">Ouvir</span>
+                </a>)}
+                {legacyArchives.map(url=><a className="material-chip" key={url} href={url} target="_blank" rel="noreferrer">
+                  <span className="material-kind">ZIP</span><span className="material-name">Abrir</span>
+                </a>)}
               </div>}
-            </div>)}
-          </article>;
-        })}</div>
+              {reading?.videoId === video.id && (reading.file || reading.material?.data) && <div className="delivery-reader">
+                <div className="delivery-reader-head"><span>{(reading.file || reading.material).name || "Roteiro"}</span><button type="button" onClick={() => setReading(null)}>Fechar</button></div>
+                <iframe title={(reading.file || reading.material).name || "Roteiro"} src={(reading.file || reading.material).data + "#page=1&zoom=page-fit"} />
+              </div>}
+
+              <div className="delivery-tasks">
+                {items.map(({item,log})=>{
+                  const complete = deliveryIsComplete(item);
+                  const fresh = deliveryIsFresh(log,item,now);
+                  const mine = me === item.editor;
+                  const canDeliver = mine && !complete;
+                  const canCancel = (mine && fresh) || (isAdmin && complete);
+                  const materials = materialsFor(video, item.id, item.editor);
+                  return <div className={"delivery-task" + (complete ? " is-complete" : "") + (fresh ? " is-fresh" : "")} key={item.id}>
+                    <div className="delivery-task-head">
+                      <div><EditorName name={item.editor} /> <span>{item.task}{item.share != null ? ` · ${item.share}%` : ""}</span></div>
+                      <span className="delivery-badge" data-state={item.status}>{DELIVERY_LABELS[item.status] || "Pendente"}</span>
+                    </div>
+                    {complete && <p className="delivery-task-note">
+                      {log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${log.completedBy || "equipe"} · ${date.format(log.completedAt)}` : "Entrega registrada sem data."}
+                    </p>}
+
+                    <div className="delivery-task-actions">
+                      {canDeliver && <button type="button" className="deliver-button" onClick={() => {actions.deliver(video.id,item,me); playSound("celebration");}}>
+                        Entreguei
+                      </button>}
+                      {isAdmin && !complete && <button type="button" className="deliver-button" onClick={() => {actions.deliver(video.id,item,session.name); playSound("celebration");}}>
+                        Marcar entregue
+                      </button>}
+                      {canCancel && <button type="button" className="deliver-button is-cancel" onClick={() => {actions.cancel(video.id,item,session?.name || "admin"); playSound("delete");}}>
+                        Cancelar entrega
+                      </button>}
+                      {isAdmin && item.status === "review" && <>
+                        <button type="button" className="studio-upload" onClick={() => {actions.approve(video.id,item,session.name); playSound("success");}}>Conferir ✓</button>
+                        <button type="button" className="studio-upload" onClick={() => actions.adjust(video.id,item,session.name)}>Pedir ajuste</button>
+                      </>}
+                      {isAdmin && item.status === "approved" && <button type="button" className="studio-upload" onClick={() => actions.reopen(video.id,item,session.name)}>Reabrir</button>}
+                    </div>
+
+                    {(mine || isAdmin) && <div className="delivery-materials">
+                      {materials.map(material => <div className="material-chip" key={material.id}>
+                        <span className="material-kind">{material.kind === "pdf" ? "PDF" : material.kind === "audio" ? "ÁUDIO" : "LINK"}</span>
+                        <span className="material-name" title={material.name}>{material.name || material.label || "Material"}</span>
+                        {material.size ? <small>{formatFileSize(material.size)}</small> : null}
+                        {material.kind === "pdf" && material.data && <button type="button" onClick={() => setReading(reading?.material?.id === material.id ? null : {videoId:video.id,material})}>Abrir</button>}
+                        {material.kind === "pdf" && reading?.material?.id === material.id && <button type="button" onClick={() => setReading(null)}>Fechar</button>}
+                        {material.kind === "audio" && material.data && <details className="material-audio"><summary>Ouvir</summary><audio controls preload="none" src={material.data} /></details>}
+                        {material.kind === "link" && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
+                        <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
+                      </div>)}
+                      <label className="material-upload">+ Roteiro
+                        <input type="file" accept="application/pdf,.pdf" multiple onChange={event => {
+                          const files = [...event.currentTarget.files];
+                          event.currentTarget.value = "";
+                          actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"pdf"}, files);
+                        }} />
+                      </label>
+                      <label className="material-upload">+ Áudio
+                        <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav" multiple onChange={event => {
+                          const files = [...event.currentTarget.files];
+                          event.currentTarget.value = "";
+                          actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"audio"}, files);
+                        }} />
+                      </label>
+                      <button type="button" className="material-upload" onClick={() => toggleLink(video,item)}>+ Link</button>
+                    </div>}
+
+                    {linkForm?.videoId === video.id && linkForm?.itemId === item.id && <form className="material-link" onSubmit={event => submitLink(event,video,item)}>
+                      <input type="url" required placeholder="https://drive.google.com/..." value={linkValue} onChange={event => setLinkValue(event.currentTarget.value)} />
+                      <input placeholder="Nome do material (opcional)" maxLength={80} value={linkLabel} onChange={event => setLinkLabel(event.currentTarget.value)} />
+                      <button type="submit" className="studio-primary">Salvar link</button>
+                      <button type="button" className="studio-upload" onClick={() => setLinkForm(null)}>Cancelar</button>
+                      {linkForm.error && <p role="alert">{linkForm.error}</p>}
+                    </form>}
+                  </div>;
+                })}
+              </div>
+            </article>;
+          })}
+        </div>
       </section>;
     }
 
@@ -1983,6 +2312,7 @@
       }
 
       const syncFromCloud = useCallback(async () => {
+        if (DEMO_MODE) {setCloudStatus("synced"); return;}
         if (isSyncingRef.current || saveInFlightRef.current || pendingSaveRef.current) return;
         isSyncingRef.current = true;
         if (!loadedRef.current) setCloudStatus("syncing");
@@ -2004,6 +2334,7 @@
       }, []);
 
       const saveToCloud = useCallback(async (currentVideos, revision) => {
+        if (DEMO_MODE) return;
         if (!loadedRef.current || revision < saveRevisionRef.current) return;
         if (saveInFlightRef.current) {queuedSaveRef.current = true; return;}
         saveInFlightRef.current = true;
@@ -2026,17 +2357,21 @@
               body:JSON.stringify({videos})
             });
             let outbound = merged;
+            // Mantém a nuvem abaixo do limite de 12 MB antes de tentar o envio.
+            if (JSON.stringify(outbound).length > 10.5 * 1024 * 1024) {
+              outbound = await compactCloudThumbnails(outbound, 760, 0.76, true);
+            }
             let response = await upload(outbound);
             if (response.status === 413) {
-              outbound = await compactCloudThumbnails(merged, 960, 0.79, true);
+              outbound = await compactCloudThumbnails(merged, 680, 0.72, true);
               response = await upload(outbound);
             }
             if (response.status === 413) {
-              outbound = await compactCloudThumbnails(merged, 800, 0.75, false);
+              outbound = await compactCloudThumbnails(merged, 560, 0.66, false);
               response = await upload(outbound);
             }
             if (response.status === 412 || response.status === 401) continue;
-            if (response.status === 413) throw new Error("Mesmo com as miniaturas otimizadas, os anexos excedem o limite da nuvem.");
+            if (response.status === 413) throw new Error("A nuvem chegou ao limite de 12 MB. Remova materiais antigos ou use um link (Drive) para áudios grandes.");
             if (!response.ok) throw new Error(`A nuvem recusou o envio (HTTP ${response.status}).`);
             saved = {videos:outbound,etag:response.headers.get("ETag")};
             break;
@@ -2068,6 +2403,18 @@
       }, []);
 
       useEffect(() => {
+        if (DEMO_MODE) {
+          (async () => {
+            let seed = null;
+            try { seed = JSON.parse(localStorage.getItem(DEMO_KEY) || "null"); } catch {}
+            if (!Array.isArray(seed) || !seed.length) seed = demoVideos();
+            setVideos(seed);
+            skipNextSaveRef.current = true;
+            setLoaded(true);
+            setCloudStatus("synced");
+          })();
+          return;
+        }
         let hasLocal = false;
         try {
           const saved = localStorage.getItem(STORAGE_KEY) ||
@@ -2108,6 +2455,11 @@
 
       useEffect(() => {
         if (!loaded) return;
+        if (DEMO_MODE) {
+          try { localStorage.setItem(DEMO_KEY, JSON.stringify(videos)); } catch {}
+          setCloudStatus("synced");
+          return;
+        }
         if (skipNextSaveRef.current) {
           skipNextSaveRef.current = false;
           if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current);
@@ -2123,7 +2475,7 @@
       }, [videos, loaded, saveToCloud]);
 
       useEffect(() => {
-        if (!loaded) return;
+        if (!loaded || DEMO_MODE) return;
         const refresh = () => {
           if (document.visibilityState === "hidden") return;
           if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current);
@@ -2434,11 +2786,79 @@
         }));
       }
 
+      function updateDelivery(id, item, changes, by) {
+        setVideos(prev => prev.map(video => {
+          if (video.id !== id) return video;
+          const old = video.deliveryReviews?.[item.id] || {};
+          const next = {...old, ...item, ...changes};
+          const events = [...(old.events || [])];
+          if (changes.status && changes.status !== old.status) {
+            events.push({status:changes.status, at:Date.now(), by:by || changes.completedBy || changes.approvedBy || "sistema"});
+          }
+          return {...video, deliveryReviews:{...video.deliveryReviews, [item.id]:{...next, events:events.slice(-20)}}};
+        }));
+      }
       function saveDelivery(id, item) {
         const previousItem = videosRef.current.find(video => video.id === id)?.deliveryReviews?.[item.id];
         if (item.status === "review" && !["review", "approved"].includes(previousItem?.status)) playSound("celebration");
+        updateDelivery(id, item, {
+          ...(item.status === "adjust" || item.status === "pending" ? {completedAt:null, completedBy:"", approvedAt:null, approvedBy:""} : {})
+        }, item.completedBy || item.approvedBy || "");
+      }
+      function deliverTask(id, item, by) {
+        updateDelivery(id, item, {status:"review", completedAt:Date.now(), completedBy:by, cancelledAt:null, approvedAt:null, approvedBy:""}, by);
+      }
+      function cancelTask(id, item, by) {
+        updateDelivery(id, item, {status:"pending", completedAt:null, completedBy:"", cancelledAt:Date.now(), cancelledBy:by, approvedAt:null, approvedBy:""}, by);
+      }
+      function approveTask(id, item, by) {
+        updateDelivery(id, item, {status:"approved", approvedAt:Date.now(), approvedBy:by}, by);
+      }
+      function adjustTask(id, item, by) {
+        updateDelivery(id, item, {status:"adjust", completedAt:null, completedBy:"", approvedAt:null, approvedBy:""}, by);
+      }
+      function reopenTask(id, item, by) {
+        const old = videosRef.current.find(video => video.id === id)?.deliveryReviews?.[item.id] || {};
+        updateDelivery(id, item, {status:"review", completedAt:old.completedAt || Date.now(), completedBy:old.completedBy || by, approvedAt:null, approvedBy:""}, by);
+      }
+
+      function addMaterial(id, material) {
+        setVideos(prev => prev.map(video => video.id === id && !video.posted
+          ? {...video, materials:[...(video.materials || []), {...material, id:material.id || crypto.randomUUID(), addedAt:material.addedAt || Date.now()}]}
+          : video));
+      }
+      function removeMaterial(id, materialId) {
+        playSound("delete");
         setVideos(prev => prev.map(video => video.id === id
-          ? {...video, deliveryReviews:{...video.deliveryReviews, [item.id]:{...video.deliveryReviews?.[item.id], ...item, ...(item.status === "adjust" || item.status === "pending" ? {completedAt:null, completedBy:""} : {})}}} : video));
+          ? {...video, materials:(video.materials || []).filter(material => material.id !== materialId)}
+          : video));
+      }
+      function uploadMaterials(id, meta, files) {
+        const list = [...files];
+        if (!list.length) return;
+        return stageUpload(id, async () => {
+          if (list.length > 6) throw new Error("Envie até 6 arquivos por vez.");
+          const prepared = [];
+          for (const file of list) {
+            if (meta.kind === "pdf") {
+              if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) throw new Error(`"${file.name}" não é um PDF.`);
+              if (file.size > 6 * 1024 * 1024) throw new Error(`"${file.name}" tem ${formatFileSize(file.size)}. O PDF pode ter até 6 MB.`);
+              if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error(`"${file.name}" não parece um PDF válido.`);
+            } else if (meta.kind === "audio") {
+              const isAudio = file.type.startsWith("audio/") || /\.(mp3|m4a|aac|ogg|opus|wav|webm)$/i.test(file.name);
+              if (!isAudio) throw new Error(`"${file.name}" não é um áudio.`);
+              if (file.size > 2.5 * 1024 * 1024) throw new Error(`"${file.name}" tem ${formatFileSize(file.size)}. Para áudios maiores, use "+ Link" (Drive ou WeTransfer).`);
+            } else {
+              throw new Error("Tipo de material inválido.");
+            }
+            prepared.push({
+              id: crypto.randomUUID(), taskId: meta.taskId, editor: meta.editor, kind: meta.kind,
+              name: file.name, size: file.size, data: await readFileAsDataUrl(file),
+              addedAt: Date.now(), addedBy: meta.by || ""
+            });
+          }
+          return video => ({...video, materials:[...(video.materials || []), ...prepared]});
+        }, meta.kind === "pdf" ? "pdf" : "audio");
       }
 
       function saveProductionSettings(id, changes) {
@@ -2471,7 +2891,7 @@
                   }`}
                 >
                   <span>🎬</span>
-                  <span>Em Produção</span>
+                  <span>Produção</span>
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
                       activeTab === "producao"
@@ -2483,8 +2903,8 @@
                   </span>
                 </button>
 
-                {[["quase", "Quase Relevantes", quaseCount], ["jota", "Linha de Produção Jota", jotaCount], ["editor", "Produção do Editor", editorPending]].map(([tab,label,count]) =>
-                  <button key={tab} type="button" className="jota-tab" aria-current={activeTab === tab ? "page" : undefined}
+                {[["quase", "Quase", quaseCount, "Quase Relevantes"], ["jota", "Jota", jotaCount, "Linha de Produção Jota"], ["editor", "Entregas", editorPending, "Produção do Editor"]].map(([tab,label,count,title]) =>
+                  <button key={tab} type="button" className="jota-tab" title={title} aria-current={activeTab === tab ? "page" : undefined}
                     onClick={() => {playSound("click"); setActiveTab(tab);}}><span>{label}</span><span className="panel-count">{count}</span></button>)}
 
                 <button
@@ -2519,27 +2939,28 @@
                 {/* Indicador de Nuvem / Sincronização PC & Celular */}
                 <button
                   type="button"
-                  onClick={() => { if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current); else syncFromCloud(); }}
+                  onClick={() => { if (DEMO_MODE) return; if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current); else syncFromCloud(); }}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-black transition border cursor-pointer hover:bg-[#141414] active:scale-95"
-                  data-sync={cloudStatus}
-                  title="Sincronização automática entre PC e celular. Clique para atualizar agora."
+                  data-sync={DEMO_MODE ? "demo" : cloudStatus}
+                  title={DEMO_MODE ? "Modo de teste: nada é enviado para a nuvem." : "Sincronização automática entre PC e celular. Clique para atualizar agora."}
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
+                      DEMO_MODE ? "bg-sky-400" :
                       cloudStatus === "saving" || cloudStatus === "syncing"
                         ? "bg-amber-400 animate-ping"
                         : cloudStatus === "synced" ? "bg-emerald-400" : "bg-amber-400"
                     }`}
                   ></span>
                   <span className="hidden sm:inline">
-                    {cloudStatus === "saving"
+                    {DEMO_MODE ? "Modo teste · sem nuvem" : cloudStatus === "saving"
                       ? "Salvando na Nuvem..."
                       : cloudStatus === "syncing"
                       ? "Sincronizando..."
                       : cloudStatus === "synced" ? "Nuvem sincronizada" : "Falha ao sincronizar • tentar agora"}
                   </span>
                   <span className="sm:hidden">
-                    {cloudStatus === "saving" ? "Salvando..." : cloudStatus === "syncing" ? "Sync..." : cloudStatus === "synced" ? "Nuvem OK" : "Falha no sync"}
+                    {DEMO_MODE ? "Teste" : cloudStatus === "saving" ? "Salvando..." : cloudStatus === "syncing" ? "Sync..." : cloudStatus === "synced" ? "Nuvem OK" : "Falha no sync"}
                   </span>
                   <span className="text-zinc-500 text-[10px]">🔄</span>
                 </button>
@@ -2563,7 +2984,17 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} onSave={saveDelivery} recordings={videos.filter(video => video.channel === "jota")} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
+            {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} recordings={videos.filter(video => video.channel === "jota")}
+              actions={{
+                deliver: deliverTask,
+                cancel: cancelTask,
+                approve: approveTask,
+                adjust: adjustTask,
+                reopen: reopenTask,
+                upload: (id, meta, files) => uploadMaterials(id, {...meta, by: meta.editor}, files),
+                addLink: addMaterial,
+                removeMaterial
+              }} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
               onSave={saveJotaMedia} onRecorded={(id,value)=>saveProductionSettings(id,{jotaRecorded:value})}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1><p>Meta semanal: 2 vídeos, um por apresentador · 18h45</p></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
