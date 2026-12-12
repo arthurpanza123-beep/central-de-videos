@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=19" />
+  <link rel="stylesheet" href="./studio.css?v=20" />
   <script src="./production-planning.js?v=3"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -568,11 +568,12 @@
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     // ?demo=1 abre um ambiente de teste isolado: não lê nem grava na nuvem.
-    // ?entregas=1 abre a área separada do editor (mobile).
+    // A área do editor fica em um site separado (panza-entregas).
     const QUERY = new URLSearchParams(location.search);
     const DEMO_MODE = QUERY.has("demo");
-    const EDITOR_PORTAL = QUERY.has("entregas");
-    const PORTAL_NAME = QUERY.get("nome") || "";
+    const EDITOR_SITE = ["127.0.0.1", "localhost"].includes(location.hostname)
+      ? "http://127.0.0.1:8898/"
+      : "https://arthurpanza123-beep.github.io/panza-entregas/";
     const DEMO_KEY = STORAGE_KEY + "_demo";
     const FRESH_DELIVERY_MS = 2 * 24 * 60 * 60 * 1000; // entrega fica verde por 2 dias
     const SESSION_KEY = STORAGE_KEY + "_editor_session";
@@ -1446,9 +1447,7 @@
     }
 
     function editorPortalUrl() {
-      const params = new URLSearchParams({entregas:"1"});
-      if (DEMO_MODE) params.set("demo","1");
-      return location.origin + location.pathname + "?" + params.toString();
+      return EDITOR_SITE;
     }
 
     function EditorName({name}) {
@@ -1944,36 +1943,10 @@
       })));
     }
 
-    const DELIVERY_LABELS = {pending:"Pendente", review:"Entregue", approved:"Conferido", adjust:"Ajuste pedido"};
-
-    function useEditorSession() {
-      const [session, setSession] = useState(() => {
-        try {
-          const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-          if (saved?.name && saved.expiresAt > Date.now() && planning.access?.[saved.name]) return saved;
-        } catch {}
-        return null;
-      });
-      useEffect(() => {
-        try {
-          if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-          else localStorage.removeItem(SESSION_KEY);
-        } catch {}
-      }, [session]);
-      function login(name, pin) {
-        const account = planning.access?.[name];
-        if (!account) throw new Error("Escolha seu nome na lista.");
-        if (String(pin || "").trim() !== account.pin) throw new Error("PIN incorreto. Confira com o Arthur.");
-        setSession({name, admin:!!account.admin, expiresAt:Date.now() + 30 * 86400000});
-      }
-      return {session, setSession, login};
-    }
+    const DELIVERY_LABELS = {pending:"Pendente", review:"Concluída", approved:"Conferida", adjust:"Ajuste pedido"};
 
     function EditorBoard({entries, now, actions}) {
       const [reading, setReading] = useState(null);
-      const [linkForm, setLinkForm] = useState(null);
-      const [linkValue, setLinkValue] = useState("");
-      const [linkLabel, setLinkLabel] = useState("");
       const [copied, setCopied] = useState(false);
       const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
       const today = localDateKey();
@@ -2010,29 +1983,12 @@
           window.prompt("Copie o link da área do editor:", editorUrl);
         }
       }
-      function toggleLink(video, item) {
-        const same = linkForm?.videoId === video.id && linkForm?.itemId === item.id;
-        setLinkForm(same ? null : {videoId:video.id,itemId:item.id,editor:item.editor});
-        setLinkValue("");
-        setLinkLabel("");
-      }
-      function submitLink(event, video, item) {
-        event.preventDefault();
-        const url = deliveryLink(linkValue.trim());
-        if (!url) { setLinkForm({...linkForm,error:"Use um link que comece com https://"}); return; }
-        actions.addLink(video.id, {taskId:item.id, editor:item.editor, kind:"link", name:linkLabel.trim() || "Link", url});
-        setLinkForm(null);
-        setLinkValue("");
-        setLinkLabel("");
-        playSound("success");
-      }
-
       return <section className="delivery-board">
         <header className="delivery-hero">
           <div>
             <p className="delivery-kicker">Painel do administrador</p>
             <h1>Entregas</h1>
-            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} para conferir</p>
+            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} concluídas para conferir</p>
             <p className="delivery-hint">Anexe o PDF da parte e o áudio de referência em cada tarefa. O editor vê só isso.</p>
           </div>
           <div className="delivery-session">
@@ -2072,7 +2028,7 @@
                   </p>
                   <div className="delivery-progress" aria-hidden="true"><span style={{width:pct + "%"}} /></div>
                   <div className="delivery-badges">
-                    <span>{done}/{allItems.length} entregues</span>
+                    <span>{done}/{allItems.length} concluídas</span>
                     {full && <span className="is-complete">Pronto</span>}
                     {half && <span className="is-half">Metade concluída</span>}
                   </div>
@@ -2099,11 +2055,11 @@
                     </p>}
 
                     <div className="delivery-task-actions">
-                      {!complete && <button type="button" className="deliver-button" onClick={() => {actions.deliver(video.id,item,"Admin"); playSound("celebration");}}>
-                        Marcar entregue
+                      {!complete && <button type="button" className="admin-mark" onClick={() => {actions.deliver(video.id,item,"Admin"); playSound("celebration");}}>
+                        marcar entrega no lugar do editor
                       </button>}
-                      {complete && <button type="button" className="deliver-button is-cancel" onClick={() => {actions.cancel(video.id,item,"Admin"); playSound("delete");}}>
-                        Cancelar entrega
+                      {complete && <button type="button" className="admin-mark is-cancel" onClick={() => {actions.cancel(video.id,item,"Admin"); playSound("delete");}}>
+                        desfazer entrega
                       </button>}
                       {item.status === "review" && <>
                         <button type="button" className="studio-upload" onClick={() => {actions.approve(video.id,item,"Admin"); playSound("success");}}>Conferir ✓</button>
@@ -2136,16 +2092,7 @@
                           actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"audio"}, files);
                         }} />
                       </label>
-                      <button type="button" className="material-upload" onClick={() => toggleLink(video,item)}>+ Link</button>
                     </div>
-
-                    {linkForm?.videoId === video.id && linkForm?.itemId === item.id && <form className="material-link" onSubmit={event => submitLink(event,video,item)}>
-                      <input type="url" required placeholder="https://drive.google.com/..." value={linkValue} onChange={event => setLinkValue(event.currentTarget.value)} />
-                      <input placeholder="Nome do material (opcional)" maxLength={80} value={linkLabel} onChange={event => setLinkLabel(event.currentTarget.value)} />
-                      <button type="submit" className="studio-primary">Salvar link</button>
-                      <button type="button" className="studio-upload" onClick={() => setLinkForm(null)}>Cancelar</button>
-                      {linkForm.error && <p role="alert">{linkForm.error}</p>}
-                    </form>}
                   </div>;
                 })}
               </div>
@@ -2153,212 +2100,6 @@
           })}
         </div>
       </section>;
-    }
-
-    function EditorPortal({entries, now, actions, cloudStatus}) {
-      const {session, setSession, login} = useEditorSession();
-      const [name, setName] = useState(() => planning.access?.[PORTAL_NAME] ? PORTAL_NAME : "");
-      const [pin, setPin] = useState("");
-      const [error, setError] = useState("");
-      const [reading, setReading] = useState(null);
-      const [playing, setPlaying] = useState(null);
-      const isAdmin = !!session?.admin;
-      const me = session && !session.admin ? session.name : "";
-      const accessNames = Object.entries(planning.access || {}).sort(([a,ea],[b,eb]) =>
-        Number(!!eb.admin) - Number(!!ea.admin) || a.localeCompare(b, "pt-BR")).map(([key]) => key);
-      const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
-      const today = localDateKey();
-      const grouped = new Map();
-      for (const {video,item,log} of entries) {
-        if (session && !isAdmin && item.editor !== session.name) continue;
-        const posting = parseDateKey(getVideoScheduledDate(video));
-        if (posting) posting.setDate(posting.getDate()-1);
-        const deadline = posting ? localDateKey(posting) : "";
-        if (!grouped.has(video.id)) grouped.set(video.id,{video,deadline,items:[]});
-        grouped.get(video.id).items.push({item,log});
-      }
-      const projects = session ? [...grouped.values()].map(project => ({
-        ...project,
-        items:project.items.filter(({item,log}) => {
-          if (project.video.posted) return false;
-          if (!deliveryIsComplete(item)) return true;
-          if (item.status === "review") return true;
-          return deliveryIsRecent(log,item,now);
-        })
-      })).filter(project => project.items.length)
-        .sort((a,b)=>(a.deadline || "9999").localeCompare(b.deadline || "9999")) : [];
-      const taskCount = projects.reduce((sum,project)=>sum+project.items.length,0);
-      const pendingCount = session ? entries.filter(({video,item}) => !video.posted && (isAdmin || item.editor === session.name) && !deliveryIsComplete(item)).length : 0;
-
-      function submitLogin(event) {
-        event.preventDefault();
-        try {
-          login(name, pin);
-          setError("");
-          setPin("");
-          playSound("success");
-        } catch (problem) {
-          setError(problem.message);
-          playSound("delete");
-        }
-      }
-      function syncLabel() {
-        if (DEMO_MODE) return "Modo teste";
-        if (cloudStatus === "saving") return "Salvando";
-        if (cloudStatus === "syncing") return "Atualizando";
-        if (cloudStatus === "offline") return "Sem conexão";
-        return "Sincronizado";
-      }
-
-      if (!session) {
-        return <div className="portal-shell">
-          <header className="portal-top">
-            <span className="portal-brand">PANZA <b>STUDIO</b></span>
-            <span className="portal-sync" data-state={DEMO_MODE ? "demo" : cloudStatus}><i aria-hidden="true"></i>{syncLabel()}</span>
-          </header>
-          <main className="portal-main portal-login-page">
-            <section className="portal-login-card">
-              <p className="portal-kicker">Central de Vídeos</p>
-              <h1>Entregas</h1>
-              <p className="portal-login-text">Escolha seu nome e digite o PIN para ver suas tarefas.</p>
-              <form onSubmit={submitLogin}>
-                <label>Quem é você?
-                  <select value={name} onChange={event => setName(event.currentTarget.value)}>
-                    <option value="">Escolha seu nome</option>
-                    {accessNames.map(editor => <option key={editor} value={editor}>{editor}{planning.access[editor].admin ? " · admin" : ""}</option>)}
-                  </select>
-                </label>
-                <label>PIN
-                  <input type="password" inputMode="numeric" autoComplete="current-password" maxLength={8} value={pin} onChange={event => setPin(event.currentTarget.value)} placeholder="••••" />
-                </label>
-                <button type="submit" className="portal-login-submit">Entrar</button>
-                {error && <p className="portal-error" role="alert">{error}</p>}
-                <small>{DEMO_MODE ? "Modo teste · PIN 1234 · admin 0000" : "Primeiro acesso? Peça o PIN ao Arthur."}</small>
-              </form>
-            </section>
-          </main>
-        </div>;
-      }
-
-      return <div className="portal-shell">
-        <header className="portal-top">
-          <span className="portal-brand">PANZA <b>STUDIO</b></span>
-          <div className="portal-top-actions">
-            <span className="portal-sync" data-state={DEMO_MODE ? "demo" : cloudStatus}><i aria-hidden="true"></i>{syncLabel()}</span>
-            <button type="button" className="portal-exit" onClick={() => setSession(null)}>Sair</button>
-          </div>
-        </header>
-        <main className="portal-main">
-          <header className="portal-hero">
-            <p className="portal-kicker">Central de Vídeos</p>
-            <h1>Suas entregas</h1>
-            <p className="portal-identity">{isAdmin ? "Administrador" : session.name} · {pendingCount} pendente(s)</p>
-            {isAdmin && <a className="portal-admin-link" href={location.pathname}>Voltar ao painel</a>}
-          </header>
-
-          <div className="portal-section-head">
-            <h2>{taskCount ? "Próximas entregas" : "Tudo em dia"}</h2>
-            <span>{taskCount} tarefa(s)</span>
-          </div>
-
-          {!projects.length && <p className="portal-empty">Nenhuma tarefa pendente agora. Quando o Arthur enviar um novo projeto, ele aparece aqui.</p>}
-
-          <div className="portal-cards">
-            {projects.map(({video,deadline,items}) => {
-              const allItems = grouped.get(video.id)?.items || items;
-              const done = allItems.filter(({item}) => deliveryIsComplete(item)).length;
-              const pct = allItems.length ? Math.round(done / allItems.length * 100) : 0;
-              const full = pct >= 100;
-              const half = pct >= 50 && !full;
-              const cover = projectCover(video);
-              const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
-              return <article className="portal-card" data-progress={full ? "full" : half ? "half" : "start"} key={video.id}>
-                <div className="portal-card-top">
-                  <div className="portal-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">▶</span>}</div>
-                  <div className="portal-card-title">
-                    <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
-                    <p>{items.map(({item}) => item.task).join(" · ")}</p>
-                    <span className={"portal-pct " + (full ? "full" : half ? "half" : "")}>{pct}%</span>
-                  </div>
-                </div>
-
-                <div className="portal-deadline">
-                  <div><span>Postagem prevista</span><strong>{shortDate(getVideoScheduledDate(video)) || "A definir"}</strong></div>
-                  <div><span>Entregar até</span><strong>{deadline ? shortDate(deadline) : "A definir"}</strong></div>
-                  {days != null && <b data-overdue={days < 0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? `Faltam ${days} dias` : `Em atraso há ${Math.abs(days)} dia(s)`}</b>}
-                </div>
-
-                {items.map(({item,log}) => {
-                  const complete = deliveryIsComplete(item);
-                  const fresh = deliveryIsFresh(log,item,now);
-                  const materials = materialsFor(video, item.id, item.editor);
-                  const pdf = [...materials].reverse().find(material => material.kind === "pdf");
-                  const audio = [...materials].reverse().find(material => material.kind === "audio");
-                  const audioLink = [...materials].reverse().find(material => material.kind === "link" &&
-                    (/áudio|audio|narra/i.test(material.name || "") || /\.(mp3|m4a|wav|ogg|opus)(\?|$)/i.test(material.url || "")));
-                  const extraLinks = materials.filter(material => material.kind === "link" && material !== audioLink);
-                  return <div className={"portal-task" + (fresh ? " is-fresh" : "")} key={item.id}>
-                    <div className="portal-task-head">
-                      <span><EditorName name={item.editor} /> · {item.task}{item.share != null && item.share < 100 ? ` · ${item.share}%` : ""}</span>
-                      <span className={"portal-status " + (complete ? (item.status === "approved" ? "approved" : "done") : "")}>
-                        {item.status === "approved" ? "Conferido" : complete ? "Entregue" : item.status === "adjust" ? "Ajuste pedido" : "A fazer"}
-                      </span>
-                    </div>
-                    {complete && <p className="portal-task-note">{log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${date.format(log.completedAt)}` : "Entrega registrada."}</p>}
-
-                    <div className="portal-assets">
-                      {audio ? (audio.data
-                        ? <button type="button" className="portal-asset" aria-pressed={playing === audio.id} onClick={() => setPlaying(playing === audio.id ? null : audio.id)}>
-                            <span className="portal-asset-icon">▶</span><span>Áudio</span>
-                          </button>
-                        : <a className="portal-asset" href={audio.url} target="_blank" rel="noreferrer">
-                            <span className="portal-asset-icon">▶</span><span>Áudio</span>
-                          </a>)
-                        : audioLink
-                          ? <a className="portal-asset" href={audioLink.url} target="_blank" rel="noreferrer">
-                              <span className="portal-asset-icon">▶</span><span>Áudio</span>
-                            </a>
-                          : <span className="portal-asset is-empty"><span className="portal-asset-icon">▶</span><span>Ainda não enviado</span></span>}
-                      {pdf ? (pdf.data
-                        ? <button type="button" className="portal-asset" onClick={() => setReading({videoId:video.id,material:pdf})}>
-                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
-                          </button>
-                        : <a className="portal-asset" href={pdf.url} target="_blank" rel="noreferrer">
-                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
-                          </a>)
-                        : <span className="portal-asset is-empty"><span className="portal-asset-icon">PDF</span><span>Ainda não enviado</span></span>}
-                    </div>
-                    {playing === audio?.id && audio?.data && <div className="portal-audio-row">
-                      <audio className="portal-audio" controls autoPlay src={audio.data} />
-                      <a href={audio.data} download={audio.name || "audio"}>Baixar</a>
-                    </div>}
-                    {extraLinks.length > 0 && <div className="portal-links">
-                      {extraLinks.map(material => <a key={material.id} href={material.url} target="_blank" rel="noreferrer">{material.name || "Material extra"}</a>)}
-                    </div>}
-
-                    {item.status === "approved"
-                      ? <button type="button" className="portal-deliver is-approved" disabled>Conferido ✓</button>
-                      : complete
-                        ? <button type="button" className="portal-deliver is-cancel" onClick={() => {actions.cancel(video.id,item,session.name); playSound("delete");}}>Cancelar entrega</button>
-                        : <button type="button" className="portal-deliver" onClick={() => {actions.deliver(video.id,item,session.name); playSound("celebration");}}>Entregue</button>}
-                  </div>;
-                })}
-              </article>;
-            })}
-          </div>
-        </main>
-
-        {reading && <div className="portal-reader" role="dialog" aria-modal="true">
-          <div className="portal-reader-head">
-            <span>{reading.material.name || "Roteiro"}</span>
-            <div className="portal-reader-actions">
-              <a href={reading.material.data} download={reading.material.name || "roteiro.pdf"}>Baixar PDF</a>
-              <button type="button" onClick={() => setReading(null)}>Fechar</button>
-            </div>
-          </div>
-          <iframe title={reading.material.name || "Roteiro"} src={reading.material.data + "#page=1&zoom=page-fit"} />
-        </div>}
-      </div>;
     }
 
     function App() {
@@ -2984,11 +2725,6 @@
         updateDelivery(id, item, {status:"review", completedAt:old.completedAt || Date.now(), completedBy:old.completedBy || by, approvedAt:null, approvedBy:""}, by);
       }
 
-      function addMaterial(id, material) {
-        setVideos(prev => prev.map(video => video.id === id && !video.posted
-          ? {...video, materials:[...(video.materials || []), {...material, id:material.id || crypto.randomUUID(), addedAt:material.addedAt || Date.now()}]}
-          : video));
-      }
       function removeMaterial(id, materialId) {
         if (!window.confirm("Remover este material? Ele também sai da nuvem.")) return;
         playSound("delete");
@@ -3045,13 +2781,8 @@
         adjust: adjustTask,
         reopen: reopenTask,
         upload: (id, meta, files) => uploadMaterials(id, {...meta, by: meta.editor}, files),
-        addLink: addMaterial,
         removeMaterial
       };
-
-      if (EDITOR_PORTAL) {
-        return <EditorPortal entries={editorEntries} now={queueTime} actions={deliveryActions} cloudStatus={cloudStatus} />;
-      }
 
       return (
         <div className="studio-shell min-h-screen flex flex-col">
@@ -3120,7 +2851,6 @@
 
               {/* Right: Novo Projeto */}
               <div className="flex items-center gap-2.5">
-                <a className="header-editor-link" href={editorPortalUrl()} target="_blank" rel="noopener noreferrer">Área do editor ↗</a>
                 {/* Indicador de Nuvem / Sincronização PC & Celular */}
                 <button
                   type="button"

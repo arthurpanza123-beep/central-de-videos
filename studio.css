@@ -731,3 +731,18 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 @media (max-width: 640px) { .header-editor-link { min-height:36px; } }
 
 .delivery-hint { margin:5px 0 0; color:#6b7899; font-size:11px; }
+
+/* Ação secundária do admin: marcar/desfazer entrega no lugar do editor */
+.admin-mark {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #7b86a0;
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.admin-mark:hover { color: #3f4f73; }
+.admin-mark.is-cancel { color: #a06a65; }
+.admin-mark.is-cancel:hover { color: #8a2d22; }

@@ -37,11 +37,11 @@
   // Troque os PINs aqui quando a equipe definir os definitivos.
   const access = {
     "Arthur": {pin:"0000", admin:true},
-    "Nando": {pin:"1234"},
-    "Duda": {pin:"1234"},
-    "Gabriel": {pin:"1234"},
-    "Renan": {pin:"1234"},
-    "Luiz": {pin:"1234"}
+    "Nando": {pin:"1001"},
+    "Duda": {pin:"1002"},
+    "Gabriel": {pin:"1003"},
+    "Luiz": {pin:"1004"},
+    "Renan": {pin:"1005"}
   };
 
   const dayNumber = key => Date.parse(key + "T12:00:00Z") / 86400000;
