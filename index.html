@@ -1937,7 +1937,7 @@
     function EditorBoard({entries, now, recordings, actions}) {
       const {session, setSession, login} = useEditorSession();
       const [loginOpen, setLoginOpen] = useState(false);
-      const [loginName, setLoginName] = useState("Duda");
+      const [loginName, setLoginName] = useState("");
       const [pin, setPin] = useState("");
       const [loginError, setLoginError] = useState("");
       const [filterEditor, setFilterEditor] = useState("");
@@ -2036,11 +2036,12 @@
             <button type="button" aria-label="Fechar" onClick={() => setLoginOpen(false)}>✕</button>
           </div>
           <label>Quem é você?<select value={loginName} onChange={event => setLoginName(event.currentTarget.value)}>
+            <option value="">Escolha seu nome</option>
             {accessNames.map(name => <option key={name} value={name}>{name}{planning.access[name].admin ? " · admin" : ""}</option>)}
           </select></label>
           <label>PIN<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={8} value={pin} onChange={event => setPin(event.currentTarget.value)} placeholder="••••" autoFocus /></label>
           <button type="submit" className="delivery-login-submit">Entrar</button>
-          {DEMO_MODE && <small>Modo teste · PIN 1234 · admin 0000</small>}
+          {DEMO_MODE ? <small>Modo teste · PIN 1234 · admin 0000</small> : <small>Primeiro acesso? Peça o PIN ao Arthur.</small>}
           {loginError && <p role="alert">{loginError}</p>}
         </form>}
 
