@@ -436,7 +436,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=20" />
+  <link rel="stylesheet" href="./studio.css?v=21" />
   <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1664,22 +1664,16 @@
           title:agendaTitle(video, definition?.title), rows:deliveryRows(video)};
       }).sort((a,b) => (a.date || "9999").localeCompare(b.date || "9999"));
       const scheduled = records.filter(record => record.publishWeek === week);
-      const stock = planning.backlog.map(item => ({item, existing:records.find(record =>
-        record.video.channel !== "quase" && (record.video.planKey === item.key || record.video.titles?.some(title => title?.trim().toLocaleLowerCase("pt-BR") === item.title.toLocaleLowerCase("pt-BR"))))}));
-      const availableStock = stock.filter(({existing}) => !existing).length;
       const production = records.filter(record => record.productionWeek === week);
       const ahead = production.filter(record => record.publishWeek > week && !record.video.posted);
       const drafts = production.filter(record => !record.date);
       const upcoming = records.filter(record => week === "2026-12-14" && ["pizza","juninho-neymar"].includes(record.video.planKey) && record.productionWeek > week && !record.video.posted);
-      const quaseScheduled = scheduled.filter(record => record.video.channel === "quase");
       const mainScheduled = scheduled.filter(record => record.video.channel !== "quase");
       const counts = planning.counts(mainScheduled.map(record => record.video));
       const openSlot = !isQuase && week === planning.pending.week && counts.panza < planning.goals.panza &&
         !records.some(record => record.video.planKey === planning.pending.key && (!record.date || record.publishWeek === week));
       const pending = {...planning.pending, rows:planning.profileRows(planning.profiles[planning.pending.profile]), pending:true};
       const workload = openSlot ? [...production,pending] : production;
-      const {extra, fourth} = isQuase ? {extra:0, fourth:""} : publicationCadence(videos.filter(video => video.channel !== "quase"),days);
-      const fourthLabel = parseDateKey(fourth)?.toLocaleDateString("pt-BR",{weekday:"long", day:"2-digit", month:"2-digit"});
       function changeWeek(nextWeekKey) {
         if (nextWeekKey === week) return;
         setWeek(nextWeekKey);
@@ -1690,12 +1684,6 @@
             <div>
               <p className="studio-kicker"><span aria-hidden="true"></span> {range}</p>
               <h1 id="weekly-title">Agenda da semana</h1>
-              <div className="weekly-targets">
-                {!isQuase && <><span>Documentários PANZA <b>{counts.panza}/{planning.goals.panza}</b></span>
-                <span>Collabs FALSO 9 <b>{counts.falso9}/{planning.goals.falso9}</b></span>
-                <span>Total PANZA/FALSO 9 <b>{counts.total}/{planning.goals.total}</b></span></>}
-                {isQuase ? <span>{formatWeekCount(quaseScheduled.map(record => record.video), "quase")}</span> : <span>Quase Relevantes <b>{quaseScheduled.length}/2</b></span>}
-              </div>
             </div>
             <div className="weekly-controls">
               <div className="weekly-switch" role="group" aria-label="Semana da agenda">
@@ -1712,9 +1700,6 @@
             </div>
           </div>
           <div className="weekly-body" role="region" aria-label="Projetos e entregas da semana" tabIndex={0}>
-          <p className="weekly-context">{isQuase ? "Publicações às 18h45 · Um vídeo por apresentador" : `Publicações às ${planning.postingTime} · Pelo menos 4 por semana e ${planning.goals.fourWeeks} a cada quatro semanas`}
-            {extra > 0 && <span> · {extra === 1 ? "1 publicação adicional pendente para bater a meta" : `${extra} publicações adicionais pendentes para bater a meta`}</span>}</p>
-          {fourthLabel && <p className="weekly-context weekly-fourth">Sugestão para o 4º vídeo · {fourthLabel} às {planning.postingTime}</p>}
           <div className="weekly-grid">
             {scheduled.map(project => {
               const {video} = project;
@@ -1753,17 +1738,7 @@
           {drafts.length > 0 && <ProductionList title="Em produção · publicação a definir" records={drafts} />}
           {workload.some(project => project.rows.length > 0) && <CapacityPlanner key={week} week={week} projects={workload} />}
           </div>
-          {!isQuase && <><details className="production-ahead">
-            <summary>Estoque de collabs FALSO 9 · {availableStock} para programar</summary>
-            {stock.map(({item,existing}) => {
-              return <div key={item.key}><strong>{item.title}</strong>
-                <span><EditorName name="Gabriel" /> · Edição 100% / <EditorName name="Luiz" /> · Intro</span>
-                {existing ? <span>{existing.video.posted ? "Postado" : existing.date ? `Programado em ${shortDate(existing.date)}` : "Em produção"}</span> :
-                  <button type="button" className="studio-upload" onClick={() => onPlan(item,week)}>Programar {item.title}</button>}
-              </div>;
-            })}
-          </details>
-          <FinancialPlanner /></>}
+          {!isQuase && <FinancialPlanner />}
         </section>
       );
     }
@@ -1775,7 +1750,6 @@
       const stages = [["jotaOff", "jotaOffDone", "Narração off", "jotaOffPdf"], ["jotaCamera", "jotaCameraDone", "Narração em câmera", "jotaCameraPdf"]];
       const getPdf = (video, slot) => video[slot] || (slot === "jotaOffPdf" ? video.scriptPdf : null);
       const remaining = videos.filter(video => !projects.some(project => project.id === video.jotaProjectId && project.posted));
-      const missingTotal = remaining.reduce((sum,video) => sum + stages.filter(([, , , slot]) => !getPdf(video,slot)?.data).length, 0);
       function countdown(value) {
         if (!parseDateKey(value)) return "";
         const delta = (Date.parse(value) - Date.parse(localDateKey())) / 86400000;
@@ -1792,7 +1766,7 @@
       const entries = [...videos].sort((a, b) => (a.recordBy || "9999").localeCompare(b.recordBy || "9999"));
       return <section className="jota-board">
         <div className="jota-hero">
-          <div><h1>Linha de Produção Jota</h1><p>{missingTotal === 1 ? "1 roteiro faltando" : missingTotal + " roteiros faltando"} · {remaining.filter(video => !video.jotaDeliveredAt).length} entregas pendentes</p></div>
+          <div><h1>Produção Jota</h1><p>{remaining.length} {remaining.length === 1 ? "gravação" : "gravações"}</p></div>
         </div>
         {!entries.length && <p className="jota-card" role="status">{loaded ? "Nenhuma gravação cadastrada." : "Carregando gravações…"}</p>}
         {entries.map(video => {
@@ -1810,11 +1784,10 @@
               const pdf = getPdf(video, slot);
               const open = reading?.id === video.id && reading.slot === slot;
               return <div key={key} className="jota-stage"><h3>{label}</h3>{video[key] && <p>{video[key]}</p>}
-                <div className="jota-actions">{pdfControl(video, slot, label, pdf)}
-                  {pdf?.data && <><button type="button" className="studio-upload" aria-expanded={open} onClick={() => setReading(open ? null : {id:video.id, slot})}>{open ? "Fechar roteiro" : "Ver roteiro"}</button>
-                    <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:pdf})}>Baixar PDF</button></>}
+                <div className="jota-actions">{pdfControl(video, slot, "", pdf)}
+                  {pdf?.data && <><button type="button" className="studio-upload" aria-expanded={open} onClick={() => setReading(open ? null : {id:video.id, slot})}>{open ? "Fechar" : "Ver roteiro"}</button>
+                    <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:pdf})}>Baixar</button></>}
                 </div>
-                {pdf?.name && <small className="jota-file-name">{pdf.name}</small>}
               </div>;
             })}</div>
             {reading?.id === video.id && getPdf(video, reading.slot)?.data && <div className="script-reader"><iframe title={getPdf(video, reading.slot).name || "Roteiro em PDF"} src={getPdf(video, reading.slot).data + "#page=1&zoom=page-fit"} /></div>}
@@ -1904,7 +1877,6 @@
             <p className="delivery-kicker">Painel do administrador</p>
             <h1>Entregas</h1>
             <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} {reviewCount === 1 ? "concluída" : "concluídas"}</p>
-            <p className="delivery-hint">Anexe o PDF da parte e o áudio de referência em cada tarefa. O editor vê só isso.</p>
           </div>
           <div className="delivery-session">
             <a className="delivery-login-open" href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
@@ -1942,11 +1914,10 @@
                     {days != null && <b data-overdue={days < 0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? `Faltam ${days} dias` : `Em atraso há ${Math.abs(days)} dia(s)`}</b>}
                   </p>
                   <div className="delivery-progress" aria-hidden="true"><span style={{width:pct + "%"}} /></div>
-                  <div className="delivery-badges">
-                    <span>{done}/{allItems.length} concluídas</span>
+                  {(full || half) && <div className="delivery-badges">
                     {full && <span className="is-complete">Pronto</span>}
                     {half && <span className="is-half">Metade concluída</span>}
-                  </div>
+                  </div>}
                 </div>
               </div>
 
@@ -1979,14 +1950,14 @@
                         {material.kind === "link" && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
                         <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
                       </div>)}
-                      <label className="material-upload">+ Roteiro da parte
+                      <label className="material-upload" title="Roteiro da parte">+ PDF
                         <input type="file" accept="application/pdf,.pdf" multiple onChange={event => {
                           const files = [...event.currentTarget.files];
                           event.currentTarget.value = "";
                           actions.upload(video.id, {taskId:item.id, editor:item.editor, kind:"pdf"}, files);
                         }} />
                       </label>
-                      <label className="material-upload">+ Áudio de referência
+                      <label className="material-upload" title="Áudio de referência">+ Áudio
                         <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav" multiple onChange={event => {
                           const files = [...event.currentTarget.files];
                           event.currentTarget.value = "";
@@ -2761,7 +2732,7 @@
             {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} actions={deliveryActions} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
               onSave={saveJotaMedia} onRecorded={(id,value)=>saveProductionSettings(id,{jotaRecorded:value})}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
-            {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1><p>Meta semanal: 2 vídeos, um por apresentador · 18h45</p></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
+            {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
               {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
                 aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}<span className="panel-count">{view === "producao" ? activeVideos.length : postedVideos.length}</span></button>)}
             </nav></div>}

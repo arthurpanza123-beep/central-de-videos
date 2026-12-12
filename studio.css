@@ -474,7 +474,7 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .delivery-legacy { display:flex; flex-wrap:wrap; gap:6px; }
 .delivery-tasks { display:grid; gap:8px; }
 .delivery-task {
-  display:grid; gap:7px; padding:11px 12px; border:1px solid #e3e8f3; border-radius:12px;
+  display:grid; gap:6px; padding:9px 10px; border:1px solid #e3e8f3; border-radius:11px;
   background:#fbfcff; transition:border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
 .delivery-task.is-complete { border-color:#d1ebdc; background:#f5fbf7; }
@@ -514,11 +514,11 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .material-remove { color:#a3abbb !important; font-size:16px !important; line-height:1; text-decoration:none !important; }
 .material-remove:hover { color:#b42318 !important; }
 .material-upload {
-  display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:5px 9px;
-  border:1px dashed #b9c6e4; border-radius:8px; background:#f5f8ff; color:#394dad;
-  font-size:11px; font-weight:800; cursor:pointer;
+  display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:4px 8px;
+  border:1px solid #d7e0f2; border-radius:7px; background:#fff; color:#4054b8;
+  font-size:10px; font-weight:700; cursor:pointer;
 }
-.material-upload:hover { background:#eaf0ff; border-color:#8fa3d8; }
+.material-upload:hover { background:#f3f6ff; border-color:#b9c6e4; }
 .material-upload input { display:none; }
 .material-link {
   display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto auto; gap:6px; align-items:center;
@@ -746,3 +746,9 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .admin-mark:hover { color: #3f4f73; }
 .admin-mark.is-cancel { color: #a06a65; }
 .admin-mark.is-cancel:hover { color: #8a2d22; }
+
+/* Jota e Quase: cabeçalho e cards mais compactos */
+.jota-hero { padding:18px 20px; }
+.jota-hero h1 { font-size:clamp(24px,3vw,32px); letter-spacing:-.04em; }
+.jota-card { padding:16px; }
+.jota-stage { padding:12px; }
