@@ -478,6 +478,26 @@
     .jota-card input[type="checkbox"] { accent-color: var(--studio-blue); }
     .jota-card .script-reader { grid-column: auto; grid-row: auto; }
     .jota-card[id] { scroll-margin-top: 100px; }
+    @media (max-width: 640px) {
+      .studio-header > div > .studio-nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+      .studio-header .studio-nav > button { min-height: 44px; justify-content: center; padding-inline: 6px; white-space: normal; }
+      .studio-header > div > div > button, .jota-actions > :is(button,a,label), .jota-stage .studio-upload { min-height: 44px; }
+      .jota-actions > :is(a,label), .jota-stage .studio-upload { display: inline-flex; align-items: center; }
+      .jota-actions > label { gap: 5px; }
+      .jota-board .jota-project { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      .jota-project > :first-child { width: 100%; max-width: 360px; }
+      .jota-project > .studio-upload { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+      .jota-board .jota-dates { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 10px; }
+      .jota-form :is(input,textarea), .monthly-finance form input { font-size: 16px; }
+      .jota-card .script-reader, .jota-card .script-reader iframe { min-height: 62dvh; height: 62dvh; }
+      .studio-shell .weekly-grid:not(.weekly-editors) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .studio-shell .weekly-card { padding: 10px; overflow-wrap: anywhere; }
+      .studio-shell .weekly-switch button { min-height: 44px; white-space: normal; }
+    }
+    @media (max-width: 360px) {
+      .studio-shell .weekly-grid:not(.weekly-editors) { grid-template-columns: 1fr; }
+    }
+
     .jota-actions .script-download { border-radius: 8px; padding: 7px 12px; font-size: .78rem; font-weight: 700; overflow-wrap: anywhere; }
     @media (max-width: 560px) { .jota-grid { grid-template-columns: 1fr; } }
   </style>
