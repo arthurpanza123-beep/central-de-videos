@@ -75,7 +75,12 @@ body, #root > .studio-shell, .studio-main {
 .editor-name.sand { color:#78530a; }
 .weekly-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .weekly-jump input { background:#eef1fb; color:var(--studio-ink); border:1px solid #d7dcf0; border-radius:10px; padding:7px 9px; font-size:12px; }
-.weekly-date { margin-top:4px; color:#33479f; font-size:12px; font-weight:700; }
+.weekly-date {
+  display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:3px 8px;
+  border:1px solid #d5def7; border-radius:7px; background:#eef3ff; color:#263c92;
+  font-size:11px; font-weight:900; letter-spacing:.03em; text-transform:uppercase;
+}
+.weekly-date span { color:#5b6b8e; font-size:10px; font-weight:700; letter-spacing:0; text-transform:none; }
 .weekly-posted { color:#246446; font-size:12px; font-weight:800; margin-top:3px; }
 .weekly-switch {
   display:flex; flex-wrap:wrap; max-width:100%; gap:3px; border:1px solid #d7dcf0; border-radius:12px; background:#e5e9fb; padding:4px;

@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=23" />
+  <link rel="stylesheet" href="./studio.css?v=24" />
   <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1732,7 +1732,8 @@
               const {video} = project;
               const thumb = projectCover(video);
               const date = parseDateKey(project.date);
-              const dateLabel = date.toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"}) + " · " + (video.scheduledTime || planning.postingTime);
+              const weekdayName = date ? (WEEKDAYS.find(day => day.day === date.getDay())?.name || "").toUpperCase() : "";
+              const dateLabel = date ? shortDate(project.date) : "";
               const cover = thumb ? <img src={thumb} alt="" /> : <span aria-hidden="true">{project.initials || "▶"}</span>;
               const tone = project.tone || (planning.kindFor(video) === "falso9" ? "mint" : "blue");
               return (
@@ -1741,12 +1742,11 @@
                   ? <a className={"weekly-cover " + tone} href={"#project-" + video.id} onClick={event => { event.preventDefault(); onOpenProject(video); }} aria-label={"Ir ao projeto " + project.title}>{cover}</a>
                   : <div className={"weekly-cover " + tone}>{cover}</div>}
                 <h2>{project.title}</h2>
-                <p className="weekly-date">{dateLabel}</p>
+                {date && <p className="weekly-date"><strong>{weekdayName}</strong><span>{dateLabel}</span></p>}
                 <p className="editor-load">{video.channel === "quase" ? ["Quase Relevantes", video.presenter].filter(Boolean).join(" · ") : planning.kindFor(video) === "falso9" ? "FALSO 9" : "PANZA"}</p>
                 {project.productionWeek && project.productionWeek !== week && <p className="editor-load">Produção na semana de {shortDate(project.productionWeek)}</p>}
                 {project.note && <p className="editor-load">{project.note}</p>}
-                {video?.posted ? <p className="weekly-posted">✓ Postado</p> :
-                  date && <p className="weekly-date">Agendado</p>}
+                {video?.posted && <p className="weekly-posted">✓ Postado</p>}
                 <AssignmentSummary rows={project.rows} />
               </article>
               );
