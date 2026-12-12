@@ -468,6 +468,9 @@
     .jota-recording .jota-countdown:not([data-overdue="true"]) { color:#226549; }
     .editor-project { border-top:3px solid #43856c; }
     .studio-shell .weekly-body { block-size:auto; max-height:none; overflow:visible; scrollbar-gutter:auto; }
+    .monthly-finance > .monthly-finance-grid { align-items:start; }
+    .monthly-finance-details .finance-close-label, .monthly-finance-details[open] .finance-open-label { display:none; }
+    .monthly-finance-details[open] .finance-close-label { display:inline; }
     .monthly-finance-details > summary { cursor:pointer; color:var(--studio-blue); font-weight:750; padding:8px 0; }
     .finance-chart { display:grid; gap:9px; margin:8px 0 14px; }
     .finance-chart dt { display:flex; justify-content:space-between; gap:8px; }
@@ -1380,59 +1383,30 @@
       const expenses = [["nando", "Nando"], ["duda", "Duda"], ["gabriel", "Gabriel"], ["renan", "Renan"], ["luiz", "Luís · intro"], ["otherExpenses", "Outros gastos"]];
       const currency = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
-      const [months, setMonths] = useState(() => {
+      const [months] = useState(() => {
         try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
         catch { return {}; }
       });
-      const [editing, setEditing] = useState(null);
-      const [error, setError] = useState("");
       const rows = Object.entries({"2026-11":null,"2026-12":null,...months}).sort(([a], [b]) => b.localeCompare(a));
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
-      function open(month = localDateKey().slice(0, 7)) {
-        setError("");
-        setEditing({month, values:months[month] || {}});
-      }
-      function save(event) {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const values = Object.fromEntries([...income, ...expenses].map(([name]) => [name, Math.round(Number(form.get(name)) * 100)]));
-        const next = {...months, [editing.month]:values};
-        try { localStorage.setItem(storageKey, JSON.stringify(next)); }
-        catch { setError("O navegador não conseguiu salvar este mês."); return; }
-        setMonths(next);
-        setEditing(null);
-      }
-      const groups = [["Receitas", income], ["Despesas", expenses]];
+      const groups = [["Origem das receitas", income], ["Quem recebeu", expenses]];
       return <section className="capacity-planner financial-planner monthly-finance" aria-labelledby="monthly-finance-title">
         <div className="monthly-finance-head">
           <div><h2 id="monthly-finance-title">Financeiro mensal</h2><p>Registros guardados neste navegador.</p></div>
-          {!editing && <button type="button" className="studio-upload" onClick={() => open()}>Registrar mês</button>}
         </div>
-        {editing && <form key={editing.month} onSubmit={save}>
-          <label>Mês<input type="month" required value={editing.month} onChange={event => {
-            if (event.currentTarget.value) open(event.currentTarget.value);
-          }} /></label>
-          {groups.map(([label, entries]) => <fieldset key={label}><legend>{label}</legend><div className="capacity-fields">
-            {entries.map(([name, field]) => <label key={name}>{field}<input name={name} type="number" min="0" step="0.01" defaultValue={editing.values[name] == null ? "" : editing.values[name] / 100} /></label>)}
-          </div></fieldset>)}
-          {error && <p role="alert">{error}</p>}
-          <div className="monthly-finance-head"><button className="studio-upload" type="submit">Salvar mês</button><button className="studio-upload" type="button" onClick={() => setEditing(null)}>Cancelar</button></div>
-        </form>}
-        {!rows.length && !editing && <p>Nenhum mês registrado.</p>}
         <div className="monthly-finance-grid">
           {rows.map(([month, values]) => {
             const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
             const scale = Math.max(received, spent, Math.abs(net), 1);
             return <article key={month} className="monthly-finance-card">
               <div className="monthly-finance-head"><h3>{monthName.format(new Date(month + "-01T12:00:00Z"))}{month === "2026-12" && <span className="panel-count">Em curso</span>}</h3>
-                {!editing && <button className="studio-upload" type="button" onClick={() => open(month)}>Editar mês</button>}
               </div>
               {values ? <><dl className="finance-results">
                 <div><dt>Receitas</dt><dd>{money(received)}</dd></div><div><dt>Despesas</dt><dd>{money(spent)}</dd></div>
                 <div><dt>Saldo do mês</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
               </dl>
-              <details className="monthly-finance-details"><summary>Abrir detalhes e gráfico</summary>
+              <details className="monthly-finance-details"><summary><span className="finance-open-label">Abrir detalhes e gráfico</span><span className="finance-close-label">Fechar detalhes</span></summary>
               <dl className="finance-chart" aria-label="Comparativo do mês">{[["Receitas",received],["Despesas",spent],["Saldo",net]].map(([label,value]) => <div key={label} data-kind={label} data-negative={value < 0}><dt>{label}<strong>{money(value)}</strong></dt><dd aria-hidden="true"><span style={{width:(Math.abs(value) / scale * 100) + "%"}} /></dd></div>)}</dl>
               <div className="monthly-finance-grid">{groups.map(([label, entries]) => <div key={label}><h4>{label}</h4><dl className="monthly-finance-lines">
                 {entries.filter(([name]) => values[name] > 0).map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
@@ -1874,7 +1848,7 @@
           return <article className="jota-card editor-project" key={video.id}>
             {cover && <img className="editor-card-cover" src={cover} alt="" />}
             <div className="jota-card-head"><h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2></div>
-            <div className="jota-deadline"><div><span>Prazo de entrega</span><strong>{deadline ? parseDateKey(deadline).toLocaleDateString("pt-BR") : "A definir"}</strong></div>
+            <div className="jota-deadline"><div><span>Postagem prevista</span><strong>{shortDate(getVideoScheduledDate(video)) || "A definir"}</strong><small>{deadline ? "Entregar até " + shortDate(deadline) : "Entrega a definir"}</small></div>
               {deadline && (()=>{ const days = (Date.parse(deadline)-Date.parse(today))/86400000; return <b data-overdue={days<0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? "Faltam " + days + " dias" : "Em atraso há " + Math.abs(days) + (days === -1 ? " dia" : " dias")}</b>; })()}</div>
             <div className="editor-assets">{pdfs.map(([label,file],index)=><button type="button" className="studio-upload" key={index} onClick={()=>setReading(reading?.file===file ? null : {id:video.id,file})}>{label} · PDF</button>)}
               {audio.map(url=><a className="studio-upload" key={url} href={url} target="_blank" rel="noreferrer">Abrir áudio</a>)}
