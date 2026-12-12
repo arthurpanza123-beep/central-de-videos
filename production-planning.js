@@ -33,16 +33,6 @@
     ["nando", "Nando por semana"], ["duda", "Duda por semana"],
     ["gabriel", "Gabriel por semana"], ["renan", "Renan por semana"], ["luiz", "Luiz por semana"]
   ];
-  // Acesso da área de entregas. "Arthur" é o administrador (vê tudo e confere).
-  // Troque os PINs aqui quando a equipe definir os definitivos.
-  const access = {
-    "Arthur": {pin:"0000", admin:true},
-    "Nando": {pin:"1001"},
-    "Duda": {pin:"1002"},
-    "Gabriel": {pin:"1003"},
-    "Luiz": {pin:"1004"},
-    "Renan": {pin:"1005"}
-  };
 
   const dayNumber = key => Date.parse(key + "T12:00:00Z") / 86400000;
 
@@ -142,6 +132,6 @@
   }
 
   globalThis.ProductionPlanning = {postingTime, goals, team, profiles, projects, backlog, pending, projectByKey,
-    currencies, access, profileFor, kindFor, profileRows, historicalRows, deliveryRows, roleFor, editionShare, assignmentIssue, counts,
+    currencies, profileFor, kindFor, profileRows, historicalRows, deliveryRows, roleFor, editionShare, assignmentIssue, counts,
     alternatingDays, fourthPostingDay, finance};
 })();
