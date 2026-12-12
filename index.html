@@ -1393,11 +1393,11 @@
       if (item?.status === "adjust") return "Ajuste pedido";
       if (item?.status === "pending") return "Pendente";
       const at = log?.completedAt || item?.completedAt;
-      if (!at) return "Entregue";
+      if (!at) return "Concluída";
       const days = Math.floor((now - at) / 86400000);
-      if (days <= 0) return "Entregue hoje";
-      if (days === 1) return "Entregue ontem";
-      return `Entregue há ${days} dias`;
+      if (days <= 0) return "Concluída hoje";
+      if (days === 1) return "Concluída ontem";
+      return `Concluída há ${days} dias`;
     }
     function materialsFor(video, taskId, editor) {
       return (video?.materials || []).filter(material =>
@@ -1988,7 +1988,7 @@
           <div>
             <p className="delivery-kicker">Painel do administrador</p>
             <h1>Entregas</h1>
-            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} concluídas para conferir</p>
+            <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} {reviewCount === 1 ? "concluída" : "concluídas"} para conferir</p>
             <p className="delivery-hint">Anexe o PDF da parte e o áudio de referência em cada tarefa. O editor vê só isso.</p>
           </div>
           <div className="delivery-session">
