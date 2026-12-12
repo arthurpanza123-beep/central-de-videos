@@ -15,7 +15,7 @@
     "falso-9": {label:"FALSO 9", kind:"falso9", editor:"Gabriel", intro:"Luiz", narration:"10 a 13 min"}
   };
   const projects = [
-    {key:"especial-banheiristas", week:"2026-12-14", title:"Especial Banheiristas — 10 Milhões", initials:"10", tone:"mint"},
+    {key:"especial-banheiristas", week:"2026-12-14", title:"Especial Banheiristas — 10 Milhões", initials:"10", tone:"mint", deliveryDate:"2026-12-14"},
     {key:"vozinha", week:"2026-12-14", title:"Reversão vs Vozinha", initials:"VO", tone:"lilac", profile:"panza-03"},
     {key:"nivel-profissional", week:"2026-12-14", title:"Banheiristas — Nível Profissional", initials:"NP", tone:"blue", profile:"panza-02", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
     {key:"collab-falso-9", week:"2026-12-14", title:"Caio vs Vitor — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
@@ -36,8 +36,17 @@
 
   const dayNumber = key => Date.parse(key + "T12:00:00Z") / 86400000;
 
+  function templateFor(video) {
+    const direct = projectByKey.get(video?.planKey);
+    if (direct) return direct;
+    const titles = (video?.titles || []).map(title => (title || "").trim().toLowerCase()).filter(Boolean);
+    return [...projects, ...backlog, pending].find(project =>
+      titles.includes((project.title || "").trim().toLowerCase()));
+  }
+
   function profileFor(video) {
-    return profiles[video?.productionProfile || projectByKey.get(video?.planKey)?.profile];
+    const template = templateFor(video);
+    return profiles[video?.productionProfile || template?.profile];
   }
 
   function kindFor(video) {
@@ -53,16 +62,27 @@
     ];
   }
 
+  // Especial Banheiristas — 10 Milhões: edição dividida entre Nando, Duda e Gabriel.
+  const specialRows = [
+    {id:"Edição do especial:Nando", task:"Edição do especial", editor:"Nando", role:"edition", share:33, status:"pending", standard:true},
+    {id:"Edição do especial:Duda", task:"Edição do especial", editor:"Duda", role:"edition", share:33, status:"pending", standard:true},
+    {id:"Edição do especial:Gabriel", task:"Edição do especial", editor:"Gabriel", role:"edition", share:34, status:"pending", standard:true}
+  ];
+  function standardRows(video) {
+    if (video?.planKey === "especial-banheiristas") return specialRows;
+    return profileRows(profileFor(video));
+  }
+
   function historicalRows(video) {
     const previous = projectByKey.get(video.planKey)?.previous || [];
-    const current = new Set(profileRows(profileFor(video)).map(item => item.id));
+    const current = new Set(standardRows(video).map(item => item.id));
     return Object.values(video.deliveryReviews || {}).filter(item =>
       previous.includes(item.id) || formerEditor(item.editor) || item.archived || (item.standard && !current.has(item.id)));
   }
 
   function deliveryRows(video) {
     const historical = new Set(historicalRows(video).map(item => item.id));
-    const rows = new Map(profileRows(profileFor(video)).map(item => [item.id,item]));
+    const rows = new Map(standardRows(video).map(item => [item.id,item]));
     Object.values(video.deliveryReviews || {}).forEach(item => {
       if (!historical.has(item.id)) rows.set(item.id, {...rows.get(item.id), ...item});
     });

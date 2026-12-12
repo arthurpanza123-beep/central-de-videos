@@ -437,7 +437,7 @@
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
   <link rel="stylesheet" href="./studio.css?v=20" />
-  <script src="./production-planning.js?v=4"></script>
+  <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
     .monthly-finance h2 { font-size: 1.15rem; font-weight: 800; }
@@ -1866,8 +1866,10 @@
       const grouped = new Map();
       for (const {video,item,log} of entries) {
         const posting = parseDateKey(getVideoScheduledDate(video));
+        const project = planning.projectByKey.get(video.planKey);
+        const explicitDeadline = video.deliveryDeadline || project?.deliveryDate || "";
         if (posting) posting.setDate(posting.getDate()-1);
-        const deadline = posting ? localDateKey(posting) : "";
+        const deadline = explicitDeadline || (posting ? localDateKey(posting) : "");
         if (!grouped.has(video.id)) grouped.set(video.id,{video,deadline,items:[]});
         grouped.get(video.id).items.push({item,log});
       }
