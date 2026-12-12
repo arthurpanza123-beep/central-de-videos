@@ -856,7 +856,7 @@
     function scheduleVideo(items, selected, dateStr) {
       const date = parseDateKey(dateStr);
       if (!date || dateStr < localDateKey()) throw new Error("Escolha uma data a partir de hoje.");
-      if (items.some(item => item.id !== selected.id && getVideoScheduledDate(item) === dateStr)) {
+      if (items.some(item => (item.channel || "main") === (selected.channel || "main") && item.id !== selected.id && getVideoScheduledDate(item) === dateStr)) {
         throw new Error("Este dia já tem vídeo. Escolha outro.");
       }
       const updated = withScheduledDate(selected, dateStr);
@@ -1598,9 +1598,69 @@
       );
     }
 
+    function JotaBoard({videos, loaded, onSave, onToggle, pdfControl, downloadScript, uploadNotes, cloudStatus}) {
+      const [editing, setEditing] = useState(null);
+      const [error, setError] = useState("");
+      const stages = [["jotaOff", "jotaOffDone", "OFF · narração"], ["jotaCamera", "jotaCameraDone", "Em câmera"]];
+      const dateLabel = value => parseDateKey(value)?.toLocaleDateString("pt-BR") || "A definir";
+      const entries = [...videos].sort((a, b) => (a.recordBy || "9999").localeCompare(b.recordBy || "9999"));
+      const start = video => { setEditing(video); setError(""); };
+      function submit(event) {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        for (const key of Object.keys(values)) values[key] = values[key].trim();
+        if (!values.jotaTitle || (!values.jotaOff && !values.jotaCamera)) {
+          setError("Informe o título e pelo menos uma instrução de gravação.");
+          return;
+        }
+        if (values.recordBy && values.jotaPublishOn && values.recordBy > values.jotaPublishOn) {
+          setError("O prazo para gravar precisa ser até a data de postagem.");
+          return;
+        }
+        onSave(editing.id, values);
+        setEditing(null);
+      }
+      return <section className="jota-board">
+        <div className="jota-hero">
+          <div><h1>Linha de Produção Jota</h1><p>Gravações em off e em câmera, roteiros e prazos.</p></div>
+          <button type="button" className="studio-primary jota-action" disabled={!loaded} onClick={() => start({})}>＋ Nova gravação</button>
+        </div>
+        {editing && <form className="jota-card jota-form" key={editing.id || "new"} onSubmit={submit}>
+          <h2>{editing.id ? "Editar gravação" : "Nova gravação"}</h2>
+          <label>Título<input name="jotaTitle" defaultValue={editing.jotaTitle} required maxLength={180} autoFocus /></label>
+          <div className="jota-grid">
+            <label>Gravar até<input name="recordBy" type="date" defaultValue={editing.recordBy} /></label>
+            <label>Postagem prevista<input name="jotaPublishOn" type="date" defaultValue={editing.jotaPublishOn} /></label>
+            {stages.map(([key, , label]) => <label key={key}>{label}<textarea name={key} defaultValue={editing[key]} rows={4} maxLength={5000} /></label>)}
+          </div>
+          {error && <p role="alert" className="text-amber-300">{error}</p>}
+          <div className="jota-actions"><button type="submit" className="studio-primary jota-action">Salvar gravação</button><button type="button" className="jota-action" onClick={() => setEditing(null)}>Cancelar</button></div>
+        </form>}
+        {!entries.length && !editing && <p className="jota-card" role="status">{loaded ? "Nenhuma gravação cadastrada." : "Carregando gravações…"}</p>}
+        {entries.map(video => {
+          const required = stages.filter(([key]) => video[key]);
+          const complete = required.length > 0 && required.every(([,done]) => video[done]);
+          const late = !complete && video.recordBy && video.recordBy < localDateKey();
+          const upload = uploadNotes[video.id];
+          return <article className="jota-card" key={video.id}>
+            <div className="jota-card-head"><h2>{video.jotaTitle}</h2><span data-status={complete ? "done" : late ? "late" : "pending"}>{complete ? "Concluída" : late ? "Em atraso" : "Pendente"}</span></div>
+            <dl className="jota-dates"><div><dt>Gravar até</dt><dd>{dateLabel(video.recordBy)}</dd></div><div><dt>Postagem prevista</dt><dd>{dateLabel(video.jotaPublishOn)}</dd></div></dl>
+            <div className="jota-grid">{required.map(([key, done, label]) => <div key={key} className="jota-stage"><h3>{label}</h3><p>{video[key]}</p><label><input type="checkbox" checked={!!video[done]} onChange={event => onToggle(video.id, done, event.target.checked)} />{video[done] ? "Concluída" : "Marcar como concluída"}</label></div>)}</div>
+            <div className="jota-actions"><button type="button" className="jota-action" onClick={() => start(video)}>Editar</button>{pdfControl(video)}{video.scriptPdf?.name && <button type="button" className="script-download" onClick={() => downloadScript(video)}>Baixar {video.scriptPdf.name}</button>}</div>
+            {upload && <p role="status">{upload.kind === "queued" && cloudStatus === "synced" ? "Roteiro salvo na nuvem." : upload.message}</p>}
+          </article>;
+        })}
+      </section>;
+    }
+
     function App() {
       const [videos, setVideos] = useState([]);
       const [activeTab, setActiveTab] = useState("producao");
+      const [quaseTab, setQuaseTab] = useState("producao");
+      const isQuase = activeTab === "quase";
+      const projectView = isQuase ? quaseTab : activeTab;
+      const onChannel = (video, channel) => (video.channel || "main") === (channel || "main");
+      const channelVideos = videos.filter(video => onChannel(video, isQuase ? "quase" : "main"));
       const [newVideo, setNewVideo] = useState(null);
       const [scheduleNotice, setScheduleNotice] = useState("");
       const [postingId, setPostingId] = useState(null);
@@ -1865,6 +1925,7 @@
         const parts = defaultDate.split("-").map(Number);
         const dt = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
         const newV = {
+          ...(isQuase ? {channel:"quase"} : {}),
           id: template ? "v-plan-" + template.key : "v-" + crypto.randomUUID(),
           scheduledDate: defaultDate,
           weekday: dt.getDay(),
@@ -1898,7 +1959,8 @@
         setVideos(result.videos);
         setScheduleNotice("Vídeo agendado para " + shortDate(dateStr) + (result.moves.length ? ". " + result.moves.length + " vídeo(s) remanejado(s)." : "."));
         setNewVideo(null);
-        setActiveTab("producao");
+        if (project.channel === "quase") { setQuaseTab("producao"); setActiveTab("quase"); }
+        else setActiveTab("producao");
       }
 
       function moveCalendarVideo(id, date) {
@@ -2109,7 +2171,7 @@
 
       // Os vídeos em produção são organizados por data de publicação:
       // a data mais próxima aparece automaticamente no topo (ex: dia 18 antes do dia 22).
-      const activeVideos = [...videos]
+      const activeVideos = [...channelVideos]
         .filter((v) => !v.posted)
         .sort((a, b) => {
           const infoA = calculatePostDayInfo(a);
@@ -2117,11 +2179,25 @@
           return (infoA.timestamp || 0) - (infoB.timestamp || 0);
         });
 
-      const postedVideos = [...videos]
+      const postedVideos = [...channelVideos]
         .filter((v) => v.posted)
         .sort((a, b) => (b.postedAt || 0) - (a.postedAt || 0));
 
-      const displayedVideos = activeTab === "producao" ? activeVideos : postedVideos;
+      const displayedVideos = projectView === "producao" ? activeVideos : postedVideos;
+      function saveJota(id, values) {
+        if (!id) {
+          const entry = {id:"jota-" + crypto.randomUUID(), channel:"jota", ...values};
+          setVideos(previous => [entry, ...previous]);
+          return;
+        }
+        setVideos(previous => previous.map(video => {
+          if (video.id !== id || video.channel !== "jota") return video;
+          const patch = Object.fromEntries(Object.entries(values).filter(([key,value]) => video[key] !== value));
+          if (Object.hasOwn(patch, "jotaOff")) patch.jotaOffDone = false;
+          if (Object.hasOwn(patch, "jotaCamera")) patch.jotaCameraDone = false;
+          return {...video, ...patch};
+        }));
+      }
       function saveDelivery(id, item) {
         setVideos(prev => prev.map(video => video.id === id
           ? {...video, deliveryReviews:{...video.deliveryReviews, [item.id]:item}} : video));
@@ -2165,7 +2241,7 @@
                         : "bg-[#181818] text-zinc-400"
                     }`}
                   >
-                    {activeVideos.length}
+                    {videos.filter(video => onChannel(video, "main") && !video.posted).length}
                   </span>
                 </button>
 
@@ -2191,9 +2267,12 @@
                         : "bg-[#181818] text-zinc-400"
                     }`}
                   >
-                    {postedVideos.length}
+                    {videos.filter(video => onChannel(video, "main") && video.posted).length}
                   </span>
                 </button>
+                {[["jota", "Linha de Produção Jota"], ["quase", "Quase Relevantes"]].map(([tab,label]) =>
+                  <button key={tab} type="button" className="jota-tab" aria-current={activeTab === tab ? "page" : undefined}
+                    onClick={() => {playSound("click"); setActiveTab(tab);}}>{label}</button>)}
               </nav>
 
               {/* Right: Novo Projeto */}
@@ -2226,13 +2305,13 @@
                   <span className="text-zinc-500 text-[10px]">🔄</span>
                 </button>
 
-                <button
+                {activeTab !== "jota" && <button
                   onClick={() => addNewVideo()}
                   className="studio-primary flex items-center gap-1.5 text-xs font-bold py-2 px-4 rounded-lg transition active:scale-95"
                 >
                   <span className="text-sm font-black">＋</span>
                   <span>Novo Projeto</span>
-                </button>
+                </button>}
               </div>
             </div>
           </header>
@@ -2244,25 +2323,32 @@
             <div className="schedule-dialog" role="dialog" aria-modal="true" aria-label="Agendar novo vídeo"
               onKeyDown={(e) => {if(e.key === "Escape") setNewVideo(null);}}>
               <button autoFocus type="button" className="dialog-close" aria-label="Fechar agendamento" onClick={() => setNewVideo(null)}>✕</button>
-              <PostingCalendar videos={videos} video={newVideo} onMoveVideo={moveCalendarVideo} isNew onCancel={() => setNewVideo(null)}
+              <PostingCalendar videos={videos.filter(video => onChannel(video, newVideo.channel))} video={newVideo} onMoveVideo={moveCalendarVideo} isNew onCancel={() => setNewVideo(null)}
                 onDraftChange={changes => setNewVideo(previous => ({...previous,...changes}))} onSchedule={date => handleDateChange(newVideo.id, date)} />
             </div>
           </div>}
           {scheduleNotice && <div className="schedule-notice" role="status"><span>{scheduleNotice}</span><button type="button" aria-label="Fechar aviso" onClick={() => setScheduleNotice("")}>✕</button></div>}
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-            {activeTab === "producao" && <WeeklyPlan videos={videos} onPlan={addNewVideo} />}
+            {activeTab === "producao" && <WeeklyPlan videos={channelVideos} onPlan={addNewVideo} />}
+            {activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded}
+              onSave={saveJota} onToggle={(id, key, checked) => setVideos(previous => previous.map(video => video.id === id ? {...video, [key]:checked} : video))}
+              pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
+            {isQuase && <div className="jota-hero"><h1>Quase Relevantes</h1><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
+              {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
+                aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}</button>)}
+            </nav></div>}
             <datalist id="production-editors">{WEEK_EDITORS.map(editor => <option key={editor.name} value={editor.name} />)}</datalist>
-            <div className="workspace-heading">{activeTab === "producao" ? <h2>Em produção</h2> : <h1>Postados</h1>}<span>{displayedVideos.length} projetos</span></div>
+            <div className="workspace-heading">{projectView === "producao" ? <h2>Em produção</h2> : <h2>Postados</h2>}<span>{displayedVideos.length} projetos</span></div>
             {displayedVideos.length === 0 ? (
               <div className="studio-empty text-center py-24 rounded-2xl border p-8 max-w-xl mx-auto my-12">
                 <span className="text-4xl block mb-3 opacity-60">🎬</span>
                 <p className="text-zinc-500 text-sm mb-4 font-semibold">
-                  {activeTab === "producao"
+                  {projectView === "producao"
                     ? "Nenhum vídeo em produção no momento."
                     : "Nenhum vídeo marcado como postado."}
                 </p>
-                {activeTab === "producao" && (
+                {projectView === "producao" && (
                   <button
                     onClick={() => addNewVideo()}
                     className="studio-primary text-xs font-bold px-4 py-2 rounded-xl transition active:scale-95"
@@ -2420,7 +2506,7 @@
                           <ProjectProductionSettings video={video} onChange={changes => saveProductionSettings(video.id,changes)} />
                           <DeliveryPanel video={video} onSave={item => saveDelivery(video.id, item)} />
                           <div className="settings-panel">
-                            <PublicationDateControl videos={videos} video={video} onSchedule={date => handleDateChange(video.id, date)} onMoveVideo={moveCalendarVideo} />
+                            <PublicationDateControl videos={channelVideos} video={video} onSchedule={date => handleDateChange(video.id, date)} onMoveVideo={moveCalendarVideo} />
                             <div className="production-checklist">
                               <span className="checklist-count" title="Etapas concluídas">{completedSteps}/{steps.length}</span>
                               <div className="checklist-items">
@@ -2588,6 +2674,7 @@
                 })}
               </div>
             )}
+            </>}
           </main>
         </div>
       );
