@@ -419,6 +419,21 @@
   <link rel="stylesheet" href="./studio.css?v=14" />
   <script src="./production-planning.js?v=2"></script>
   <style>
+    .monthly-finance { display: grid; gap: 14px; }
+    .monthly-finance h2 { font-size: 1.15rem; font-weight: 800; }
+    .monthly-finance h3 { font-weight: 800; text-transform: capitalize; }
+    .monthly-finance h4 { font-weight: 750; }
+    .monthly-finance-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .monthly-finance-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+    .monthly-finance-card { display: grid; gap: 12px; min-width: 0; padding: 14px; background: #fff; border: 1px solid var(--studio-line); border-radius: 12px; }
+    .monthly-finance .finance-results { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .monthly-finance [data-negative="true"] { color: #8a2d22; }
+    .monthly-finance-lines > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; padding-block: 4px; border-bottom: 1px solid var(--studio-line); }
+    .monthly-finance-lines dd { white-space: nowrap; }
+    .monthly-finance form > label { display: inline-grid; gap: 4px; }
+    .monthly-finance form > label input { border: 1px solid var(--studio-line); border-radius: 8px; padding: 6px 8px; background: #fff; }
+    .monthly-finance form fieldset { margin-block: 10px; }
+    @media (max-width: 740px) { .monthly-finance-grid { grid-template-columns: 1fr; } }
     .studio-shell { --studio-bg: #fff; }
     .studio-shell .weekly-plan { background: var(--studio-paper); border-color: var(--studio-line); }
     .studio-shell input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
@@ -1257,43 +1272,69 @@
     }
 
     function FinancialPlanner() {
-      const key = STORAGE_KEY + "_production_finance_weekly";
-      const [input, setInput] = useState(() => {
-        try {
-          const saved = JSON.parse(localStorage.getItem(key));
-          if (saved) return {rpm:"6", ...saved};
-          const previous = JSON.parse(localStorage.getItem(STORAGE_KEY + "_production_finance"));
-          return {rpm:previous?.rpm ?? "6", previous:previous?.previous ?? ""};
-        }
-        catch { return {rpm:"6"}; }
+      const storageKey = STORAGE_KEY + "_finance_months";
+      const income = [["salary", "Meu salário"], ["youtube", "YouTube"], ["otherIncome", "Outra receita"], ["extraIncome", "Receita adicional"]];
+      const expenses = [["nando", "Nando"], ["duda", "Duda"], ["gabriel", "Gabriel"], ["renan", "Renan"], ["luiz", "Luís · intro"], ["otherExpenses", "Outros gastos"]];
+      const currency = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
+      const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
+      const [months, setMonths] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
+        catch { return {}; }
       });
-      useEffect(() => { try { localStorage.setItem(key,JSON.stringify(input)); } catch {} }, [input]);
-      const result = planning.finance(input);
-      const currency = new Intl.NumberFormat("pt-BR",{style:"currency", currency:"BRL"});
-      const money = value => value == null ? "A informar" : currency.format(value);
-      const field = (name,label) => <label key={name}>{label}<input type="number" min="0" step="0.01" value={input[name] ?? ""}
-        onChange={event => {
-          const {value, validity} = event.currentTarget;
-          if (value === "" || (validity.valid && Number.isFinite(Number(value)))) setInput(previous => ({...previous,[name]:value}));
-        }} /></label>;
-      return <details className="capacity-planner financial-planner">
-        <summary>Planejamento financeiro</summary>
-        <p>Use o cachê fixo da semana de cada pessoa, incluindo as intros que já fazem parte do combinado. Os valores ficam salvos neste navegador.</p>
-        <div className="capacity-fields">
-          {planning.currencies.map(([name,label]) => field(name,label + " (R$)"))}
-          {field("previous","Custo semanal anterior (R$)")}{field("rpm","RPM do canal (R$)")}
+      const [editing, setEditing] = useState(null);
+      const [error, setError] = useState("");
+      const rows = Object.entries(months).sort(([a], [b]) => b.localeCompare(a));
+      const money = cents => currency.format(cents / 100);
+      const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
+      function open(month = localDateKey().slice(0, 7)) {
+        setError("");
+        setEditing({month, values:months[month] || {}});
+      }
+      function save(event) {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const values = Object.fromEntries([...income, ...expenses].map(([name]) => [name, Math.round(Number(form.get(name)) * 100)]));
+        const next = {...months, [editing.month]:values};
+        try { localStorage.setItem(storageKey, JSON.stringify(next)); }
+        catch { setError("O navegador não conseguiu salvar este mês."); return; }
+        setMonths(next);
+        setEditing(null);
+      }
+      const groups = [["Receitas", income], ["Despesas", expenses]];
+      return <section className="capacity-planner financial-planner monthly-finance" aria-labelledby="monthly-finance-title">
+        <div className="monthly-finance-head">
+          <div><h2 id="monthly-finance-title">Financeiro mensal</h2><p>Registros guardados neste navegador.</p></div>
+          {!editing && <button type="button" className="studio-upload" onClick={() => open()}>Registrar mês</button>}
         </div>
-        {result.missingLuiz && <p>Cachê do Luiz a informar. Os totais abaixo cobrem os valores informados.</p>}
-        <dl className="finance-results" aria-live="polite">
-          <div><dt>{result.missingLuiz ? "Custo semanal informado" : "Custo semanal novo"}</dt><dd>{money(result.weekly)}</dd></div>
-          <div><dt>Custo a cada quatro semanas</dt><dd>{money(result.fourWeeks)}</dd></div>
-          <div><dt>Média por documentário PANZA</dt><dd>{money(result.averagePanza)}</dd></div>
-          <div><dt>{result.missingLuiz ? "Custo parcial por especial FALSO 9" : "Média por especial FALSO 9"}</dt><dd>{money(result.averageFalso9)}</dd></div>
-          <div><dt>Custo semanal anterior</dt><dd>{money(result.previous)}</dd></div>
-          <div><dt>Diferença semanal · novo menos anterior</dt><dd>{money(result.difference)}</dd></div>
-          <div><dt>Visualizações para cobrir a semana</dt><dd>{result.views == null ? "A calcular" : result.views.toLocaleString("pt-BR")}</dd></div>
-        </dl>
-      </details>;
+        {editing && <form key={editing.month} onSubmit={save}>
+          <label>Mês<input type="month" required value={editing.month} onChange={event => {
+            if (event.currentTarget.value) open(event.currentTarget.value);
+          }} /></label>
+          {groups.map(([label, entries]) => <fieldset key={label}><legend>{label}</legend><div className="capacity-fields">
+            {entries.map(([name, field]) => <label key={name}>{field}<input name={name} type="number" min="0" step="0.01" defaultValue={editing.values[name] == null ? "" : editing.values[name] / 100} /></label>)}
+          </div></fieldset>)}
+          {error && <p role="alert">{error}</p>}
+          <div className="monthly-finance-head"><button className="studio-upload" type="submit">Salvar mês</button><button className="studio-upload" type="button" onClick={() => setEditing(null)}>Cancelar</button></div>
+        </form>}
+        {!rows.length && !editing && <p>Nenhum mês registrado.</p>}
+        <div className="monthly-finance-grid">
+          {rows.map(([month, values]) => {
+            const received = total(income, values), spent = total(expenses, values), net = received - spent;
+            return <article key={month} className="monthly-finance-card">
+              <div className="monthly-finance-head"><h3>{monthName.format(new Date(month + "-01T12:00:00Z"))}</h3>
+                {!editing && <button className="studio-upload" type="button" onClick={() => open(month)}>Editar mês</button>}
+              </div>
+              <dl className="finance-results">
+                <div><dt>Receitas</dt><dd>{money(received)}</dd></div><div><dt>Despesas</dt><dd>{money(spent)}</dd></div>
+                <div><dt>Saldo do mês</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
+              </dl>
+              <div className="monthly-finance-grid">{groups.map(([label, entries]) => <div key={label}><h4>{label}</h4><dl className="monthly-finance-lines">
+                {entries.filter(([name]) => values[name] > 0).map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
+              </dl></div>)}</div>
+            </article>;
+          })}
+        </div>
+      </section>;
     }
 
     function DeliveryPanel({video, onSave}) {
