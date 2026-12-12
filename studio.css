@@ -596,3 +596,6 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
   .delivery-cover { max-height:120px; }
   .delivery-pct { position:static !important; }
 }
+
+/* Selo de sincronização sempre verde quando está tudo salvo */
+.studio-header [data-sync="synced"] { background:#eaf6ef !important; color:#205b3d !important; border-color:#c5e3d3 !important; }
