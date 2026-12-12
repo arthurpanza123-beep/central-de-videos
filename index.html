@@ -1023,6 +1023,14 @@
               if (valueFingerprint(item) !== before[key]?.[id]) reviews[id] = item;
             });
             merged[key] = reviews;
+          } else if (key === "materials") {
+            const removed = new Set([...(remote?.materialsRemoved || []), ...(local.materialsRemoved || [])]);
+            const materials = new Map((remote?.materials || []).filter(material => !removed.has(material.id)).map(material => [material.id, material]));
+            for (const material of local.materials || []) materials.set(material.id, material);
+            merged.materials = [...materials.values()];
+            merged.materialsRemoved = [...removed].slice(-200);
+          } else if (key === "materialsRemoved") {
+            merged.materialsRemoved = [...new Set([...(remote?.materialsRemoved || []), ...(local.materialsRemoved || [])])].slice(-200);
           } else if ((key === "titles" || key === "thumbs") && Array.isArray(local[key])) {
             merged[key] = local[key].map((value, i) =>
               valueFingerprint(value) !== before[key]?.[i] ? value : (remote?.[key]?.[i] ?? value));
@@ -2721,14 +2729,22 @@
 
       function addMaterial(id, material) {
         setVideos(prev => prev.map(video => video.id === id && !video.posted
-          ? {...video, materials:[...(video.materials || []), {...material, id: crypto.randomUUID(), addedAt:Date.now()}]}
+          ? {
+              ...video,
+              materials:[...(video.materials || []), {...material, id: crypto.randomUUID(), addedAt:Date.now()}],
+              materialsRemoved: (video.materialsRemoved || []).filter(materialId => materialId !== material.id)
+            }
           : video));
       }
       function removeMaterial(id, materialId) {
         if (!window.confirm("Remover este material? Ele também sai da nuvem.")) return;
         playSound("delete");
         setVideos(prev => prev.map(video => video.id === id
-          ? {...video, materials:(video.materials || []).filter(material => material.id !== materialId)}
+          ? {
+              ...video,
+              materials: (video.materials || []).filter(material => material.id !== materialId),
+              materialsRemoved: [...new Set([...(video.materialsRemoved || []), materialId])].slice(-200)
+            }
           : video));
       }
 
