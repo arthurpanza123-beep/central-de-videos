@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=16" />
+  <link rel="stylesheet" href="./studio.css?v=17" />
   <script src="./production-planning.js?v=3"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -2302,14 +2302,6 @@
                     {complete && <p className="portal-task-note">{log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${date.format(log.completedAt)}` : "Entrega registrada."}</p>}
 
                     <div className="portal-assets">
-                      {pdf ? (pdf.data
-                        ? <button type="button" className="portal-asset" onClick={() => setReading({videoId:video.id,material:pdf})}>
-                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
-                          </button>
-                        : <a className="portal-asset" href={pdf.url} target="_blank" rel="noreferrer">
-                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
-                          </a>)
-                        : <span className="portal-asset is-empty"><span className="portal-asset-icon">PDF</span><span>Ainda não enviado</span></span>}
                       {audio ? (audio.data
                         ? <button type="button" className="portal-asset" aria-pressed={playing === audio.id} onClick={() => setPlaying(playing === audio.id ? null : audio.id)}>
                             <span className="portal-asset-icon">▶</span><span>Áudio</span>
@@ -2322,8 +2314,19 @@
                               <span className="portal-asset-icon">▶</span><span>Áudio</span>
                             </a>
                           : <span className="portal-asset is-empty"><span className="portal-asset-icon">▶</span><span>Ainda não enviado</span></span>}
+                      {pdf ? (pdf.data
+                        ? <button type="button" className="portal-asset" onClick={() => setReading({videoId:video.id,material:pdf})}>
+                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
+                          </button>
+                        : <a className="portal-asset" href={pdf.url} target="_blank" rel="noreferrer">
+                            <span className="portal-asset-icon">PDF</span><span>Roteiro</span>
+                          </a>)
+                        : <span className="portal-asset is-empty"><span className="portal-asset-icon">PDF</span><span>Ainda não enviado</span></span>}
                     </div>
-                    {playing === audio?.id && audio?.data && <audio className="portal-audio" controls autoPlay src={audio.data} />}
+                    {playing === audio?.id && audio?.data && <div className="portal-audio-row">
+                      <audio className="portal-audio" controls autoPlay src={audio.data} />
+                      <a href={audio.data} download={audio.name || "audio"}>Baixar</a>
+                    </div>}
                     {extraLinks.length > 0 && <div className="portal-links">
                       {extraLinks.map(material => <a key={material.id} href={material.url} target="_blank" rel="noreferrer">{material.name || "Material extra"}</a>)}
                     </div>}
@@ -2343,7 +2346,10 @@
         {reading && <div className="portal-reader" role="dialog" aria-modal="true">
           <div className="portal-reader-head">
             <span>{reading.material.name || "Roteiro"}</span>
-            <button type="button" onClick={() => setReading(null)}>Fechar</button>
+            <div className="portal-reader-actions">
+              <a href={reading.material.data} download={reading.material.name || "roteiro.pdf"}>Baixar PDF</a>
+              <button type="button" onClick={() => setReading(null)}>Fechar</button>
+            </div>
           </div>
           <iframe title={reading.material.name || "Roteiro"} src={reading.material.data + "#page=1&zoom=page-fit"} />
         </div>}
