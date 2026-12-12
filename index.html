@@ -2134,7 +2134,7 @@
                   const fresh = deliveryIsFresh(log,item,now);
                   const mine = me === item.editor;
                   const canDeliver = mine && !complete;
-                  const canCancel = (mine && fresh) || (isAdmin && complete);
+                  const canCancel = (mine && item.status === "review") || (isAdmin && complete);
                   const materials = materialsFor(video, item.id, item.editor);
                   return <div className={"delivery-task" + (complete ? " is-complete" : "") + (fresh ? " is-fresh" : "")} key={item.id}>
                     <div className="delivery-task-head">
