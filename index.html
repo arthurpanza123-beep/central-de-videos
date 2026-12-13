@@ -2027,8 +2027,6 @@
           <div className="delivery-session">
             <a className="delivery-login-open" href="https://drive.google.com/drive/folders/1iANx-hxgnBhbZN9v_em-sDz68w2g5qaL" target="_blank" rel="noopener noreferrer">Pasta no Drive ↗</a>
             <a className="delivery-login-open" href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
-            <button type="button" className="studio-upload" onClick={() => setDrivePanel(!drivePanel)}>{driveToken ? "Drive conectado" : "Conectar Drive"}</button>
-            <button type="button" className="studio-upload" onClick={copyEditorLink}>{copied ? "Link copiado ✓" : "Copiar link"}</button>
             {DEMO_MODE && <button type="button" className="studio-upload" onClick={() => {
               if (!window.confirm("Resetar o modo teste? As entregas e materiais de teste serão apagados.")) return;
               try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(SESSION_KEY); } catch {}
@@ -2036,34 +2034,6 @@
             }}>Resetar teste</button>}
           </div>
         </header>
-
-        {drivePanel && <div className="drive-setup">
-          <div className="drive-setup-head">
-            <strong>Google Drive</strong>
-            <button type="button" aria-label="Fechar" onClick={() => setDrivePanel(false)}>✕</button>
-          </div>
-          <p>Envie PDFs e áudios direto para o seu Drive. O arquivo fica com link público para os editores.</p>
-          <label>Client ID do Google
-            <input value={driveClientDraft} onChange={event => setDriveClientDraft(event.currentTarget.value)} placeholder="...apps.googleusercontent.com" />
-          </label>
-          <div className="drive-setup-actions">
-            <button type="button" className="studio-upload" onClick={saveDriveClient}>Salvar Client ID</button>
-            <button type="button" className="studio-primary" onClick={connectDrive} disabled={!driveClientId}>Conectar Google Drive</button>
-            {driveToken && <button type="button" className="studio-upload" onClick={disconnectDrive}>Desconectar</button>}
-          </div>
-          {driveStatus && <p className="drive-status">{driveStatus}</p>}
-          <details className="drive-help">
-            <summary>Como criar o Client ID (uma vez)</summary>
-            <ol>
-              <li>Abra console.cloud.google.com e crie um projeto.</li>
-              <li>Ative a Google Drive API.</li>
-              <li>OAuth consent screen → External → Testing → adicione seu e-mail como test user.</li>
-              <li>Credentials → Create credentials → OAuth client ID → Web application.</li>
-              <li>Authorized JavaScript origins: https://arthurpanza123-beep.github.io</li>
-              <li>Copie o Client ID e cole acima.</li>
-            </ol>
-          </details>
-        </div>}
 
         {!projects.length && <p className="delivery-empty">Nenhuma tarefa ativa. Os editores podem acessar a área deles pelo link acima.</p>}
 
@@ -2106,7 +2076,6 @@
                 {items.map(({item,log})=>{
                   const complete = deliveryIsComplete(item);
                   const fresh = deliveryIsFresh(log,item,now);
-                  const materials = materialsFor(video, item.id, item.editor);
                   const deliveryUrls = item.deliveryUrls && typeof item.deliveryUrls === "object" ? item.deliveryUrls : null;
                   return <div className={"delivery-task" + (complete ? " is-complete" : "") + (fresh ? " is-fresh" : "")} key={item.id}>
                     <div className="delivery-task-head">
@@ -2116,56 +2085,18 @@
                     {complete && <p className="delivery-task-note">
                       {log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${log.completedBy || "equipe"} · ${date.format(log.completedAt)}` : "Entrega registrada sem data."}
                     </p>}
-
-                    <details className="delivery-details">
-                      <summary>Ver detalhes</summary>
-                      <div className="delivery-detail-body">
-                        <p><strong>Status:</strong> {DELIVERY_LABELS[item.status] || "Pendente"}</p>
-                        {item.completedAt && <p><strong>Registrado:</strong> {date.format(item.completedAt)}</p>}
-                        {deliveryUrls && (deliveryLink(deliveryUrls.arthur) || deliveryLink(deliveryUrls.joao))
-                          ? <div className="delivery-drive-links">
-                              {deliveryLink(deliveryUrls.arthur) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.arthur)} target="_blank" rel="noreferrer">Arthur · Abrir entrega no Drive ↗</a>}
-                              {deliveryLink(deliveryUrls.joao) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.joao)} target="_blank" rel="noreferrer">João · Abrir entrega no Drive ↗</a>}
-                            </div>
-                          : deliveryLink(item.deliveryUrl)
-                            ? <a className="delivery-drive-link" href={deliveryLink(item.deliveryUrl)} target="_blank" rel="noreferrer">Abrir entrega no Drive ↗</a>
-                            : <p className="delivery-no-link">Sem link de entrega do editor.</p>}
-                      </div>
-                    </details>
-
-                    <div className="delivery-materials">
-                      {materials.map(material => <div className="material-chip" key={material.id}>
-                        <span className="material-kind">{material.kind === "pdf" ? "PDF" : material.kind === "audio" ? "ÁUDIO" : "LINK"}</span>
-                        <span className="material-name" title={material.name}>{material.name || material.label || "Material"}</span>
-                        {material.size ? <small>{formatFileSize(material.size)}</small> : null}
-                        {material.note && <span className="material-note">⚠ {material.note}</span>}
-                        {material.kind === "pdf" && material.data && <button type="button" onClick={() => setReading(reading?.material?.id === material.id ? null : {videoId:video.id,material})}>Abrir</button>}
-                        {material.kind === "pdf" && !material.data && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
-                        {material.kind === "audio" && material.data && <details className="material-audio"><summary>Ouvir</summary><audio controls preload="none" src={material.data} /></details>}
-                        {material.kind === "audio" && !material.data && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
-                        {material.kind === "link" && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
-                        <button type="button" className="material-remove" aria-label="Remover material" onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
-                      </div>)}
-                      <button type="button" className="material-upload" title="Colar link do Google Drive" onClick={() => toggleDrive(video,item)}>+ Link do Drive</button>
-                    </div>
-                    {driveForm?.videoId === video.id && driveForm?.itemId === item.id && <form className="drive-form" onSubmit={event => submitDrive(event,video,item)}>
-                      <select value={driveKind} onChange={event => setDriveKind(event.currentTarget.value)}>
-                        <option value="pdf">PDF</option>
-                        <option value="audio">Áudio</option>
-                      </select>
-                      <input type="url" placeholder="https://drive.google.com/..." value={driveUrl} onChange={event => setDriveUrl(event.currentTarget.value)} />
-                      <input placeholder="Parte/editor (ex.: Arthur)" maxLength={80} value={driveName} onChange={event => setDriveName(event.currentTarget.value)} />
-                      <button type="submit" className="studio-primary" disabled={driveBusy}>{driveBusy ? "Enviando..." : "Salvar"}</button>
-                      <button type="button" className="studio-upload" onClick={() => {setDriveForm(null); setDriveFile(null);}}>Cancelar</button>
-                      <input className="drive-note" placeholder="Aviso (ex.: irei regravar — não saiu o início)" maxLength={160} value={driveNote} onChange={event => setDriveNote(event.currentTarget.value)} />
-                      {driveToken
-                        ? <label className="drive-file">Ou envie um arquivo para o Drive
-                            <input type="file" accept={driveKind === "pdf" ? "application/pdf,.pdf" : "audio/*,.mp3,.m4a,.ogg,.opus,.wav"} onChange={event => setDriveFile(event.currentTarget.files[0] || null)} />
-                          </label>
-                        : <p className="drive-file-hint">Conecte o Drive para enviar arquivo; ou cole o link acima.</p>}
-                      {driveError && <p role="alert">{driveError}</p>}
-                    </form>}
+                    {complete && <div className="delivery-drive-links">
+                      {deliveryUrls && (deliveryLink(deliveryUrls.arthur) || deliveryLink(deliveryUrls.joao))
+                        ? <>
+                            {deliveryLink(deliveryUrls.arthur) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.arthur)} target="_blank" rel="noreferrer">Arthur · Abrir entrega no Drive ↗</a>}
+                            {deliveryLink(deliveryUrls.joao) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.joao)} target="_blank" rel="noreferrer">João · Abrir entrega no Drive ↗</a>}
+                          </>
+                        : deliveryLink(item.deliveryUrl)
+                          ? <a className="delivery-drive-link" href={deliveryLink(item.deliveryUrl)} target="_blank" rel="noreferrer">Abrir entrega no Drive ↗</a>
+                          : <p className="delivery-no-link">Entrega sem link.</p>}
+                    </div>}
                   </div>;
+
                 })}
               </div>
             </article>;
