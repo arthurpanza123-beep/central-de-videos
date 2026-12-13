@@ -825,3 +825,11 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .jota-detail-list p { margin:0; color:#7b88a4; font-size:11px; }
 
 .delivery-drive-links { display:grid; gap:5px; }
+
+.material-note {
+  flex-basis:100%; color:#b42318; font-size:10px; font-weight:700; line-height:1.35;
+}
+.drive-note {
+  grid-column:1/-1; border-color:#f0c7c1 !important; background:#fff7f6 !important; color:#9b332d !important;
+}
+.drive-note::placeholder { color:#b06a63; }

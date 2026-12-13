@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=26" />
+  <link rel="stylesheet" href="./studio.css?v=27" />
   <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1881,6 +1881,7 @@
       const [driveKind, setDriveKind] = useState("pdf");
       const [driveUrl, setDriveUrl] = useState("");
       const [driveName, setDriveName] = useState("");
+      const [driveNote, setDriveNote] = useState("");
       const [driveError, setDriveError] = useState("");
       const [driveClientId, setDriveClientId] = useState(() => {
         try { return localStorage.getItem(DRIVE_CLIENT_KEY) || ""; } catch { return ""; }
@@ -1935,6 +1936,7 @@
         setDriveKind("pdf");
         setDriveUrl("");
         setDriveName("");
+        setDriveNote("");
         setDriveFile(null);
         setDriveError("");
       }
@@ -1985,12 +1987,13 @@
             actions.addLink(video.id, {
               taskId:item.id, editor:item.editor, kind:driveKind,
               url:uploaded.webViewLink, name:driveName.trim() || driveFile.name,
-              size:driveFile.size, driveId:uploaded.id
+              size:driveFile.size, driveId:uploaded.id, note:driveNote.trim() || ""
             });
             setDriveForm(null);
             setDriveFile(null);
             setDriveUrl("");
             setDriveName("");
+            setDriveNote("");
             playSound("success");
           } catch (error) {
             setDriveError(error.message || "Não foi possível enviar para o Drive.");
@@ -2003,11 +2006,13 @@
         if (!url) { setDriveError("Cole um link https:// do Google Drive ou escolha um arquivo."); return; }
         actions.addLink(video.id, {
           taskId:item.id, editor:item.editor, kind:driveKind, url,
-          name:driveName.trim() || (driveKind === "pdf" ? "Roteiro (Drive)" : "Áudio (Drive)")
+          name:driveName.trim() || (driveKind === "pdf" ? "Roteiro (Drive)" : "Áudio (Drive)"),
+          note:driveNote.trim() || ""
         });
         setDriveForm(null);
         setDriveUrl("");
         setDriveName("");
+        setDriveNote("");
         setDriveFile(null);
         setDriveError("");
         playSound("success");
@@ -2132,6 +2137,7 @@
                         <span className="material-kind">{material.kind === "pdf" ? "PDF" : material.kind === "audio" ? "ÁUDIO" : "LINK"}</span>
                         <span className="material-name" title={material.name}>{material.name || material.label || "Material"}</span>
                         {material.size ? <small>{formatFileSize(material.size)}</small> : null}
+                        {material.note && <span className="material-note">⚠ {material.note}</span>}
                         {material.kind === "pdf" && material.data && <button type="button" onClick={() => setReading(reading?.material?.id === material.id ? null : {videoId:video.id,material})}>Abrir</button>}
                         {material.kind === "pdf" && !material.data && material.url && <a href={material.url} target="_blank" rel="noreferrer">Abrir</a>}
                         {material.kind === "audio" && material.data && <details className="material-audio"><summary>Ouvir</summary><audio controls preload="none" src={material.data} /></details>}
@@ -2150,6 +2156,7 @@
                       <input placeholder="Parte/editor (ex.: Arthur)" maxLength={80} value={driveName} onChange={event => setDriveName(event.currentTarget.value)} />
                       <button type="submit" className="studio-primary" disabled={driveBusy}>{driveBusy ? "Enviando..." : "Salvar"}</button>
                       <button type="button" className="studio-upload" onClick={() => {setDriveForm(null); setDriveFile(null);}}>Cancelar</button>
+                      <input className="drive-note" placeholder="Aviso (ex.: irei regravar — não saiu o início)" maxLength={160} value={driveNote} onChange={event => setDriveNote(event.currentTarget.value)} />
                       {driveToken
                         ? <label className="drive-file">Ou envie um arquivo para o Drive
                             <input type="file" accept={driveKind === "pdf" ? "application/pdf,.pdf" : "audio/*,.mp3,.m4a,.ogg,.opus,.wav"} onChange={event => setDriveFile(event.currentTarget.files[0] || null)} />
