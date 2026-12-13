@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=28" />
+  <link rel="stylesheet" href="./studio.css?v=29" />
   <script src="./production-planning.js?v=5"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -569,6 +569,7 @@
   <script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
+    const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
     // ?demo=1 abre um ambiente de teste isolado: não lê nem grava na nuvem.
     // A área do editor fica em um site separado (panza-entregas).
     const QUERY = new URLSearchParams(location.search);
@@ -622,6 +623,13 @@
             beep(523.25, now, 0.22, 0.1, "sine");
             beep(659.25, now + 0.07, 0.24, 0.1, "sine");
             setTimeout(() => ctx.close().catch(() => {}), 500);
+            return;
+          }
+          if (type === "notification") {
+            beep(880, now, 0.16, 0.055, "sine");
+            beep(1174.66, now + 0.11, 0.2, 0.05, "sine");
+            beep(1567.98, now + 0.24, 0.34, 0.04, "sine");
+            setTimeout(() => ctx.close().catch(() => {}), 800);
             return;
           }
           if (type === "delete") {
@@ -1399,6 +1407,15 @@
       if (days === 1) return "Concluída ontem";
       return `Concluída há ${days} dias`;
     }
+    function notificationAge(at, now = Date.now()) {
+      const minutes = Math.max(0, Math.floor((now - at) / 60000));
+      if (minutes < 1) return "agora";
+      if (minutes < 60) return `há ${minutes} min`;
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `há ${hours} h`;
+      const days = Math.floor(hours / 24);
+      return days === 1 ? "ontem" : `há ${days} dias`;
+    }
     function materialsFor(video, taskId, editor) {
       return (video?.materials || []).filter(material =>
         (!taskId || material.taskId === taskId) && (!editor || material.editor === editor));
@@ -1872,6 +1889,34 @@
         video, item, log:video.deliveryReviews?.[item.id] || {}
       })));
     }
+    function deliveryNotifications(videos) {
+      const rows = [];
+      for (const video of videos) {
+        if (video.channel === "jota") continue;
+        const reviews = video.deliveryReviews || {};
+        for (const item of deliveryRows(video)) {
+          const log = reviews[item.id];
+          if (!log || !["review", "approved"].includes(log.status)) continue;
+          const reviewsEvents = (log.events || []).filter(event => event.status === "review" && event.at);
+          const last = reviewsEvents[reviewsEvents.length - 1];
+          const at = last?.at || log.completedAt || item.completedAt;
+          if (!at) continue;
+          rows.push({
+            id: `${video.id}|${item.id}|${at}`,
+            videoId: video.id,
+            itemId: item.id,
+            at,
+            by: last?.by || log.completedBy || item.completedBy || item.editor || "Editor",
+            editor: item.editor || log.editor || "",
+            task: item.task || log.task || "Entrega",
+            title: video.titles?.find(Boolean) || planning.projectByKey.get(video.planKey)?.title || "Projeto",
+            deliveryUrl: log.deliveryUrl || item.deliveryUrl || "",
+            deliveryUrls: log.deliveryUrls || item.deliveryUrls || null
+          });
+        }
+      }
+      return rows.sort((a, b) => b.at - a.at);
+    }
 
     const DELIVERY_LABELS = {pending:"Pendente", review:"Concluída", approved:"Conferida", adjust:"Ajuste pedido"};
 
@@ -2044,15 +2089,17 @@
             const pct = allItems.length ? Math.round(done / allItems.length * 100) : 0;
             const full = pct >= 100;
             const half = pct >= 50 && !full;
+            const partial = pct > 0 && !full && !half;
+            const progressState = full ? "full" : half ? "half" : partial ? "partial" : "start";
             const cover = projectCover(video);
             const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
-            return <article className="delivery-card" key={video.id} data-progress={full ? "full" : half ? "half" : "start"}>
+            return <article className="delivery-card" key={video.id} data-progress={progressState}>
               <div className="delivery-card-top">
                 <div className="delivery-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">▶</span>}</div>
                 <div className="delivery-card-title">
                   <div className="delivery-card-heading">
                     <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
-                    <span className={"delivery-pct " + (full ? "full" : half ? "half" : "")}>{pct}%</span>
+                    <span className={"delivery-pct " + (full ? "full" : half ? "half" : partial ? "partial" : "")}>{pct}%</span>
                   </div>
                   <p className="delivery-dates">
                     <span>Posta {shortDate(getVideoScheduledDate(video)) || "a definir"}</span>
@@ -2060,7 +2107,8 @@
                     {days != null && <b data-overdue={days < 0}>{days === 0 ? "Vence hoje" : days === 1 ? "Falta 1 dia" : days > 1 ? `Faltam ${days} dias` : `Em atraso há ${Math.abs(days)} dia(s)`}</b>}
                   </p>
                   <div className="delivery-progress" aria-hidden="true"><span style={{width:pct + "%"}} /></div>
-                  {(full || half) && <div className="delivery-badges">
+                  {done > 0 && <div className="delivery-badges">
+                    <span className={full ? "is-complete" : half ? "is-half" : "is-partial"}>{done}/{allItems.length} entregues</span>
                     {full && <span className="is-complete">Pronto</span>}
                     {half && <span className="is-half">Metade concluída</span>}
                   </div>}
@@ -2105,9 +2153,54 @@
       </section>;
     }
 
+    function NotificationsBoard({notifications, onRead, onReadAll, now}) {
+      const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
+      return <section className="notifications-board">
+        <header className="notifications-hero">
+          <div>
+            <p className="studio-kicker"><span aria-hidden="true"></span> Central de avisos</p>
+            <h1>Notificações</h1>
+            <p>{notifications.length ? `${notifications.length} ${notifications.length === 1 ? "não lida" : "não lidas"}` : "Tudo em dia"}</p>
+          </div>
+          {notifications.length > 0 && <button type="button" className="studio-upload" onClick={onReadAll}>Marcar todas como lidas</button>}
+        </header>
+        {notifications.length ? <div className="notifications-list">
+          {notifications.map(item => {
+            const urls = item.deliveryUrls || {};
+            const arthur = deliveryLink(urls.arthur);
+            const joao = deliveryLink(urls.joao);
+            const single = deliveryLink(item.deliveryUrl);
+            return <article className="notification-item" key={item.id}>
+              <span className="notification-icon" aria-hidden="true">✓</span>
+              <div className="notification-body">
+                <p><strong>{item.by}</strong> entregou <b>{item.task}</b></p>
+                <span>{item.title}</span>
+                <small>{notificationAge(item.at, now)} · {date.format(item.at)}</small>
+                {(arthur || joao || single) && <div className="notification-links">
+                  {arthur && <a href={arthur} target="_blank" rel="noreferrer">Arthur · abrir entrega ↗</a>}
+                  {joao && <a href={joao} target="_blank" rel="noreferrer">João · abrir entrega ↗</a>}
+                  {!arthur && !joao && single && <a href={single} target="_blank" rel="noreferrer">Abrir entrega ↗</a>}
+                </div>}
+              </div>
+              <button type="button" className="notification-read" onClick={() => onRead(item.id)}>Marcar como lida</button>
+            </article>;
+          })}
+        </div> : <div className="notifications-empty">
+          <span aria-hidden="true">🔔</span>
+          <strong>Nenhuma notificação pendente</strong>
+          <p>Quando um editor entregar, o aviso aparece aqui e só sai quando você clicar em “Marcar como lida”.</p>
+        </div>}
+      </section>;
+    }
+
     function App() {
       const [videos, setVideos] = useState([]);
       const [activeTab, setActiveTab] = useState("producao");
+      const [readNotifications, setReadNotifications] = useState(() => {
+        try { return new Set(JSON.parse(localStorage.getItem(NOTIFICATIONS_KEY) || "[]")); } catch { return new Set(); }
+      });
+      const [notificationToast, setNotificationToast] = useState(null);
+      const seenNotificationsRef = useRef(null);
       const [queueTime, setQueueTime] = useState(Date.now);
       useEffect(() => {
         const timer = setInterval(() => setQueueTime(Date.now()), 60000);
@@ -2115,6 +2208,9 @@
       }, []);
       const editorEntries = editorQueue(videos);
       const editorPending = editorEntries.filter(({video,item}) => !video.posted && !["review", "approved"].includes(item.status)).length;
+      const notifications = deliveryNotifications(videos);
+      const unreadNotifications = notifications.filter(item => !readNotifications.has(item.id));
+      const unreadCount = unreadNotifications.length;
       const jotaCount = videos.filter(video => video.channel === "jota" && !videos.some(project => project.id === video.jotaProjectId && project.posted)).length;
       const quaseCount = videos.filter(video => video.channel === "quase" && !video.posted).length;
       const [quaseTab, setQuaseTab] = useState("producao");
@@ -2148,6 +2244,28 @@
       const videosRef = useRef(videos);
       videosRef.current = videos;
       loadedRef.current = loaded;
+
+      useEffect(() => {
+        try { localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify([...readNotifications])); } catch {}
+      }, [readNotifications]);
+
+      useEffect(() => {
+        if (!loaded) return;
+        const ids = new Set(notifications.map(item => item.id));
+        if (seenNotificationsRef.current === null) { seenNotificationsRef.current = ids; return; }
+        const fresh = notifications.filter(item => !seenNotificationsRef.current.has(item.id));
+        seenNotificationsRef.current = ids;
+        if (fresh.length) {
+          playSound("notification");
+          setNotificationToast({...fresh[0], extra: fresh.length - 1});
+        }
+      }, [loaded, videos]);
+
+      useEffect(() => {
+        if (!notificationToast) return;
+        const timer = setTimeout(() => setNotificationToast(null), 12000);
+        return () => clearTimeout(timer);
+      }, [notificationToast]);
 
       useEffect(() => {
         if (!newVideo) return;
@@ -2720,6 +2838,26 @@
         }));
       }
 
+      function markNotificationRead(id) {
+        setReadNotifications(prev => {
+          if (prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.add(id);
+          return next;
+        });
+        setNotificationToast(current => current?.id === id ? null : current);
+        playSound("toggle");
+      }
+      function markAllNotificationsRead() {
+        setReadNotifications(prev => {
+          const next = new Set(prev);
+          unreadNotifications.forEach(item => next.add(item.id));
+          return next;
+        });
+        setNotificationToast(null);
+        playSound("success");
+      }
+
       const deliveryActions = {
         addLink: addMaterial,
         removeMaterial
@@ -2759,8 +2897,9 @@
                   </span>
                 </button>
 
-                {[["quase", "Quase", quaseCount, "Quase Relevantes"], ["jota", "Jota", jotaCount, "Linha de Produção Jota"], ["editor", "Entregas", editorPending, "Produção do Editor"]].map(([tab,label,count,title]) =>
+                {[["quase", "Quase", quaseCount, "Quase Relevantes"], ["jota", "Jota", jotaCount, "Linha de Produção Jota"], ["editor", "Entregas", editorPending, "Produção do Editor"], ["notificacoes", "Notificações", unreadCount, "Avisos de entregas"]].map(([tab,label,count,title]) =>
                   <button key={tab} type="button" className="jota-tab" title={title} aria-current={activeTab === tab ? "page" : undefined}
+                    data-unread={tab === "notificacoes" && count > 0 ? "true" : undefined}
                     onClick={() => {playSound("click"); setActiveTab(tab);}}><span>{label}</span><span className="panel-count">{count}</span></button>)}
 
                 <button
@@ -2828,6 +2967,16 @@
           {cloudStatus === "offline" && <div className="schedule-notice" role="status">
             <span>{cloudError} {localSaveFailed && "O navegador também não conseguiu guardar as alterações. Mantenha esta aba aberta até sincronizar."}</span>
           </div>}
+          {notificationToast && <div className="notification-toast" role="status">
+            <span className="notification-toast-icon" aria-hidden="true">🔔</span>
+            <div>
+              <strong>{notificationToast.by} entregou</strong>
+              <span>{notificationToast.title}{notificationToast.extra ? ` · +${notificationToast.extra} aviso(s)` : ""}</span>
+            </div>
+            <button type="button" onClick={() => { setActiveTab("notificacoes"); setNotificationToast(null); }}>Ver</button>
+            <button type="button" onClick={() => markNotificationRead(notificationToast.id)}>Marcar como lida</button>
+            <button type="button" aria-label="Fechar" onClick={() => setNotificationToast(null)}>✕</button>
+          </div>}
           {newVideo && <div className="schedule-dialog-backdrop" onClick={(e) => {if(e.target === e.currentTarget) setNewVideo(null);}}>
             <div className="schedule-dialog" role="dialog" aria-modal="true" aria-label="Agendar novo vídeo"
               onKeyDown={(e) => {if(e.key === "Escape") setNewVideo(null);}}>
@@ -2840,7 +2989,7 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} actions={deliveryActions} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
+            {activeTab === "notificacoes" ? <NotificationsBoard notifications={unreadNotifications} onRead={markNotificationRead} onReadAll={markAllNotificationsRead} now={queueTime} /> : activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} actions={deliveryActions} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
               onSave={saveJotaMedia} onRecorded={(id,value)=>saveProductionSettings(id,{jotaRecorded:value})}
               pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
