@@ -2025,6 +2025,7 @@
             <p className="delivery-subtitle">{taskCount} tarefas nesta visão · {pendingCount} pendentes · {reviewCount} {reviewCount === 1 ? "concluída" : "concluídas"}</p>
           </div>
           <div className="delivery-session">
+            <a className="delivery-login-open" href="https://drive.google.com/drive/folders/1iANx-hxgnBhbZN9v_em-sDz68w2g5qaL" target="_blank" rel="noopener noreferrer">Pasta no Drive ↗</a>
             <a className="delivery-login-open" href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
             <button type="button" className="studio-upload" onClick={() => setDrivePanel(!drivePanel)}>{driveToken ? "Drive conectado" : "Conectar Drive"}</button>
             <button type="button" className="studio-upload" onClick={copyEditorLink}>{copied ? "Link copiado ✓" : "Copiar link"}</button>
