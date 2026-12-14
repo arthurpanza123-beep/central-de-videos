@@ -4,15 +4,14 @@
   const team = [
     {name:"Nando", tone:"blue", edition:2, intro:0},
     {name:"Duda", tone:"lilac", edition:1, intro:1},
-    {name:"Gabriel", tone:"mint", edition:1, intro:0},
-    {name:"Renan", tone:"peach", edition:0, intro:2},
+    {name:"IA", tone:"mint", edition:1, intro:2},
     {name:"Luiz", tone:"sand", edition:0, intro:1}
   ];
   const profiles = {
-    "panza-01": {label:"PANZA 01", kind:"panza", editor:"Nando", intro:"Renan", narration:"8 a 9 min"},
+    "panza-01": {label:"PANZA 01", kind:"panza", editor:"Nando", intro:"IA", narration:"8 a 9 min"},
     "panza-02": {label:"PANZA 02", kind:"panza", editor:"Nando", intro:"Duda", narration:"8 a 9 min"},
-    "panza-03": {label:"PANZA 03", kind:"panza", editor:"Duda", intro:"Renan"},
-    "falso-9": {label:"FALSO 9", kind:"falso9", editor:"Gabriel", intro:"Luiz", narration:"10 a 13 min"}
+    "panza-03": {label:"PANZA 03", kind:"panza", editor:"Duda", intro:"IA"},
+    "falso-9": {label:"FALSO 9", kind:"falso9", editor:"IA", intro:"Luiz", narration:"10 a 13 min"}
   };
   const projects = [
     {key:"especial-banheiristas", week:"2026-12-14", title:"Especial Banheiristas — 10 Milhões", initials:"10", tone:"mint", deliveryDate:"2026-12-14"},
@@ -31,7 +30,7 @@
   const projectByKey = new Map([...projects, ...backlog, pending].map(project => [project.key,project]));
   const currencies = [
     ["nando", "Nando por semana"], ["duda", "Duda por semana"],
-    ["gabriel", "Gabriel por semana"], ["renan", "Renan por semana"], ["luiz", "Luiz por semana"]
+    ["gabriel", "IA por semana"], ["luiz", "Luiz por semana"]
   ];
 
   const dayNumber = key => Date.parse(key + "T12:00:00Z") / 86400000;
@@ -62,11 +61,11 @@
     ];
   }
 
-  // Especial Banheiristas — 10 Milhões: edição dividida entre Nando, Duda e Gabriel.
+  // Especial Banheiristas — 10 Milhões: edição dividida entre Nando, Duda e IA.
   const specialRows = [
     {id:"Edição do especial:Nando", task:"Edição do especial", editor:"Nando", role:"edition", share:33, status:"pending", standard:true},
     {id:"Edição do especial:Duda", task:"Edição do especial", editor:"Duda", role:"edition", share:33, status:"pending", standard:true},
-    {id:"Edição do especial:Gabriel", task:"Edição do especial", editor:"Gabriel", role:"edition", share:34, status:"pending", standard:true}
+    {id:"Edição do especial:IA", task:"Edição do especial", editor:"IA", role:"edition", share:34, status:"pending", standard:true}
   ];
   function standardRows(video) {
     if (video?.planKey === "especial-banheiristas") return specialRows;
@@ -109,7 +108,6 @@
       others.some(row => row.editor === "Duda" && roleFor(row) === (role === "edition" ? "intro" : "edition"))) {
       return "Duda não pode fazer a intro de um vídeo que também edita.";
     }
-    if (role === "intro" && candidate.editor === "Renan" && kindFor(video) !== "panza") return "Renan faz intros de documentários do PANZA.";
     if (role === "intro" && candidate.editor === "Luiz" && kindFor(video) !== "falso9") return "Luiz faz intros dos especiais FALSO 9.";
     if (role === "edition" && others.filter(row => roleFor(row) === "edition")
       .reduce((sum,row) => sum + editionShare(row),editionShare(candidate)) > 1.00001) {

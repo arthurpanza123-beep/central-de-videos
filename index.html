@@ -21,7 +21,7 @@
         const input = JSON.parse(atob(payload));
         const key = "producao_videos_sonora_v11_finance_months";
         const saved = JSON.parse(localStorage.getItem(key) || "{}");
-        const allowed = new Set(["salary","youtube","otherIncome","extraIncome","nando","duda","gabriel","renan","luiz","otherExpenses"]);
+        const allowed = new Set(["salary","youtube","otherIncome","extraIncome","nando","duda","gabriel","luiz","chatgpt","otherExpenses"]);
         for (const [month, fields] of Object.entries(input)) {
           if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !fields || typeof fields !== "object") continue;
           const entries = Object.entries(fields).filter(([field,cents]) => allowed.has(field) && Number.isSafeInteger(cents) && cents >= 0);
@@ -438,7 +438,7 @@
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
   <link rel="stylesheet" href="./studio.css?v=29" />
-  <script src="./production-planning.js?v=5"></script>
+  <script src="./production-planning.js?v=6"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
     .monthly-finance h2 { font-size: 1.15rem; font-weight: 800; }
@@ -1528,7 +1528,7 @@
     function FinancialPlanner() {
       const storageKey = STORAGE_KEY + "_finance_months";
       const income = [["salary", "Meu salário"], ["youtube", "YouTube"], ["otherIncome", "Outra receita"], ["extraIncome", "Receita adicional"]];
-      const expenses = [["nando", "Nando"], ["duda", "Duda"], ["gabriel", "Gabriel"], ["renan", "Renan"], ["luiz", "Luís · intro"], ["otherExpenses", "Outros gastos"]];
+      const expenses = [["nando", "Nando"], ["duda", "Duda"], ["gabriel", "IA"], ["chatgpt", "ChatGPT"], ["luiz", "Luís · intro"], ["otherExpenses", "Outros gastos"]];
       const currency = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
       const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
@@ -1550,7 +1550,7 @@
         <summary>
           <span>Financeiro mensal</span>
           <span className="finance-drawer-summary">
-            {current && (currentValues.salary || currentValues.youtube || currentValues.otherIncome || currentValues.extraIncome || currentValues.nando || currentValues.duda || currentValues.gabriel || currentValues.renan || currentValues.luiz || currentValues.otherExpenses)
+            {current && (currentValues.salary || currentValues.youtube || currentValues.otherIncome || currentValues.extraIncome || currentValues.nando || currentValues.duda || currentValues.gabriel || currentValues.chatgpt || currentValues.luiz || currentValues.otherExpenses)
               ? `${money(currentNet)} em ${shortMonth.format(new Date(currentKey + "-01T12:00:00Z"))}`
               : "Abrir lançamentos"}
           </span>
