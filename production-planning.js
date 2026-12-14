@@ -10,7 +10,7 @@
   const profiles = {
     "panza-01": {label:"PANZA 01", kind:"panza", editor:"Nando", intro:"IA", narration:"8 a 9 min"},
     "panza-02": {label:"PANZA 02", kind:"panza", editor:"Nando", intro:"Duda", narration:"8 a 9 min"},
-    "panza-03": {label:"PANZA 03", kind:"panza", editor:"Duda", intro:"IA"},
+    "panza-03": {label:"PANZA 03", kind:"panza", editor:"IA", intro:"Duda"},
     "falso-9": {label:"FALSO 9", kind:"falso9", editor:"IA", intro:"Luiz", narration:"10 a 13 min"}
   };
   const projects = [
