@@ -943,5 +943,14 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .finance-cash-field input::-webkit-outer-spin-button,
 .finance-cash-field input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
 .finance-cash-field input[type=number] { -moz-appearance:textfield; appearance:textfield; }
+.finance-cash-card { align-content:start; }
+.finance-cash-hint { color:var(--studio-muted); font-size:11px; font-style:normal; font-weight:600; }
+.finance-cash-result { background:linear-gradient(180deg,#f7faff,#fff); border-color:#c9d8ff; }
+.finance-cash-value { color:var(--studio-ink); font-size:26px; font-weight:900; line-height:1.1; letter-spacing:-.02em; }
+.finance-cash-value[data-negative="true"] { color:#8a2d22; }
+.finance-cash-breakdown { display:flex; flex-wrap:wrap; gap:6px; }
+.finance-cash-breakdown span { padding:4px 8px; border-radius:999px; background:#eef3ff; color:#2b4bb5; font-size:11px; font-weight:800; }
+.finance-cash-breakdown .plus { background:#e9f9ef; color:#177245; }
+.finance-cash-breakdown .minus { background:#fdeeee; color:#9b2c22; }
 @media (max-width:640px) { .finance-cash { grid-template-columns:1fr; } }
 
