@@ -2335,10 +2335,20 @@
         cloudEtagRef.current = etag;
         try {localStorage.setItem(BASE_KEY, JSON.stringify(cloudBaseRef.current));} catch {}
       }
+      function clearLegacySnapshot() {
+        // O snapshot antigo em localStorage pode ocupar os ~5 MB da cota e impedir
+        // que preferências pequenas (notificações lidas, financeiro) sejam salvas.
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem("producao_videos_sim_nao_v10");
+          localStorage.removeItem("producao_videos_v9");
+        } catch {}
+      }
       function cacheProjects(videos, pending) {
         return accessProjectCache({videos, pending, base: cloudBaseRef.current}).then(() => {
           setLocalSaveFailed(false);
           try { localStorage.removeItem(PENDING_KEY); } catch {}
+          clearLegacySnapshot();
         }).catch(() => {
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(videos));
@@ -2498,6 +2508,7 @@
           hasLocal = true;
           pendingSaveRef.current = Boolean(cached.pending);
           cloudBaseRef.current = cached.base || {};
+          clearLegacySnapshot();
         }
         if (pendingSaveRef.current) setCloudStatus("saving");
           else await syncFromCloud();
