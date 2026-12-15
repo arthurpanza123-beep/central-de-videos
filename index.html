@@ -25,7 +25,7 @@
         for (const [month, fields] of Object.entries(input)) {
           if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !fields || typeof fields !== "object") continue;
           const entries = Object.entries(fields).filter(([field,cents]) => allowed.has(field) && Number.isSafeInteger(cents) && cents >= 0);
-          if (entries.length) saved[month] = {...Object.fromEntries(entries), ...saved[month]};
+          if (entries.length) saved[month] = {...saved[month], ...Object.fromEntries(entries)};
         }
         localStorage.setItem(key, JSON.stringify(saved));
       } catch {}
