@@ -3198,14 +3198,14 @@
                             {!isQuase && deliveries.length > 0 && <p>{deliveryProgress(deliveries)}</p>}
                           </div>
                           <div className="compact-uploads">
-                            {isQuase && <label className="studio-upload" onDragOver={event => event.preventDefault()}
+                            <label className="studio-upload" onDragOver={event => event.preventDefault()}
                               onDrop={event => { event.preventDefault(); uploadThumbnails(video.id, event.dataTransfer.files); }}>
                               Adicionar thumbs
                               <input className="sr-only" aria-label="Adicionar thumbs" type="file" accept="image/*" multiple onChange={event => {
                                 uploadThumbnails(video.id, event.currentTarget.files);
                                 event.currentTarget.value = "";
                               }} />
-                            </label>}
+                            </label>
                             {!expandedDetails[video.id] && pdfImportControl(video)}
                             {upload && (!expandedDetails[video.id] || upload.source !== "pdf") &&
                               <span className="compact-upload-status" role="status">{uploadText}</span>}
@@ -3289,7 +3289,7 @@
                                       ? "bg-black border-[#2d2d38] hover:border-red-500"
                                       : "bg-[#111116] border-dashed border-[#363644] hover:border-red-500"
                                   }`}
-                                  onClick={isQuase && !video.posted ? () => document.getElementById(`yt-v14-${video.id}-${idx}`)?.click() : undefined}
+                                  onClick={!video.posted ? () => document.getElementById(`yt-v14-${video.id}-${idx}`)?.click() : undefined}
                                 >
                                   {thumb ? (
                                     <img
@@ -3301,7 +3301,7 @@
                                     <div className="relative w-full h-full flex flex-col items-center justify-center p-3 text-zinc-400 group-hover:text-white transition">
                                       <span className="text-3xl mb-1.5 opacity-80 group-hover:scale-110 transition">📁</span>
                                       <span className="text-xs font-black tracking-wider uppercase text-zinc-300">
-                                        {isQuase && !video.posted ? "Subir thumbnail" : "Sem thumbnail"}
+                                        {!video.posted ? "Subir thumbnail" : "Sem thumbnail"}
                                       </span>
                                       <span className="text-[10px] text-zinc-500 font-bold mt-0.5">
                                         Formato 16:9
@@ -3309,7 +3309,7 @@
                                     </div>
                                   )}
 
-                                  {isQuase && !video.posted && thumb && (
+                                  {!video.posted && thumb && (
                                     <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                                       <span className="text-xs font-black text-white bg-red-600 px-3 py-1.5 rounded-lg shadow-md">
                                         Trocar Thumbnail
@@ -3325,11 +3325,12 @@
                                     onChange={(e) => {
                                       const f = e.target.files?.[0];
                                       if (f) updateThumb(video.id, idx, f);
+                                      e.target.value = "";
                                     }}
                                   />
                                 </div>
 
-                                {isQuase && !video.posted && thumb && (
+                                {!video.posted && thumb && (
                                   <div className="flex justify-end">
                                     <button
                                       type="button"
