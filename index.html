@@ -1533,7 +1533,7 @@
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
       const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
       // Todo mês começa com estes lançamentos fixos; só o YouTube muda e o usuário informa.
-      const monthlyDefaults = {salary: 170000, nando: 15000, duda: 15000, luiz: 40000, chatgpt: 25000};
+      const monthlyDefaults = {salary: 170000, nando: 20000, duda: 20000, luiz: 40000, chatgpt: 25000};
       const [months] = useState(() => {
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { saved = {}; }
@@ -1593,7 +1593,7 @@
               </div>
             </div>
           </div>
-          <p className="finance-cash-note">O YouTube que entra no mês foi produzido no mês anterior e cai dia 24–26, junto com Luís e ChatGPT. Já o salário e Nando/Duda ficam no dia 06.</p>
+          <p className="finance-cash-note">Salário, Luís e ChatGPT ficam no dia 05–06. YouTube (produção do mês anterior) e Nando/Duda ficam no dia 24–26.</p>
           <div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
