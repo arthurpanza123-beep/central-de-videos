@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=29" />
+  <link rel="stylesheet" href="./studio.css?v=30" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1536,6 +1536,27 @@
         try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
         catch { return {}; }
       });
+      const cashKey = STORAGE_KEY + "_finance_cash";
+      const [cash, setCash] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(cashKey) || "null");
+          return saved && typeof saved === "object"
+            ? {current: Number.isFinite(saved.current) ? saved.current : null, until06: Number.isFinite(saved.until06) ? saved.until06 : null}
+            : {current:null, until06:null};
+        } catch { return {current:null, until06:null}; }
+      });
+      function saveCash(patch) {
+        setCash(prev => {
+          const next = {...prev, ...patch};
+          try { localStorage.setItem(cashKey, JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }
+      function centsFromInput(value) {
+        if (value === "") return null;
+        const number = Number(value);
+        return Number.isFinite(number) ? Math.max(0, Math.round(number * 100)) : null;
+      }
       const rows = Object.entries({"2026-11":null,"2026-12":null,...months}).sort(([a], [b]) => b.localeCompare(a));
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
@@ -1559,6 +1580,26 @@
           <div className="finance-body-head">
             <p>Registros guardados neste navegador. Nada é publicado na nuvem.</p>
             <button type="button" className="studio-upload" onClick={() => { if (drawer.current) drawer.current.open = false; }}>Fechar</button>
+          </div>
+          <div className="finance-cash">
+            <label className="finance-cash-card">
+              <span>Dinheiro atual</span>
+              <div className="finance-cash-field">
+                <small>R$</small>
+                <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00"
+                  value={cash.current == null ? "" : cash.current / 100}
+                  onChange={event => saveCash({current: centsFromInput(event.currentTarget.value)})} />
+              </div>
+            </label>
+            <label className="finance-cash-card">
+              <span>Dinheiro até dia 06</span>
+              <div className="finance-cash-field">
+                <small>R$</small>
+                <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00"
+                  value={cash.until06 == null ? "" : cash.until06 / 100}
+                  onChange={event => saveCash({until06: centsFromInput(event.currentTarget.value)})} />
+              </div>
+            </label>
           </div>
           <div className="finance-months">
             {rows.map(([month, values]) => {
