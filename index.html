@@ -1532,9 +1532,19 @@
       const currency = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
       const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
+      // Todo mês começa com estes lançamentos fixos; só o YouTube muda e o usuário informa.
+      const monthlyDefaults = {salary: 170000, nando: 15000, duda: 15000, luiz: 40000, chatgpt: 25000};
       const [months] = useState(() => {
-        try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
-        catch { return {}; }
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { saved = {}; }
+        const nowDate = new Date();
+        const key = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`;
+        const existing = saved[key];
+        if (!existing || Object.keys(monthlyDefaults).some(name => !Object.prototype.hasOwnProperty.call(existing, name))) {
+          saved = {...saved, [key]: {...monthlyDefaults, ...(existing || {})}};
+          try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch {}
+        }
+        return saved;
       });
       // Dinheiro atual informado pelo usuário (R$ 5.050,00). Alterar aqui quando ele pedir.
       const currentMoney = 505000;
