@@ -952,5 +952,7 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .finance-cash-breakdown span { padding:4px 8px; border-radius:999px; background:#eef3ff; color:#2b4bb5; font-size:11px; font-weight:800; }
 .finance-cash-breakdown .plus { background:#e9f9ef; color:#177245; }
 .finance-cash-breakdown .minus { background:#fdeeee; color:#9b2c22; }
+.finance-cash-date { color:var(--studio-muted); font-size:11px; font-weight:800; }
+.finance-cash-note { margin:-6px 0 14px; color:var(--studio-muted); font-size:11px; font-weight:600; line-height:1.45; }
 @media (max-width:640px) { .finance-cash { grid-template-columns:1fr; } }
 

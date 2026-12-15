@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=32" />
+  <link rel="stylesheet" href="./studio.css?v=33" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1561,6 +1561,9 @@
       const currentSpent = total(expenses, currentValues);
       const currentNet = currentIncome - currentSpent;
       const until06 = currentMoney + currentIncome - currentSpent;
+      const next06Date = new Date(now.getFullYear(), now.getMonth(), 6, 12);
+      if (now.getDate() > 6) next06Date.setMonth(next06Date.getMonth() + 1);
+      const next06Label = new Intl.DateTimeFormat("pt-BR", {day:"2-digit", month:"2-digit"}).format(next06Date);
       return <details className="production-ahead finance-drawer" ref={drawer}>
         <summary>
           <span>Financeiro mensal</span>
@@ -1581,7 +1584,7 @@
               <strong className="finance-cash-value" data-negative={currentMoney < 0}>{money(currentMoney)}</strong>
             </div>
             <div className="finance-cash-card finance-cash-result">
-              <span>Dinheiro até dia 06</span>
+              <span>Dinheiro até dia 06 <small className="finance-cash-date">({next06Label})</small></span>
               <strong className="finance-cash-value" data-negative={until06 < 0}>{money(until06)}</strong>
               <div className="finance-cash-breakdown">
                 <span>Atual {money(currentMoney)}</span>
@@ -1590,6 +1593,7 @@
               </div>
             </div>
           </div>
+          <p className="finance-cash-note">O YouTube que entra no mês foi produzido no mês anterior e cai dia 24–26, junto com Luís e ChatGPT. Já o salário e Nando/Duda ficam no dia 06.</p>
           <div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
