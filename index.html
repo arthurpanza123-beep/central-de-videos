@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=31" />
+  <link rel="stylesheet" href="./studio.css?v=32" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1536,25 +1536,8 @@
         try { return JSON.parse(localStorage.getItem(storageKey)) || {}; }
         catch { return {}; }
       });
-      const cashKey = STORAGE_KEY + "_finance_cash";
-      const [currentMoney, setCurrentMoney] = useState(() => {
-        try {
-          const saved = JSON.parse(localStorage.getItem(cashKey) || "null");
-          return saved && Number.isFinite(saved.current) ? saved.current : null;
-        } catch { return null; }
-      });
-      function saveCurrentMoney(cents) {
-        setCurrentMoney(cents);
-        try {
-          const saved = JSON.parse(localStorage.getItem(cashKey) || "{}");
-          localStorage.setItem(cashKey, JSON.stringify({...saved, current: cents}));
-        } catch {}
-      }
-      function centsFromInput(value) {
-        if (value === "") return null;
-        const number = Number(value);
-        return Number.isFinite(number) ? Math.max(0, Math.round(number * 100)) : null;
-      }
+      // Dinheiro atual informado pelo usuário (R$ 5.050,00). Alterar aqui quando ele pedir.
+      const currentMoney = 505000;
       const rows = Object.entries({"2026-11":null,"2026-12":null,...months}).sort(([a], [b]) => b.localeCompare(a));
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
@@ -1567,7 +1550,7 @@
       const currentIncome = total(income, currentValues);
       const currentSpent = total(expenses, currentValues);
       const currentNet = currentIncome - currentSpent;
-      const until06 = currentMoney == null ? null : currentMoney + currentIncome - currentSpent;
+      const until06 = currentMoney + currentIncome - currentSpent;
       return <details className="production-ahead finance-drawer" ref={drawer}>
         <summary>
           <span>Financeiro mensal</span>
@@ -1583,26 +1566,18 @@
             <button type="button" className="studio-upload" onClick={() => { if (drawer.current) drawer.current.open = false; }}>Fechar</button>
           </div>
           <div className="finance-cash">
-            <label className="finance-cash-card">
+            <div className="finance-cash-card">
               <span>Dinheiro atual</span>
-              <div className="finance-cash-field">
-                <small>R$</small>
-                <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00"
-                  value={currentMoney == null ? "" : currentMoney / 100}
-                  onChange={event => saveCurrentMoney(centsFromInput(event.currentTarget.value))} />
-              </div>
-              <em className="finance-cash-hint">Valor que você tem hoje — você informa.</em>
-            </label>
+              <strong className="finance-cash-value" data-negative={currentMoney < 0}>{money(currentMoney)}</strong>
+            </div>
             <div className="finance-cash-card finance-cash-result">
               <span>Dinheiro até dia 06</span>
-              <strong className="finance-cash-value" data-negative={until06 != null && until06 < 0}>{until06 == null ? "—" : money(until06)}</strong>
-              {until06 == null
-                ? <em className="finance-cash-hint">Informe o dinheiro atual para calcular.</em>
-                : <div className="finance-cash-breakdown">
-                    <span>Atual {money(currentMoney)}</span>
-                    <span className="plus">+ Entradas {money(currentIncome)}</span>
-                    <span className="minus">− Gastos {money(currentSpent)}</span>
-                  </div>}
+              <strong className="finance-cash-value" data-negative={until06 < 0}>{money(until06)}</strong>
+              <div className="finance-cash-breakdown">
+                <span>Atual {money(currentMoney)}</span>
+                <span className="plus">+ Entradas {money(currentIncome)}</span>
+                <span className="minus">− Gastos {money(currentSpent)}</span>
+              </div>
             </div>
           </div>
           <div className="finance-months">
