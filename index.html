@@ -437,7 +437,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=33" />
+  <link rel="stylesheet" href="./studio.css?v=34" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1534,36 +1534,65 @@
       const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
       // Todo mês começa com estes lançamentos fixos; só o YouTube muda e o usuário informa.
       const monthlyDefaults = {salary: 170000, nando: 20000, duda: 20000, luiz: 40000, chatgpt: 25000};
+      const now = new Date();
+      const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      const nextKey = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, "0")}`;
       const [months] = useState(() => {
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { saved = {}; }
-        const nowDate = new Date();
-        const key = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`;
-        const existing = saved[key];
-        if (!existing || Object.keys(monthlyDefaults).some(name => !Object.prototype.hasOwnProperty.call(existing, name))) {
-          saved = {...saved, [key]: {...monthlyDefaults, ...(existing || {})}};
-          try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch {}
+        let changed = false;
+        for (const key of [currentKey, nextKey]) {
+          const existing = saved[key];
+          if (!existing || Object.keys(monthlyDefaults).some(name => !Object.prototype.hasOwnProperty.call(existing, name))) {
+            saved = {...saved, [key]: {...monthlyDefaults, ...(existing || {})}};
+            changed = true;
+          }
         }
+        if (changed) try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch {}
         return saved;
       });
       // Dinheiro atual informado pelo usuário (R$ 5.050,00). Alterar aqui quando ele pedir.
       const currentMoney = 505000;
-      const rows = Object.entries({"2026-11":null,"2026-12":null,...months}).sort(([a], [b]) => b.localeCompare(a));
+      const rows = Object.entries(months).filter(([month]) => month >= currentKey).sort(([a], [b]) =>
+        a === currentKey ? -1 : b === currentKey ? 1 : a.localeCompare(b));
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
       const groups = [["Origem das receitas", income], ["Quem recebeu", expenses]];
-      const now = new Date();
-      const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
       const drawer = useRef(null);
       const current = rows.find(([month]) => month === currentKey);
       const currentValues = current?.[1] || {};
       const currentIncome = total(income, currentValues);
       const currentSpent = total(expenses, currentValues);
       const currentNet = currentIncome - currentSpent;
-      const until06 = currentMoney + currentIncome - currentSpent;
-      const next06Date = new Date(now.getFullYear(), now.getMonth(), 6, 12);
-      if (now.getDate() > 6) next06Date.setMonth(next06Date.getMonth() + 1);
-      const next06Label = new Intl.DateTimeFormat("pt-BR", {day:"2-digit", month:"2-digit"}).format(next06Date);
+      const monthDate = (key, day) => {
+        const [year, month] = key.split("-").map(Number);
+        return new Date(year, month - 1, day, 12);
+      };
+      const next26Date = monthDate(now.getDate() <= 26 ? currentKey : nextKey, 26);
+      const next06Date = monthDate(now.getDate() <= 6 ? currentKey : nextKey, 6);
+      function projection(target) {
+        let entered = 0, spent = 0;
+        for (const key of [currentKey, nextKey]) {
+          const values = months[key] || {};
+          const day06 = monthDate(key, 6);
+          if (day06 > now && day06 <= target) {
+            entered += (values.salary || 0) + (values.otherIncome || 0) + (values.extraIncome || 0);
+            spent += (values.luiz || 0) + (values.chatgpt || 0) + (values.gabriel || 0) + (values.otherExpenses || 0);
+          }
+          const day26 = monthDate(key, 26);
+          if (day26 > now && day26 <= target) {
+            entered += (values.youtube || 0);
+            spent += (values.nando || 0) + (values.duda || 0);
+          }
+        }
+        return {entered, spent, balance: currentMoney + entered - spent};
+      }
+      const projection26 = projection(next26Date);
+      const projection06 = projection(next06Date);
+      const dayMonth = new Intl.DateTimeFormat("pt-BR", {day:"2-digit", month:"2-digit"});
+      const next26Label = dayMonth.format(next26Date);
+      const next06Label = dayMonth.format(next06Date);
       return <details className="production-ahead finance-drawer" ref={drawer}>
         <summary>
           <span>Financeiro mensal</span>
@@ -1584,29 +1613,41 @@
               <strong className="finance-cash-value" data-negative={currentMoney < 0}>{money(currentMoney)}</strong>
             </div>
             <div className="finance-cash-card finance-cash-result">
-              <span>Dinheiro até dia 06 <small className="finance-cash-date">({next06Label})</small></span>
-              <strong className="finance-cash-value" data-negative={until06 < 0}>{money(until06)}</strong>
+              <span>Projeção dia 26 <small className="finance-cash-date">({next26Label})</small></span>
+              <strong className="finance-cash-value" data-negative={projection26.balance < 0}>{money(projection26.balance)}</strong>
               <div className="finance-cash-breakdown">
                 <span>Atual {money(currentMoney)}</span>
-                <span className="plus">+ Entradas {money(currentIncome)}</span>
-                <span className="minus">− Gastos {money(currentSpent)}</span>
+                <span className="plus">+ Entradas {money(projection26.entered)}</span>
+                <span className="minus">− Gastos {money(projection26.spent)}</span>
+              </div>
+            </div>
+            <div className="finance-cash-card finance-cash-result">
+              <span>Dinheiro até dia 06 <small className="finance-cash-date">({next06Label})</small></span>
+              <strong className="finance-cash-value" data-negative={projection06.balance < 0}>{money(projection06.balance)}</strong>
+              <div className="finance-cash-breakdown">
+                <span>Atual {money(currentMoney)}</span>
+                <span className="plus">+ Entradas {money(projection06.entered)}</span>
+                <span className="minus">− Gastos {money(projection06.spent)}</span>
               </div>
             </div>
           </div>
-          <p className="finance-cash-note">Salário, Luís e ChatGPT ficam no dia 05–06. YouTube (produção do mês anterior) e Nando/Duda ficam no dia 24–26.</p>
+          <p className="finance-cash-note">Salário e Luís/ChatGPT ficam no dia 05–06. YouTube e Nando/Duda ficam no dia 24–26. Projeções de meses futuros não entram no dinheiro até dia 06.</p>
           <div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
               const scale = Math.max(received, spent, Math.abs(net), 1);
               const isCurrent = month === currentKey;
+              const isProjection = month > currentKey;
               const hasData = !!values;
               return <details className="finance-month" key={month}>
                 <summary>
                   <span className="finance-month-name">{monthName.format(new Date(month + "-01T12:00:00Z"))}</span>
                   {isCurrent && <span className="panel-count">Em curso</span>}
+                  {isProjection && <span className="panel-count">Projeção</span>}
                   <span className="finance-month-net" data-negative={net < 0}>{hasData ? money(net) : "Sem lançamentos"}</span>
                 </summary>
                 {hasData ? <div className="finance-month-body">
+                  {isProjection && <p className="finance-projection-note">Projeção de recebimento — não entra no dinheiro até dia 06.</p>}
                   <dl className="finance-results">
                     <div><dt>Receitas</dt><dd>{money(received)}</dd></div>
                     <div><dt>Despesas</dt><dd>{money(spent)}</dd></div>

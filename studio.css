@@ -934,7 +934,7 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 }
 
 /* Dinheiro atual / até dia 06 */
-.finance-cash { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.finance-cash { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
 .finance-cash-card { display:grid; gap:6px; padding:14px; border:1px solid var(--studio-line); border-radius:12px; background:#fff; }
 .finance-cash-card > span { color:var(--studio-muted); font-size:12px; font-weight:800; }
 .finance-cash-field { display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid #ccd6ea; border-radius:9px; background:#fbfcff; }
@@ -954,5 +954,6 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .finance-cash-breakdown .minus { background:#fdeeee; color:#9b2c22; }
 .finance-cash-date { color:var(--studio-muted); font-size:11px; font-weight:800; }
 .finance-cash-note { margin:-6px 0 14px; color:var(--studio-muted); font-size:11px; font-weight:600; line-height:1.45; }
-@media (max-width:640px) { .finance-cash { grid-template-columns:1fr; } }
+.finance-projection-note { margin:0; color:#2b4bb5; font-size:11px; font-weight:700; }
+@media (max-width:900px) { .finance-cash { grid-template-columns:1fr; } }
 
