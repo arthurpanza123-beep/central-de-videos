@@ -1096,6 +1096,19 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .task-people i {height:16px;width:16px;border-radius:50%;border:1px solid #b9c5da;display:grid;place-items:center}
 .task-people [data-done=true] {color:#11714c}
 .task-people [data-done=true] i {border:0}
+.task-people .project-drive {
+  display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:7px 11px;
+  border:1px solid #b8e4cf;border-radius:9px;background:#edfaf3;color:#096343;
+  font-size:12px;font-weight:750;text-decoration:none;
+}
+.task-people .project-drive:hover {background:#d9f6e7;border-color:#72c9a4}
+.task-people .project-drive:focus-visible {outline:2px solid #11714c;outline-offset:3px}
+.task-people .project-drive svg {background:#10835a;color:white;border-radius:50%;padding:2px;flex:none}
+.task-people .project-drive span {font-size:15px;line-height:1}
+@media(max-width:640px) {
+  .task-people:has(.project-drive) {gap:8px}
+  .task-people .project-drive {min-height:44px}
+}
 .finish-action {border:0;background:#eff2ff;min-height:36px}
 .task-confirm {font-size:12px;font-weight:700;gap:14px}
 .work-trash {margin-left:auto;height:38px;width:38px;border-radius:9px;color:#78829d}

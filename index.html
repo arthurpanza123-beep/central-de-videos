@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=36" />
+  <link rel="stylesheet" href="./studio.css?v=37" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1379,11 +1379,22 @@
       const ids = pending.map(row=>row.id);
       const confirming = confirm && JSON.stringify(confirm) === JSON.stringify(ids);
       return <div className="project-tasks">
-        <div className="task-people">{rows.map(row =>
-          <span key={row.id} data-done={deliveryIsComplete(row)}>
-            <i>{deliveryIsComplete(row) ? <StudioIcon name="check" size={13}/> : null}</i>
-            {row.task} · {row.editor}
-          </span>)}</div>
+        <div className="task-people">{rows.map(row => {
+          const done = deliveryIsComplete(row);
+          const links = done ? deliveryFiles(row) : [];
+          if (!links.length) return <span key={row.id} data-done={done}>
+            <i>{done && <StudioIcon name="check" size={13}/>}</i>
+            {row.task} · {row.editor}{done && " · Sem link"}
+          </span>;
+          return links.map(({label,href}) => {
+            const name = label ? row.editor + " · " + label : row.editor;
+            return <a key={row.id + "|" + label} className="project-drive" href={href}
+              target="_blank" rel="noopener noreferrer" title={row.task + " · " + name}
+              aria-label={"Drive · " + name + " · " + row.task + " (abre em nova aba)"}>
+              <StudioIcon name="check" size={15}/>Drive · {name}<span aria-hidden="true">↗</span>
+            </a>;
+          });
+        })}</div>
         {pending.length > 0 && (confirming ? <div className="task-confirm">
           <span>Concluir {pending.length === 1 ? "esta entrega" : "as "+pending.length+" entregas"} como administrador?</span>
           <button type="button" onClick={()=>setConfirm(null)}>Cancelar</button>
@@ -1471,6 +1482,16 @@
         const url = new URL(value);
         return ["https:", "http:"].includes(url.protocol) ? url.href : "";
       } catch { return ""; }
+    }
+
+    function deliveryFiles(item) {
+      const parts = [
+        {label:"Arthur", href:deliveryLink(item.deliveryUrls?.arthur)},
+        {label:"João", href:deliveryLink(item.deliveryUrls?.joao)}
+      ].filter(part=>part.href);
+      if (parts.length) return parts;
+      const href = deliveryLink(item.deliveryUrl);
+      return href ? [{label:"", href}] : [];
     }
 
     function editorPortalUrl() {
@@ -2200,7 +2221,7 @@
                 {items.map(({item,log})=>{
                   const complete = deliveryIsComplete(item);
                   const fresh = deliveryIsFresh(log,item,now);
-                  const deliveryUrls = item.deliveryUrls && typeof item.deliveryUrls === "object" ? item.deliveryUrls : null;
+                  const files = complete ? deliveryFiles(item) : [];
                   return <div className={"delivery-task" + (complete ? " is-complete" : "") + (fresh ? " is-fresh" : "")} key={item.id}>
                     <div className="delivery-task-head">
                       <div><EditorName name={item.editor} /> <span>{item.task}{item.share != null && item.share < 100 ? ` · ${item.share}%` : ""}</span></div>
@@ -2210,14 +2231,10 @@
                       {log.completedAt ? `${deliveryAgeLabel(log,item,now)} · ${log.completedBy || "equipe"} · ${date.format(log.completedAt)}` : "Entrega registrada sem data."}
                     </p>}
                     {complete && <div className="delivery-drive-links">
-                      {deliveryUrls && (deliveryLink(deliveryUrls.arthur) || deliveryLink(deliveryUrls.joao))
-                        ? <>
-                            {deliveryLink(deliveryUrls.arthur) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.arthur)} target="_blank" rel="noreferrer">Arthur · Abrir entrega no Drive ↗</a>}
-                            {deliveryLink(deliveryUrls.joao) && <a className="delivery-drive-link" href={deliveryLink(deliveryUrls.joao)} target="_blank" rel="noreferrer">João · Abrir entrega no Drive ↗</a>}
-                          </>
-                        : deliveryLink(item.deliveryUrl)
-                          ? <a className="delivery-drive-link" href={deliveryLink(item.deliveryUrl)} target="_blank" rel="noreferrer">Abrir entrega no Drive ↗</a>
-                          : <p className="delivery-no-link">Entrega sem link.</p>}
+                      {files.length ? files.map(({label,href}) =>
+                        <a key={label} className="delivery-drive-link" href={href} target="_blank" rel="noopener noreferrer">
+                          {label && label + " · "}Abrir entrega no Drive ↗
+                        </a>) : <p className="delivery-no-link">Entrega sem link.</p>}
                     </div>}
                   </div>;
 
