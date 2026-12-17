@@ -95,8 +95,8 @@
     }
     input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
     @media (max-width: 640px) {
-      header { position: relative !important; padding: .75rem !important; }
-      header > div { gap: .65rem !important; }
+      header:not(.studio-header) { position: relative !important; padding: .75rem !important; }
+      header:not(.studio-header) > div { gap: .65rem !important; }
       main { padding: .75rem !important; }
       main > div { gap: .9rem !important; }
     }
@@ -104,8 +104,6 @@
     * { box-sizing: border-box; }
     .production-card { min-width: 0; }
     .production-options-grid { column-gap: 0 !important; row-gap: 0 !important; }
-    .production-options-grid .title-editor { min-height: 180px !important; font-size: 22px !important; line-height: 1.45 !important; }
-    .production-options-grid .thumb-option { gap: 10px !important; padding: 7px !important; }
     .production-options-grid .thumb-option > div:nth-child(2) > div:first-child { aspect-ratio: 16 / 9 !important; }
     .production-options-grid img { object-fit: contain !important; background: #f8faff !important; }
     .production-options-grid .group:hover img { transform: none !important; }
@@ -175,8 +173,8 @@
       .settings-panel { grid-template-columns: minmax(0,1fr); padding: 18px; gap: 26px; }
     }
     @media (max-width: 640px) {
-      header > div > nav, header > div > div { width: 100%; justify-content: space-between; }
-      header nav button { flex: 1; justify-content: center; }
+      header:not(.studio-header) > div > nav, header:not(.studio-header) > div > div { width: 100%; justify-content: space-between; }
+      header:not(.studio-header) nav button { flex: 1; justify-content: center; }
       .production-card { padding: 12px !important; }
       .production-card > div:first-child > div:first-child { gap: 12px; }
       .production-card > div:first-child > div:first-child > div:first-child { width: 100%; min-width: 0; }
@@ -437,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=35" />
+  <link rel="stylesheet" href="./studio.css?v=36" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -540,9 +538,7 @@
     .jota-media form { display:grid; gap:8px; }
     .jota-media form [role="alert"] { color:#8a2d22; }
     @media (max-width: 640px) {
-      .studio-header > div > .studio-nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
-      .studio-header .studio-nav > button { min-height: 44px; justify-content: center; padding-inline: 6px; white-space: normal; }
-      .studio-header > div > div > button, .jota-actions > :is(button,a,label), .jota-stage .studio-upload { min-height: 44px; }
+      .jota-actions > :is(button,a,label), .jota-stage .studio-upload { min-height: 44px; }
       .jota-actions > :is(a,label), .jota-stage .studio-upload { display: inline-flex; align-items: center; }
       .jota-actions > label { gap: 5px; }
       .jota-board .jota-project { display: grid; grid-template-columns: 1fr; gap: 12px; }
@@ -1346,6 +1342,12 @@
 
     function StudioIcon({name, size=17}) {
       const paths = {
+        board:"M3 4h18v16H3zM9 4v16m6-16v16",
+        layers:"M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
+        inbox:"M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5",
+        bell:"M6 10a6 6 0 1 1 12 0c0 4 2 5 2 7H4c0-2 2-3 2-7M10 20q2 2 4 0",
+        posted:"M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M8 12l3 3 5-6",
+        wallet:"M4 7h15a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2l12-2v4M21 11h-5v5h5",
         search:"M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0",
         arrow:"M6 9l6 6 6-6", check:"M4 12l5 5L20 6",
         date:"M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M8 3v4m8-4v4M3 10h18",
@@ -1582,7 +1584,7 @@
       const next06Label = dayMonth.format(next06Date);
       return <details className="production-ahead finance-drawer" ref={drawer}>
         <summary>
-          <span>Financeiro mensal</span>
+          <span className="finance-title"><StudioIcon name="wallet" size={17}/>Financeiro mensal</span>
           <span className="finance-drawer-summary">
             {current && (currentValues.salary || currentValues.youtube || currentValues.otherIncome || currentValues.extraIncome || currentValues.nando || currentValues.duda || currentValues.gabriel || currentValues.chatgpt || currentValues.luiz || currentValues.otherExpenses)
               ? `${money(currentNet)} em ${shortMonth.format(new Date(currentKey + "-01T12:00:00Z"))}`
@@ -1763,6 +1765,7 @@
       const currentWeek = localDateKey(currentMonday);
       const nextWeek = localDateKey(nextMonday);
       const [week, setWeek] = useState(currentWeek);
+      const [collapsed,setCollapsed] = useState(false);
       const days = Array.from({length:7},(_,index) => {
         const date = parseDateKey(week);
         date.setDate(date.getDate() + index);
@@ -1791,13 +1794,15 @@
       function changeWeek(nextWeekKey) {
         if (nextWeekKey === week) return;
         setWeek(nextWeekKey);
+        setCollapsed(false);
       }
       return (
         <section className="weekly-plan" aria-labelledby="weekly-title">
           <div className="weekly-head">
-            <div>
-              <p className="studio-kicker"><span aria-hidden="true"></span> {range}</p>
-              <h1 id="weekly-title">Agenda da semana</h1>
+            <div className="agenda-title">
+              <h1 id="weekly-title"><button type="button" aria-expanded={!collapsed} aria-controls="agenda-projects"
+                onClick={()=>setCollapsed(value=>!value)}>Agenda da semana<StudioIcon name="arrow" size={18}/></button></h1>
+              <span>{range}</span>
             </div>
             <div className="weekly-controls">
               <div className="weekly-switch" role="group" aria-label="Semana da agenda">
@@ -1813,29 +1818,39 @@
                 }} /></label>
             </div>
           </div>
-          <div className="weekly-body" role="region" aria-label="Projetos e entregas da semana" tabIndex={0}>
-          <div className="weekly-grid">
+          <div id="agenda-projects" hidden={collapsed} className="weekly-body" role="region" aria-label="Projetos e entregas da semana">
+          <div key={week} className="week-strip" tabIndex={0}>
             {scheduled.map(project => {
               const {video} = project;
               const thumb = projectCover(video);
               const date = parseDateKey(project.date);
-              const weekdayName = date ? (WEEKDAYS.find(day => day.day === date.getDay())?.name || "").toUpperCase() : "";
-              const dateLabel = date ? shortDate(project.date) : "";
-              const cover = thumb ? <img src={thumb} alt="" /> : <span aria-hidden="true">{project.initials || "▶"}</span>;
-              const tone = project.tone || (planning.kindFor(video) === "falso9" ? "mint" : "blue");
+              const weekdayName = date ? WEEKDAYS.find(day=>day.day===date.getDay())?.label : "";
+              const today = project.date===localDateKey();
+              const channel = video.channel==="quase" ? "Quase Relevantes" : planning.kindFor(video)==="falso9" ? "Falso 9" : "Panza";
+              const cover = thumb ? <img src={thumb} alt=""/> : <span className="cover-initials" aria-hidden="true">{project.initials || (channel==="Quase Relevantes" ? "QR" : channel==="Falso 9" ? "F9" : project.title.slice(0,2).toUpperCase())}</span>;
+              const team = project.rows.map(row=>row.editor).join(", ");
               return (
-              <article className="weekly-card" key={project.key}>
-                {video && !video.posted
-                  ? <a className={"weekly-cover " + tone} href={"#project-" + video.id} onClick={event => { event.preventDefault(); onOpenProject(video); }} aria-label={"Ir ao projeto " + project.title}>{cover}</a>
-                  : <div className={"weekly-cover " + tone}>{cover}</div>}
-                <h2>{project.title}</h2>
-                {date && <p className="weekly-date"><strong>{weekdayName}</strong><span>{dateLabel}</span></p>}
-                <p className="editor-load">{video.channel === "quase" ? ["Quase Relevantes", video.presenter].filter(Boolean).join(" · ") : planning.kindFor(video) === "falso9" ? "FALSO 9" : "PANZA"}</p>
-                {project.productionWeek && project.productionWeek !== week && <p className="editor-load">Produção na semana de {shortDate(project.productionWeek)}</p>}
-                {project.note && <p className="editor-load">{project.note}</p>}
-                {video?.posted && <p className="weekly-posted">✓ Postado</p>}
-                <AssignmentSummary rows={project.rows} />
-              </article>
+                <article key={project.key} className="agenda-item" data-today={today} data-channel={channel}>
+                  <div className="agenda-date">
+                    <time dateTime={project.date}>{today ? "Hoje" : weekdayName}<span>{shortDate(project.date)}</span></time>
+                    {video.posted ? <span className="agenda-posted"><StudioIcon name="check" size={13}/>Postado</span>
+                      : <span>{video.scheduledTime || planning.postingTime}</span>}
+                  </div>
+                  {video.posted ? <div className="agenda-thumb">{cover}</div> :
+                    <a className="agenda-thumb" href={"#project-"+video.id} onClick={event=>{event.preventDefault();onOpenProject(video);}} aria-label={"Ir ao projeto "+project.title}>{cover}</a>}
+                  <div className="agenda-caption">
+                    <span className="channel-line">{channel}</span>
+                    <h2 title={project.title}>{project.title}</h2>
+                    {project.productionWeek && project.productionWeek!==week && <p className="editor-load">Produção na semana de {shortDate(project.productionWeek)}</p>}
+                    {project.note && <p className="editor-load">{project.note}</p>}
+                  </div>
+                  {team ? <details className="agenda-team">
+                    <summary><span className="team-icons" aria-hidden="true">{project.rows.map(row=>
+                      <i key={row.id} data-tone={WEEK_EDITORS.find(e=>e.name===row.editor)?.tone}>{row.editor==="IA" ? "IA" : row.editor?.[0]}</i>)}</span>
+                      <span>{team}</span><StudioIcon name="arrow" size={14}/></summary>
+                    <AssignmentSummary rows={project.rows}/>
+                  </details> : video.presenter ? <div className="agenda-presenter"><StudioIcon name="audio" size={14}/>{video.presenter}</div> : null}
+                </article>
               );
             })}
             {openSlot && <article className="weekly-card weekly-reserved">
@@ -2965,72 +2980,29 @@
 
       return (
         <div className="studio-shell min-h-screen flex flex-col">
-          {/* HEADER MINIMALISTA NO TOPO (ABINHA PEQUENA + TELONA CHEIA) */}
-          <header className="studio-header sticky top-0 z-30 border-b px-4 sm:px-6 lg:px-8 py-2.5">
-            <div className="flex items-center justify-between gap-3 max-w-[1920px] mx-auto flex-wrap">
-              <div className="studio-wordmark"><img src="./studio-icon.svg" width="33" height="33" alt=""/>Central<span>Studio</span></div>
-              <nav aria-label="Projetos" className="studio-nav flex items-center gap-1 p-1 rounded-lg border">
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    setActiveTab("producao");
-                  }}
-                  aria-current={activeTab === "producao" ? "page" : undefined}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-black transition active:scale-95 ${
-                      activeTab === "producao"
-                        ? "bg-white text-black shadow-md"
-                      : "text-zinc-400 hover:text-white hover:bg-[#121212]"
-                  }`}
-                >
-                  <StudioIcon name="play" size={15}/>
-                  <span>Produção</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                      activeTab === "producao"
-                        ? "bg-black/10 text-black"
-                        : "bg-[#181818] text-zinc-400"
-                    }`}
-                  >
-                    {videos.filter(video => onChannel(video, "main") && !video.posted).length}
-                  </span>
-                </button>
-
-                {[["quase", "Quase", quaseCount, "Quase Relevantes"], ["jota", "Jota", jotaCount, "Linha de Produção Jota"], ["editor", "Entregas", editorPending, "Produção do Editor"], ["notificacoes", "Notificações", unreadCount, "Avisos de entregas"]].map(([tab,label,count,title]) =>
-                  <button key={tab} type="button" className="jota-tab" title={title} aria-current={activeTab === tab ? "page" : undefined}
-                    data-unread={tab === "notificacoes" && count > 0 ? "true" : undefined}
-                    onClick={() => {playSound("click"); setActiveTab(tab);}}><span>{label}</span><span className="panel-count">{count}</span></button>)}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    setActiveTab("postados");
-                  }}
-                  aria-current={activeTab === "postados" ? "page" : undefined}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-black transition active:scale-95 ${
-                      activeTab === "postados"
-                        ? "bg-white text-black shadow-md"
-                      : "text-zinc-400 hover:text-white hover:bg-[#121212]"
-                  }`}
-                >
-                  <span>✓</span>
-                  <span>Postados</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                      activeTab === "postados"
-                        ? "bg-black/10 text-black"
-                        : "bg-[#181818] text-zinc-400"
-                    }`}
-                  >
-                    {videos.filter(video => onChannel(video, "main") && video.posted).length}
-                  </span>
-                </button>
+          <header className="studio-header sticky top-0 z-30 border-b">
+            <div className="nav-line">
+              <nav aria-label="Projetos" className="panel-nav">
+                {[
+                  ["producao","Produção","board",videos.filter(video=>onChannel(video,"main") && !video.posted).length],
+                  ["quase","Quase","layers",quaseCount],
+                  ["jota","Jota","audio",jotaCount],
+                  ["editor","Entregas","inbox",editorPending],
+                  ["notificacoes","Notificações","bell",unreadCount],
+                  ["postados","Postados","posted",videos.filter(video=>onChannel(video,"main") && video.posted).length]
+                ].map(([key,label,icon,count])=>
+                  <button type="button" key={key} aria-current={activeTab===key ? "page" : undefined}
+                    data-unread={key==="notificacoes" && count>0 ? "true" : undefined}
+                    onClick={event=>{
+                      playSound("click");
+                      setActiveTab(key);
+                      const button = event.currentTarget, nav = button.parentElement;
+                      if (nav.scrollWidth>nav.clientWidth) nav.scrollLeft=button.offsetLeft-(nav.clientWidth-button.offsetWidth)/2;
+                    }}>
+                    <StudioIcon name={icon} size={17}/>{label}<span>{count}</span>
+                  </button>)}
               </nav>
-
-              {/* Right: Novo Projeto */}
-              <div className="flex items-center gap-2.5">
+              <div className="nav-sync">
                 {/* Indicador de Nuvem / Sincronização PC & Celular */}
                 <button
                   type="button"
@@ -3141,15 +3113,15 @@
                   return (
                     <section key={video.id} id={"project-" + video.id} aria-label={title}
                       className={"production-card work-card"+(video.posted ? " posted-card" : "")}
-                      data-ready={ready && !video.posted} data-open={open}>
+                      data-ready={ready && !video.posted} data-open={open} data-channel={kind} data-quase={isQuase}>
                       <div className="work-row">
                         <button type="button" className="work-cover" aria-label={video.posted ? title : (open ? "Recolher " : "Abrir ")+title}
                           disabled={video.posted} onClick={()=>toggleDetails(video.id)}>
-                          {cover ? <img src={cover} alt=""/> : <><StudioIcon name="image" size={26}/><span>Sem capa</span></>}
+                          {cover ? <img src={cover} alt=""/> : <span className="cover-initials" aria-hidden="true">{isQuase ? "QR" : kind==="Falso 9" ? "F9" : planning.projectByKey.get(video.planKey)?.initials || title.slice(0,2).toUpperCase()}</span>}
                         </button>
                         <div className="work-info">
                           <div className="work-meta">
-                            <span className="work-kind">{kind}</span>
+                            <span className="work-kind channel-line">{kind}</span>
                             <span><StudioIcon name="date" size={14}/>{day.formattedDate ? day.weekdayName+", "+day.formattedDate : "Data a definir"}{!video.posted && day.formattedDate && " · "+(video.scheduledTime || planning.postingTime)}</span>
                             {!video.posted && (today || day.daysUntil<0) && <b data-late={!today}>{today?"Hoje":"Atrasado"}</b>}
                           </div>
@@ -3194,7 +3166,7 @@
                           <button type="button" aria-label={"Excluir "+title} title="Excluir projeto" className="work-trash" onClick={()=>deleteVideo(video.id)}><StudioIcon name="trash"/></button>
                         </div>
                         <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
-                          <span className="script-panel-title">{isQuase ? "Roteiro geral de produção" : "Roteiro em PDF"}</span>
+                          <span className="script-panel-title"><StudioIcon name="pdf" size={17}/>{isQuase ? "Roteiro geral de produção" : "Roteiro em PDF"}</span>
                           {isQuase && video.presenter === "Arthur/Panza" && <div className="jota-actions">{[["qrOffPdf","Narração off"],["qrCameraPdf","Narração em câmera"]].map(([slot,label]) => <div key={slot}>{pdfImportControl(video,slot,label)} {video[slot]?.data && <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:video[slot]})}>Abrir {label}</button>}</div>)}</div>}
                           {video.scriptPdf?.name ? (
                             <span className="script-panel-name" title={video.scriptPdf.name}>{video.scriptPdf.name}</span>
@@ -3223,19 +3195,15 @@
                           return (
                             <div
                               key={idx}
-                              className="thumb-option flex flex-col bg-[#0b0b0e] border border-[#23232a] hover:border-[#383844] p-3 sm:p-4 rounded-2xl transition shadow-xl space-y-3"
+                              className="thumb-option flex flex-col bg-[#0b0b0e] border border-[#23232a] hover:border-[#383844] p-3 sm:p-4 rounded-2xl transition shadow-xl gap-3"
                             >
-                              {/* Option Header */}
-                              <div className="flex items-center justify-between pb-2 border-b border-[#1c1c22]">
-                                <span className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
-                                  <span className="w-2 h-2 rounded-full bg-white inline-block shadow-sm shadow-white/40"></span>
-                                  OPÇÃO {idx + 1}
-                                </span>
-                                {thumb && (
-                                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-0.5 rounded-md">
-                                    Thumb pronta ✓
-                                  </span>
-                                )}
+                              <div className="variant-caption">
+                                <span>Opção {idx+1}</span>
+                                {!video.posted && thumb && <button type="button" aria-pressed={projectCoverIndex(video)===idx}
+                                  onClick={()=>setVideos(prev=>prev.map(item=>item.id===video.id ? {...item,coverThumb:idx} : item))}>
+                                  {projectCoverIndex(video)===idx && <StudioIcon name="check" size={14}/>}
+                                  {projectCoverIndex(video)===idx ? "Capa da agenda" : "Usar como capa"}
+                                </button>}
                               </div>
 
                               {/* 16:9 Thumbnail Box com moldura nítida */}
@@ -3268,8 +3236,8 @@
 
                                   {!video.posted && thumb && (
                                     <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                                      <span className="text-xs font-black text-white bg-red-600 px-3 py-1.5 rounded-lg shadow-md">
-                                        Trocar Thumbnail
+                                      <span className="text-xs font-black text-white bg-indigo-600 px-3 py-1.5 rounded-lg shadow-md">
+                                        Trocar capa
                                       </span>
                                     </div>
                                   )}
@@ -3287,29 +3255,13 @@
                                   />
                                 </div>
 
-                                {!video.posted && thumb && (
-                                  <div className="flex justify-end">
-                                    <button
-                                      type="button"
-                                      onClick={() => removeThumb(video.id, idx)}
-                                      className="text-xs font-bold text-zinc-500 hover:text-red-400 transition cursor-pointer"
-                                    >
-                                      Remover foto ✕
-                                    </button>
-                                  </div>
-                                )}
+                                {!video.posted && thumb && <div className="variant-tools">
+                                  <button type="button" onClick={()=>document.getElementById("yt-v14-"+video.id+"-"+idx)?.click()}>Trocar capa</button>
+                                  <button type="button" onClick={()=>removeThumb(video.id,idx)}>Remover</button>
+                                </div>}
                               </div>
-
-                              {/* LINHA DE SEPARAÇÃO NÍTIDA ENTRE THUMBNAIL E TÍTULO */}
-                              <div className="thumb-divider border-t border-[#1c1c24] my-1" />
-                              {!video.posted && thumb && <button type="button" className="studio-upload"
-                                aria-pressed={projectCoverIndex(video) === idx}
-                                onClick={() => setVideos(prev => prev.map(item => item.id === video.id ? {...item, coverThumb:idx} : item))}>
-                                {projectCoverIndex(video) === idx ? "Capa da agenda ✓" : "Usar como capa"}
-                              </button>}
-
                               {/* Title Section com caixa e borda visualmente separadas */}
-                              <div className="space-y-2 flex-1 flex flex-col justify-between">
+                              <div className="space-y-2 flex flex-col mt-auto">
                                 <div className="title-editor-label flex items-center justify-between text-xs font-bold text-zinc-400">
                                   <span>Título</span>
                                 {title && <button type="button" className="title-copy" onClick={async event=>{
@@ -3330,9 +3282,9 @@
 
                                 <textarea
                                   rows={3}
-                                value={title}
-                                aria-label={"Título da opção "+(idx+1)}
-                                onChange={(e) => updateTitle(video.id, idx, e.target.value)}
+                                  value={title}
+                                  aria-label={"Título da opção "+(idx+1)}
+                                  onChange={(e) => updateTitle(video.id, idx, e.target.value)}
                                   maxLength={100}
                                   placeholder={`Título em destaque para a Opção ${idx + 1}...`}
                                   className="title-editor w-full bg-[#131318] hover:bg-[#16161d] focus:bg-[#16161d] border border-[#2b2b36] focus:border-white focus:ring-1 focus:ring-white/20 text-lg sm:text-xl font-black text-white p-4 rounded-xl focus:outline-none resize-none transition leading-snug placeholder:text-zinc-600 placeholder:font-normal shadow-inner"
