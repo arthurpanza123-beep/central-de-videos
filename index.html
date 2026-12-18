@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=41" />
+  <link rel="stylesheet" href="./studio.css?v=42" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1307,6 +1307,7 @@
       {date:"2027-01-14", title:"A definir", series:"Revivendo os Vídeos", channel:"Panza", team:"Intro Duda · Decupagem Nando"},
       {date:"2027-01-16", title:"Nova collab", series:"Collab João", channel:"Falso 9", team:"Intro Duda · Decupagem Duda + Nando + IA"}
     ];
+    const JOTA_DRIVE_URL = "https://drive.google.com/drive/folders/19IRL8TvBZ-z15EUHitx9iXlMEViKukYR?usp=drive_link";
     function formatWeekCount(videos, channel) {
       if (channel === "quase") {
         const arthur = videos.filter(item => item.presenter === "Arthur/Panza").length;
@@ -2293,6 +2294,96 @@
       </section>;
     }
 
+    function SimpleEditorBoard({entries, actions}) {
+      const [editing, setEditing] = useState(null);
+      const [url, setUrl] = useState("");
+      const [error, setError] = useState("");
+      const editorUrl = editorPortalUrl();
+      const rows = entries.filter(({video}) => !video.posted).sort((a, b) => {
+        const da = getVideoScheduledDate(a.video) || "9999";
+        const db = getVideoScheduledDate(b.video) || "9999";
+        const ta = a.video.titles?.find(Boolean) || planning.projectByKey.get(a.video.planKey)?.title || "";
+        const tb = b.video.titles?.find(Boolean) || planning.projectByKey.get(b.video.planKey)?.title || "";
+        return da.localeCompare(db) || ta.localeCompare(tb) || (a.item.task || "").localeCompare(b.item.task || "");
+      });
+      function openForm(videoId, itemId, editor, kind) {
+        const key = videoId + "|" + itemId + "|" + kind;
+        if (editing?.key === key) { setEditing(null); setError(""); return; }
+        setEditing({key, videoId, itemId, editor, kind});
+        setUrl("");
+        setError("");
+      }
+      function saveLink(event) {
+        event.preventDefault();
+        const href = deliveryLink(url.trim());
+        if (!href) { setError("Cole um link https:// válido do Drive."); return; }
+        actions.addLink(editing.videoId, {
+          taskId: editing.itemId,
+          editor: editing.editor,
+          kind: editing.kind,
+          url: href,
+          name: editing.kind === "audio" ? "Áudio" : "PDF"
+        });
+        setEditing(null);
+        setUrl("");
+        setError("");
+      }
+      return <section className="simple-delivery">
+        <div className="simple-delivery-head">
+          <h1>Entregas</h1>
+          <div className="simple-delivery-links">
+            <a href="https://drive.google.com/drive/folders/1iANx-hxgnBhbZN9v_em-sDz68w2g5qaL" target="_blank" rel="noopener noreferrer">Pasta no Drive ↗</a>
+            <a href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
+          </div>
+        </div>
+        {!rows.length ? <p className="simple-delivery-empty">Nenhuma tarefa em produção.</p> :
+          <div className="simple-task-list">
+            {rows.map(({video, item}) => {
+              const title = video.titles?.find(Boolean) || planning.projectByKey.get(video.planKey)?.title || "Projeto";
+              const materials = materialsFor(video, item.id, item.editor);
+              const audio = materials.filter(material => material.kind === "audio" && material.url);
+              const pdf = materials.filter(material => material.kind === "pdf" && material.url);
+              const files = deliveryIsComplete(item) ? deliveryFiles(item) : [];
+              const complete = deliveryIsComplete(item);
+              const itemKey = video.id + "|" + item.id;
+              const renderSlot = (kind, label, list) => {
+                const editKey = itemKey + "|" + kind;
+                const isEditing = editing?.key === editKey;
+                return <div className="simple-slot">
+                  {list.map(material => <span className="simple-material-wrap" key={material.id}>
+                    <a className="simple-material" href={material.url} target="_blank" rel="noopener noreferrer" title={material.name || label}>{kind === "audio" ? "▶ " + label : label}</a>
+                    <button type="button" className="simple-material-x" aria-label={"Remover " + label} onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
+                  </span>)}
+                  {!list.length && <button type="button" className={"simple-slot-add" + (isEditing ? " is-open" : "")} onClick={() => openForm(video.id, item.id, item.editor, kind)}>+ {label}</button>}
+                </div>;
+              };
+              return <div className="simple-task" key={itemKey} data-done={complete}>
+                <div className="simple-task-info">
+                  {complete && <span className="simple-task-check" aria-label="Entregue">✓</span>}
+                  <EditorName name={item.editor} />
+                  <span className="simple-task-name">{item.task}</span>
+                  <span className="simple-task-project">{title}</span>
+                </div>
+                <div className="simple-task-actions">
+                  {renderSlot("audio", "Áudio", audio)}
+                  {renderSlot("pdf", "PDF", pdf)}
+                  {files.length > 0 && <div className="simple-drive-links">
+                    {files.map(({label, href}) => <a key={href} className="simple-drive" href={href} target="_blank" rel="noopener noreferrer">{label ? label + " · " : ""}Drive ↗</a>)}
+                  </div>}
+                </div>
+                {editing && editing.videoId === video.id && editing.itemId === item.id && <form className="simple-link-form" onSubmit={saveLink}>
+                  <input type="url" required autoFocus value={url} onChange={event => setUrl(event.currentTarget.value)}
+                    placeholder={"Cole o link do Drive (" + (editing.kind === "audio" ? "áudio" : "PDF") + ")"} />
+                  <button type="submit">Salvar</button>
+                  <button type="button" onClick={() => { setEditing(null); setError(""); }}>Cancelar</button>
+                  {error && <span role="alert">{error}</span>}
+                </form>}
+              </div>;
+            })}
+          </div>}
+      </section>;
+    }
+
     function NotificationsBoard({notifications, onRead, onReadAll, now}) {
       const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
       return <section className="notifications-board">
@@ -2339,6 +2430,7 @@
       const [readNotifications, setReadNotifications] = useState(() => {
         try { return new Set(JSON.parse(localStorage.getItem(NOTIFICATIONS_KEY) || "[]")); } catch { return new Set(); }
       });
+      const [notificationsOpen, setNotificationsOpen] = useState(false);
       const [notificationToast, setNotificationToast] = useState(null);
       const seenNotificationsRef = useRef(null);
       const [queueTime, setQueueTime] = useState(Date.now);
@@ -2374,6 +2466,7 @@
       const [uploadNotes, setUploadNotes] = useState({});
       const uploadingRef = useRef(new Set());
       const [readingScriptId, setReadingScriptId] = useState(null);
+      const [readingScriptSlot, setReadingScriptSlot] = useState("scriptPdf");
       const [scriptFullscreenId, setScriptFullscreenId] = useState(null);
       const [loaded, setLoaded] = useState(false);
       const [cloudStatus, setCloudStatus] = useState("syncing"); // 'syncing', 'synced', 'saving', 'offline'
@@ -2415,6 +2508,13 @@
         const timer = setTimeout(() => setNotificationToast(null), 12000);
         return () => clearTimeout(timer);
       }, [notificationToast]);
+
+      useEffect(() => {
+        if (!notificationsOpen) return;
+        const close = event => { if (event.key === "Escape") setNotificationsOpen(false); };
+        document.addEventListener("keydown", close);
+        return () => document.removeEventListener("keydown", close);
+      }, [notificationsOpen]);
 
       useEffect(() => {
         if (!newVideo) return;
@@ -2811,11 +2911,12 @@
         </label>;
       }
 
-      function downloadScript(video) {
-        if (!video?.scriptPdf?.data) return;
+      function downloadScript(video, slot = "scriptPdf") {
+        const pdf = video?.[slot];
+        if (!pdf?.data) return;
         const link = document.createElement("a");
-        link.href = video.scriptPdf.data;
-        link.download = video.scriptPdf.name || "roteiro.pdf";
+        link.href = pdf.data;
+        link.download = pdf.name || "roteiro.pdf";
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -2875,7 +2976,7 @@
         setTimeout(() => {
           setVideos((prev) =>
             prev.map(video => {
-              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null, qrOffPdf:null, qrCameraPdf:null, materials:[]};
+              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null, scriptCameraPdf:null, qrOffPdf:null, qrCameraPdf:null, materials:[]};
               if (video.channel === "jota" && video.jotaProjectId === id) {
                 return {...video, scriptPdf:null, jotaOffPdf:null, jotaCameraPdf:null, jotaAudioUrl:"", jotaZipUrl:""};
               }
@@ -3050,13 +3151,9 @@
                 {[
                   ["producao","Produção","board",videos.filter(video=>onChannel(video,"main") && !video.posted).length],
                   ["quase","Quase","layers",quaseCount],
-                  ["jota","Jota","audio",jotaCount],
-                  ["editor","Entregas","inbox",editorPending],
-                  ["notificacoes","Notificações","bell",unreadCount],
-                  ["postados","Postados","posted",videos.filter(video=>onChannel(video,"main") && video.posted).length]
+                  ["editor","Entregas","inbox",editorPending]
                 ].map(([key,label,icon,count])=>
                   <button type="button" key={key} aria-current={activeTab===key ? "page" : undefined}
-                    data-unread={key==="notificacoes" && count>0 ? "true" : undefined}
                     onClick={event=>{
                       playSound("click");
                       setActiveTab(key);
@@ -3065,8 +3162,23 @@
                     }}>
                     <StudioIcon name={icon} size={17}/>{label}<span>{count}</span>
                   </button>)}
+                <button type="button" className="nav-subtle" aria-current={activeTab==="postados" ? "page" : undefined}
+                  onClick={event=>{
+                    playSound("click");
+                    setActiveTab("postados");
+                    const button = event.currentTarget, nav = button.parentElement;
+                    if (nav.scrollWidth>nav.clientWidth) nav.scrollLeft=button.offsetLeft-(nav.clientWidth-button.offsetWidth)/2;
+                  }}>
+                  <StudioIcon name="posted" size={15}/>Postados<span>{videos.filter(video=>onChannel(video,"main") && video.posted).length}</span>
+                </button>
               </nav>
               <div className="nav-sync">
+                <a className="nav-jota-link" href={JOTA_DRIVE_URL} target="_blank" rel="noopener noreferrer" title="Abrir o Drive do Jota">Jota ↗</a>
+                <button type="button" className="nav-bell" aria-label={`Notificações${unreadCount ? `: ${unreadCount} não lidas` : ""}`} aria-expanded={notificationsOpen}
+                  onClick={() => setNotificationsOpen(open => !open)}>
+                  <StudioIcon name="bell" size={18}/>
+                  {unreadCount > 0 && <span className="nav-bell-count">{unreadCount}</span>}
+                </button>
                 {/* Indicador de Nuvem / Sincronização PC & Celular */}
                 <button
                   type="button"
@@ -3100,6 +3212,40 @@
             </div>
           </header>
 
+          {notificationsOpen && <>
+            <div className="notif-backdrop" onClick={() => setNotificationsOpen(false)} />
+            <aside className="notifications-pop" role="dialog" aria-label="Notificações">
+              <div className="notifications-pop-head">
+                <strong>Notificações</strong>
+                {unreadNotifications.length > 0 && <button type="button" onClick={markAllNotificationsRead}>Marcar todas como lidas</button>}
+                <button type="button" className="notif-close" aria-label="Fechar notificações" onClick={() => setNotificationsOpen(false)}>✕</button>
+              </div>
+              {unreadNotifications.length ? <div className="notifications-pop-list">
+                {unreadNotifications.map(item => {
+                  const urls = item.deliveryUrls || {};
+                  const arthur = deliveryLink(urls.arthur);
+                  const joao = deliveryLink(urls.joao);
+                  const single = deliveryLink(item.deliveryUrl);
+                  const date = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short", timeStyle:"short", timeZone:"America/Sao_Paulo"});
+                  return <article className="notif-pop-item" key={item.id}>
+                    <span className="notif-pop-icon" aria-hidden="true">✓</span>
+                    <div className="notif-pop-body">
+                      <p><strong>{item.by}</strong> entregou <b>{item.task}</b></p>
+                      <span>{item.title}</span>
+                      <small>{notificationAge(item.at, queueTime)} · {date.format(item.at)}</small>
+                      <div className="notif-pop-actions">
+                        {arthur && <a href={arthur} target="_blank" rel="noreferrer">Arthur · abrir ↗</a>}
+                        {joao && <a href={joao} target="_blank" rel="noreferrer">João · abrir ↗</a>}
+                        {!arthur && !joao && single && <a href={single} target="_blank" rel="noreferrer">Abrir entrega ↗</a>}
+                        <button type="button" onClick={() => markNotificationRead(item.id)}>Marcar como lida</button>
+                      </div>
+                    </div>
+                  </article>;
+                })}
+              </div> : <p className="notifications-pop-empty">Tudo em dia.</p>}
+            </aside>
+          </>}
+
           {cloudStatus === "offline" && <div className="schedule-notice" role="status">
             <span>{cloudError} {localSaveFailed && "O navegador também não conseguiu guardar as alterações. Mantenha esta aba aberta até sincronizar."}</span>
           </div>}
@@ -3109,7 +3255,7 @@
               <strong>{notificationToast.by} entregou</strong>
               <span>{notificationToast.title}{notificationToast.extra ? ` · +${notificationToast.extra} aviso(s)` : ""}</span>
             </div>
-            <button type="button" onClick={() => { setActiveTab("notificacoes"); setNotificationToast(null); }}>Ver</button>
+            <button type="button" onClick={() => { setNotificationsOpen(true); setNotificationToast(null); }}>Ver</button>
             <button type="button" onClick={() => markNotificationRead(notificationToast.id)}>Marcar como lida</button>
             <button type="button" aria-label="Fechar" onClick={() => setNotificationToast(null)}>✕</button>
           </div>}
@@ -3125,9 +3271,7 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab === "notificacoes" ? <NotificationsBoard notifications={unreadNotifications} onRead={markNotificationRead} onReadAll={markAllNotificationsRead} now={queueTime} /> : activeTab === "editor" ? <EditorBoard entries={editorEntries} now={queueTime} actions={deliveryActions} /> : activeTab === "jota" ? <JotaBoard videos={videos.filter(video => video.channel === "jota")} loaded={loaded} projects={videos.filter(video => video.channel !== "jota")}
-              onSave={saveJotaMedia} onRecorded={(id,value)=>saveProductionSettings(id,{jotaRecorded:value})}
-              pdfControl={pdfImportControl} downloadScript={downloadScript} uploadNotes={uploadNotes} cloudStatus={cloudStatus} /> : <>
+            {activeTab === "editor" ? <SimpleEditorBoard entries={editorEntries} actions={deliveryActions} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
               {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
                 aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}<span className="panel-count">{view === "producao" ? activeVideos.length : postedVideos.length}</span></button>)}
@@ -3142,23 +3286,15 @@
                 else if (video.channel === "jota") setActiveTab("jota");
                 requestAnimationFrame(() => document.getElementById("project-" + video.id)?.scrollIntoView({block:"start"}));
               }} />}
-              <div className="list-tools">
+              <div className="list-tools list-tools-simple">
                 <h2>{inProduction ? "Em produção" : "Postados"} <span>{list.length}</span></h2>
-                {inProduction && <div className="list-filter" role="group" aria-label="Filtrar projetos">
-                  {[["all","Todos",cards.length],["today","Hoje",cards.filter(c=>c.today).length],["ready","Prontos",cards.filter(c=>c.ready).length]].map(([key,label,n])=>
-                    <button key={key} type="button" aria-pressed={viewFilter===key} onClick={()=>setViewFilter(key)}>{label} <span>{n}</span></button>)}
-                </div>}
-                <label className="list-search"><StudioIcon name="search"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar projeto ou editor" aria-label="Buscar projeto ou editor"/></label>
               </div>
             {displayedVideos.length === 0 ? (
               <div className="studio-empty text-center py-24 rounded-2xl border p-8 max-w-xl mx-auto my-12">
                 <span className="text-4xl block mb-3 opacity-60">🎬</span>
                 <p className="text-zinc-500 text-sm mb-4 font-semibold">
-                  {list.length ? "Nenhum projeto encontrado." : inProduction
-                    ? "Nenhum vídeo em produção no momento."
-                    : "Nenhum vídeo marcado como postado."}
+                  {inProduction ? "Nenhum vídeo em produção no momento." : "Nenhum vídeo marcado como postado."}
                 </p>
-                {list.length>0 && <button className="studio-upload" onClick={()=>{setViewFilter("all");setQuery("");}}>Limpar filtros</button>}
               </div>
             ) : (
               <div className="studio-projects">
@@ -3186,27 +3322,30 @@
                         <div className="work-info">
                           <div className="work-meta">
                             <span className="work-kind channel-line">{isQuase ? kind : kind==="Falso 9" ? "F9" : "PANZA"}</span>
-                            <span><StudioIcon name="date" size={14}/>{day.formattedDate ? day.weekdayName+", "+day.formattedDate : "Data a definir"}{!video.posted && day.formattedDate && " · "+(video.scheduledTime || planning.postingTime)}</span>
-                            {!video.posted && (today || day.daysUntil<0) && <b data-late={!today}>{today?"Hoje":"Atrasado"}</b>}
                           </div>
                           <h3>{title}</h3>
-                          {!video.posted && <div className="work-facts">
+                          {!video.posted && !isQuase && deliveries.length > 0 && <div className="work-deliveries">
+                            <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)}/>
+                          </div>}
+                          {!video.posted && !isQuase && video.scriptPdf?.data && <div className="work-facts work-facts-simple">
+                            <button type="button" onClick={()=>{setExpandedDetails(prev=>({...prev,[video.id]:true}));setReadingScriptSlot("scriptPdf");setReadingScriptId(video.id);}}>
+                              <StudioIcon name="pdf" size={15}/>Ver PDF</button>
+                          </div>}
+                          {!video.posted && isQuase && <div className="work-facts">
                             <button type="button" aria-pressed={audio} disabled={recordedByJota}
                               onClick={()=>saveProductionSettings(video.id,{audioRecorded:!audio})}>
                               <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
                             </button>
-                            {isQuase && <button type="button" aria-pressed={!!video.qrEdited} onClick={()=>saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>
-                              <StudioIcon name="play" size={14}/>{video.qrEdited ? "Vídeo editado" : "Marcar edição"}</button>}
-                            {!isQuase && deliveries.length>0 && <span data-done={done===deliveries.length}>
-                              <StudioIcon name="check" size={15}/>{done}/{deliveries.length} entregas</span>}
+                            <button type="button" aria-pressed={!!video.qrEdited} onClick={()=>saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>
+                              <StudioIcon name="play" size={14}/>{video.qrEdited ? "Vídeo editado" : "Marcar edição"}</button>
                             <label data-done={thumbCount===3} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); uploadThumbnails(video.id,e.dataTransfer.files);}}>
                               <StudioIcon name="image" size={15}/>{thumbCount}/3 capas{thumbCount<3 && <strong>+</strong>}
                               {thumbCount<3 ? <input className="sr-only" aria-label="Adicionar capas" type="file" accept="image/*" multiple
                                 onChange={e=>{uploadThumbnails(video.id,e.currentTarget.files);e.currentTarget.value="";}}/> :
                                 <button type="button" aria-label="Ver capas" onClick={()=>setExpandedDetails(prev=>({...prev,[video.id]:true}))}>Ver</button>}
                             </label>
-                            {!open && (video.scriptPdf?.data ? <button type="button" onClick={()=>{setExpandedDetails(prev=>({...prev,[video.id]:true}));setReadingScriptId(video.id);}}>
-                              <StudioIcon name="pdf" size={15}/>Ler PDF</button> : pdfImportControl(video))}
+                            {!open && (video.scriptPdf?.data ? <button type="button" onClick={()=>{setExpandedDetails(prev=>({...prev,[video.id]:true}));setReadingScriptSlot("scriptPdf");setReadingScriptId(video.id);}}>
+                              <StudioIcon name="pdf" size={15}/>Ver PDF</button> : pdfImportControl(video))}
                           </div>}
                         </div>
                         <div className="work-actions">
@@ -3226,7 +3365,6 @@
                       {!video.posted && open && <div className="work-detail" id={"detail-"+video.id}>
                         <div className="work-controls">
                           <PublicationDateControl videos={channelVideos} video={video} onSchedule={date=>handleDateChange(video.id,date)} onMoveVideo={moveCalendarVideo}/>
-                          {!isQuase && <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)}/>}
                           <button type="button" aria-label={"Excluir "+title} title="Excluir projeto" className="work-trash" onClick={()=>deleteVideo(video.id)}><StudioIcon name="trash"/></button>
                         </div>
                         <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
@@ -3237,14 +3375,17 @@
                           ) : (
                             <span className="script-panel-name">Nenhum roteiro importado</span>
                           )}
+                          {video.scriptCameraPdf?.name && <span className="script-panel-name script-camera-name" title={video.scriptCameraPdf.name}>Câmera: {video.scriptCameraPdf.name}</span>}
                           <div className="script-panel-actions">
                             {pdfImportControl(video)}
-                            {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => setReadingScriptId(readingScriptId === video.id ? null : video.id)}>{readingScriptId === video.id ? "Fechar leitura" : "Ler roteiro"}</button>}
-                            {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => downloadScript(video)}>Baixar roteiro</button>}
+                            {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => { setReadingScriptSlot("scriptPdf"); setReadingScriptId(readingScriptId === video.id && readingScriptSlot === "scriptPdf" ? null : video.id); }}>{readingScriptId === video.id && readingScriptSlot === "scriptPdf" ? "Fechar leitura" : "Ver PDF"}</button>}
+                            {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => downloadScript(video, "scriptPdf")}>Baixar PDF</button>}
+                            {video.scriptCameraPdf?.data && <button type="button" className="script-download" onClick={() => { setReadingScriptSlot("scriptCameraPdf"); setReadingScriptId(readingScriptId === video.id && readingScriptSlot === "scriptCameraPdf" ? null : video.id); }}>{readingScriptId === video.id && readingScriptSlot === "scriptCameraPdf" ? "Fechar câmera" : "Ver câmera"}</button>}
+                            {video.scriptCameraPdf?.data && <button type="button" className="script-download" onClick={() => downloadScript(video, "scriptCameraPdf")}>Baixar câmera</button>}
                           </div>
-                          {readingScriptId === video.id && video.scriptPdf?.data && (
+                          {readingScriptId === video.id && video[readingScriptSlot]?.data && (
                             <div className="script-reader">
-                              <iframe title={`Leitor do roteiro ${video.scriptPdf.name}`} src={video.scriptPdf.data + "#page=1&zoom=page-fit"} />
+                              <iframe title={`Leitor do roteiro ${video[readingScriptSlot].name}`} src={video[readingScriptSlot].data + "#page=1&zoom=page-fit"} />
                             </div>
                           )}
                         </div>
