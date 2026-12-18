@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=40" />
+  <link rel="stylesheet" href="./studio.css?v=41" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1304,8 +1304,8 @@
     const {projects:WEEK_PROJECTS, team:WEEK_EDITORS, deliveryRows} = planning;
     const EDITORIAL_WEEKS = [...new Set(WEEK_PROJECTS.map(project => project.week))];
     const PLANNED_AGENDA_SLOTS = [
-      {date:"2027-01-14", title:"A definir", series:"Revivendo os Vídeos"},
-      {date:"2027-01-16", title:"Nova collab", series:"Collab João"}
+      {date:"2027-01-14", title:"A definir", series:"Revivendo os Vídeos", channel:"Panza", team:"Intro Duda · Decupagem Nando"},
+      {date:"2027-01-16", title:"Nova collab", series:"Collab João", channel:"Falso 9", team:"Intro Duda · Decupagem Duda + Nando + IA"}
     ];
     function formatWeekCount(videos, channel) {
       if (channel === "quase") {
@@ -1547,7 +1547,7 @@
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
       const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
       // Todo mês começa com estes lançamentos fixos; só o YouTube muda e o usuário informa.
-      const monthlyDefaults = {salary: 170000, nando: 20000, duda: 20000, luiz: 40000, chatgpt: 25000};
+      const monthlyDefaults = {salary: 170000, nando: 35000, duda: 35000, luiz: 0, chatgpt: 25000};
       const now = new Date();
       const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
       const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -1837,19 +1837,21 @@
         const date = parseDateKey(slot.date);
         const weekdayName = date ? WEEKDAYS.find(day=>day.day===date.getDay())?.label : "";
         const today = slot.date === localDateKey();
+        const channel = slot.channel || "A definir";
+        const channelLabel = channel==="Falso 9" ? "F9" : channel==="Panza" ? "PANZA" : channel;
         return (
-          <article key={"slot-" + slot.date} className="agenda-item agenda-placeholder" data-today={today} data-channel="A definir">
+          <article key={"slot-" + slot.date} className="agenda-item agenda-placeholder" data-today={today} data-channel={channel}>
             <div className="agenda-date">
               <time dateTime={slot.date}>{today ? "Hoje" : weekdayName}<span>{shortDate(slot.date)}</span></time>
               <span>{planning.postingTime}</span>
             </div>
             <div className="agenda-thumb agenda-placeholder-thumb"><span className="cover-initials" aria-hidden="true">+</span></div>
             <div className="agenda-caption">
-              <span className="channel-line">A definir</span>
+              <span className="channel-line">{channelLabel}</span>
               {slot.title && slot.title !== "A definir" && <h2 title={slot.title}>{slot.title}</h2>}
               {slot.series && <p className="agenda-series">{slot.series}</p>}
             </div>
-            <div className="agenda-presenter agenda-placeholder-note">Canal e editores a definir</div>
+            <div className="agenda-presenter agenda-placeholder-note">{slot.team || "Canal e editores a definir"}</div>
           </article>
         );
       }
@@ -1863,7 +1865,7 @@
         const channelLabel = channel==="Falso 9" ? "F9" : channel==="Panza" ? "PANZA" : channel;
         const cover = thumb ? <img src={thumb} alt=""/> : <span className="cover-initials" aria-hidden="true">{channel==="Quase Relevantes" ? "QR" : channel==="Falso 9" ? "F9" : "PZ"}</span>;
         const series = video.series || project.series || "";
-        const team = project.rows.map(row=>row.editor).join(" + ");
+        const team = [...new Set(project.rows.map(row=>row.editor))].join(" + ");
         return (
           <article key={project.key} className="agenda-item" data-today={today} data-channel={channel}>
             <div className="agenda-date">

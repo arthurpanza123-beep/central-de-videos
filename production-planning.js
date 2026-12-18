@@ -7,11 +7,18 @@
     {name:"IA", tone:"mint", edition:1, intro:2},
     {name:"Luiz", tone:"sand", edition:0, intro:1}
   ];
+  const falso9CollabRows = [
+    {id:"Intro:Duda", task:"Intro", editor:"Duda", role:"intro", status:"pending", standard:true},
+    {id:"Decupagem inicial (0–4 min):Duda", task:"Decupagem inicial (0–4 min)", editor:"Duda", role:"edition", share:33, status:"pending", standard:true},
+    {id:"Decupagem intermediária (4–8 min):Nando", task:"Decupagem intermediária (4–8 min)", editor:"Nando", role:"edition", share:33, status:"pending", standard:true},
+    {id:"Decupagem final (8–12 min):IA", task:"Decupagem final (8–12 min)", editor:"IA", role:"edition", share:34, status:"pending", standard:true}
+  ];
   const profiles = {
     "panza-01": {label:"PANZA 01", kind:"panza", editor:"Nando", intro:"IA", narration:"8 a 9 min"},
     "panza-02": {label:"PANZA 02", kind:"panza", editor:"Nando", intro:"Duda", narration:"8 a 9 min"},
     "panza-03": {label:"PANZA 03", kind:"panza", editor:"IA", intro:"Duda"},
-    "falso-9": {label:"FALSO 9", kind:"falso9", editor:"IA", intro:"Luiz", narration:"10 a 13 min"}
+    "falso-9": {label:"FALSO 9", kind:"falso9", editor:"IA", intro:"Luiz", narration:"10 a 13 min"},
+    "falso-9-collab": {label:"FALSO 9 · Collab", kind:"falso9", editor:"Duda", intro:"Duda", narration:"12 min (6 min Panza + 6 min Jota)", rows:falso9CollabRows}
   };
   const projects = [
     {key:"especial-banheiristas", week:"2026-12-14", title:"Especial Banheiristas — 10 Milhões", initials:"10", tone:"mint", deliveryDate:"2026-12-14"},
@@ -23,17 +30,17 @@
     {key:"juninho-vitor-f9", week:"2026-12-21", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 60%:Nando", "Edição · 40%:Tales"], note:"Panza defende Vitor e João defende Juninho.", series:"Collab João"}
   ];
   const backlog = [
-    {key:"loud-banheiristas-f9", title:"LOUD vs Banheiristas", profile:"falso-9", series:"Collab João"},
-    {key:"goleiro-ze-wilson-f9", title:"Goleiro Zé vs Wilson", profile:"falso-9", series:"Collab João"},
+    {key:"loud-banheiristas-f9", title:"LOUD vs Banheiristas", profile:"falso-9-collab", series:"Collab João"},
+    {key:"goleiro-ze-wilson-f9", title:"Goleiro Zé vs Wilson", profile:"falso-9-collab", series:"Collab João"},
     {key:"historia-wilson", title:"A História do Wilson", profile:"panza-03", series:"A História Completa"},
     {key:"impostor-boca-09", title:"Impostor com Boca de 09", profile:"panza-01", series:"Revivendo os Vídeos"},
     {key:"youtubers-ganham-mais", title:"YouTubers que Ganham Mais que Profissionais", profile:"panza-02", series:"Tirando a Prova"},
-    {key:"historia-caio-lo", title:"A História do Caio Lo", profile:"panza-03", series:"A História Completa"},
-    {key:"bomba-vs-classe", title:"Bomba vs Classe", profile:"panza-01", series:"Tirando a Prova"},
+    {key:"historia-caio-lo", title:"A História do Caio Lo", profile:"panza-02", series:"A História Completa"},
+    {key:"bomba-vs-classe", title:"Bomba vs Classe", profile:"panza-02", series:"Tirando a Prova"},
     {key:"historia-vini-viner", title:"A História do Vini Viner", profile:"panza-02", series:"A História Completa"},
-    {key:"historia-vitor-lo", title:"A História do Vitor Lo", profile:"panza-03", series:"A História Completa"},
-    {key:"historia-capita", title:"A História do Capita", profile:"panza-01", series:"A História Completa"},
-    {key:"historia-julio-cocielo", title:"A História de Júlio Cocielo", profile:"panza-03", series:"A História Completa"}
+    {key:"historia-vitor-lo", title:"A História do Vitor Lo", profile:"panza-02", series:"A História Completa"},
+    {key:"historia-capita", title:"A História do Capita", profile:"panza-02", series:"A História Completa"},
+    {key:"historia-julio-cocielo", title:"A História de Júlio Cocielo", profile:"panza-02", series:"A História Completa"}
   ];
   const pending = {key:"panza-pendente-2026-12-21", week:"2026-12-21", title:"Documentário PANZA a definir", initials:"+", tone:"neutral", profile:"panza-03"};
   const projectByKey = new Map([...projects, ...backlog, pending].map(project => [project.key,project]));
@@ -63,6 +70,7 @@
 
   function profileRows(profile) {
     if (!profile) return [];
+    if (profile.rows) return profile.rows.map(row => ({...row}));
     const task = profile.kind === "falso9" ? "Edição do especial" : "Edição completa";
     return [
       {id:task + ":" + profile.editor, task, editor:profile.editor, role:"edition", share:100, status:"pending", standard:true},
