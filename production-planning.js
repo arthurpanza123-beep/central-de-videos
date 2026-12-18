@@ -18,13 +18,22 @@
     {key:"vozinha", week:"2026-12-14", title:"Reversão vs Vozinha", initials:"VO", tone:"lilac", profile:"panza-03"},
     {key:"nivel-profissional", week:"2026-12-14", title:"Banheiristas — Nível Profissional", initials:"NP", tone:"blue", profile:"panza-02", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
     {key:"collab-falso-9", week:"2026-12-14", title:"Caio vs Vitor — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
-    {key:"pizza", week:"2026-12-21", title:"Banheiristas — Desafio da Pizza", initials:"PI", tone:"blue", profile:"panza-01"},
-    {key:"juninho-neymar", week:"2026-12-21", title:"Juninho vs Neymar", initials:"JN", tone:"blue", profile:"panza-02", previous:["Edição completa:Tales"]},
-    {key:"juninho-vitor-f9", week:"2026-12-21", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 60%:Nando", "Edição · 40%:Tales"], note:"Panza defende Vitor e João defende Juninho."}
+    {key:"pizza", week:"2026-12-21", title:"Banheiristas — Desafio da Pizza", initials:"PI", tone:"blue", profile:"panza-01", series:"Revivendo os Vídeos"},
+    {key:"juninho-neymar", week:"2026-12-21", title:"Juninho vs Neymar", initials:"JN", tone:"blue", profile:"panza-02", previous:["Edição completa:Tales"], series:"Revivendo os Vídeos"},
+    {key:"juninho-vitor-f9", week:"2026-12-21", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 60%:Nando", "Edição · 40%:Tales"], note:"Panza defende Vitor e João defende Juninho.", series:"Collab João"}
   ];
   const backlog = [
-    {key:"loud-banheiristas-f9", title:"LOUD vs Banheiristas", profile:"falso-9"},
-    {key:"goleiro-ze-wilson-f9", title:"Goleiro Zé vs Wilson", profile:"falso-9"}
+    {key:"loud-banheiristas-f9", title:"LOUD vs Banheiristas", profile:"falso-9", series:"Collab João"},
+    {key:"goleiro-ze-wilson-f9", title:"Goleiro Zé vs Wilson", profile:"falso-9", series:"Collab João"},
+    {key:"historia-wilson", title:"A História do Wilson", profile:"panza-03", series:"A História Completa"},
+    {key:"impostor-boca-09", title:"Impostor com Boca de 09", profile:"panza-01", series:"Revivendo os Vídeos"},
+    {key:"youtubers-ganham-mais", title:"YouTubers que Ganham Mais que Profissionais", profile:"panza-02", series:"Tirando a Prova"},
+    {key:"historia-caio-lo", title:"A História do Caio Lo", profile:"panza-03", series:"A História Completa"},
+    {key:"bomba-vs-classe", title:"Bomba vs Classe", profile:"panza-01", series:"Tirando a Prova"},
+    {key:"historia-vini-viner", title:"A História do Vini Viner", profile:"panza-02", series:"A História Completa"},
+    {key:"historia-vitor-lo", title:"A História do Vitor Lo", profile:"panza-03", series:"A História Completa"},
+    {key:"historia-capita", title:"A História do Capita", profile:"panza-01", series:"A História Completa"},
+    {key:"historia-julio-cocielo", title:"A História de Júlio Cocielo", profile:"panza-03", series:"A História Completa"}
   ];
   const pending = {key:"panza-pendente-2026-12-21", week:"2026-12-21", title:"Documentário PANZA a definir", initials:"+", tone:"neutral", profile:"panza-03"};
   const projectByKey = new Map([...projects, ...backlog, pending].map(project => [project.key,project]));

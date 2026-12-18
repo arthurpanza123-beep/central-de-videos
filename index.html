@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=39" />
+  <link rel="stylesheet" href="./studio.css?v=40" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1303,6 +1303,10 @@
     const planning = ProductionPlanning;
     const {projects:WEEK_PROJECTS, team:WEEK_EDITORS, deliveryRows} = planning;
     const EDITORIAL_WEEKS = [...new Set(WEEK_PROJECTS.map(project => project.week))];
+    const PLANNED_AGENDA_SLOTS = [
+      {date:"2027-01-14", title:"A definir", series:"Revivendo os Vídeos"},
+      {date:"2027-01-16", title:"Nova collab", series:"Collab João"}
+    ];
     function formatWeekCount(videos, channel) {
       if (channel === "quase") {
         const arthur = videos.filter(item => item.presenter === "Arthur/Panza").length;
@@ -1817,7 +1821,38 @@
         setWeek(nextWeekKey);
         setCollapsed(false);
       }
+      function stepWeek(offset) {
+        const base = parseDateKey(week);
+        if (!base) return;
+        base.setDate(base.getDate() + 7 * offset);
+        changeWeek(localDateKey(base));
+      }
       const qrScheduled = scheduled.filter(record => record.video.channel === "quase");
+      const placeholderSlots = PLANNED_AGENDA_SLOTS.filter(slot => calendarWeekKey(slot.date) === week);
+      const mainAgendaItems = [
+        ...mainScheduled.map(record => ({date: record.date, record})),
+        ...placeholderSlots.map(slot => ({date: slot.date, slot}))
+      ].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+      function renderPlaceholder(slot) {
+        const date = parseDateKey(slot.date);
+        const weekdayName = date ? WEEKDAYS.find(day=>day.day===date.getDay())?.label : "";
+        const today = slot.date === localDateKey();
+        return (
+          <article key={"slot-" + slot.date} className="agenda-item agenda-placeholder" data-today={today} data-channel="A definir">
+            <div className="agenda-date">
+              <time dateTime={slot.date}>{today ? "Hoje" : weekdayName}<span>{shortDate(slot.date)}</span></time>
+              <span>{planning.postingTime}</span>
+            </div>
+            <div className="agenda-thumb agenda-placeholder-thumb"><span className="cover-initials" aria-hidden="true">+</span></div>
+            <div className="agenda-caption">
+              <span className="channel-line">A definir</span>
+              {slot.title && slot.title !== "A definir" && <h2 title={slot.title}>{slot.title}</h2>}
+              {slot.series && <p className="agenda-series">{slot.series}</p>}
+            </div>
+            <div className="agenda-presenter agenda-placeholder-note">Canal e editores a definir</div>
+          </article>
+        );
+      }
       function renderAgendaCard(project) {
         const {video} = project;
         const thumb = projectCover(video);
@@ -1827,7 +1862,8 @@
         const channel = video.channel==="quase" ? "Quase Relevantes" : planning.kindFor(video)==="falso9" ? "Falso 9" : "Panza";
         const channelLabel = channel==="Falso 9" ? "F9" : channel==="Panza" ? "PANZA" : channel;
         const cover = thumb ? <img src={thumb} alt=""/> : <span className="cover-initials" aria-hidden="true">{channel==="Quase Relevantes" ? "QR" : channel==="Falso 9" ? "F9" : "PZ"}</span>;
-        const team = project.rows.map(row=>row.editor).join(", ");
+        const series = video.series || project.series || "";
+        const team = project.rows.map(row=>row.editor).join(" + ");
         return (
           <article key={project.key} className="agenda-item" data-today={today} data-channel={channel}>
             <div className="agenda-date">
@@ -1840,6 +1876,7 @@
             <div className="agenda-caption">
               <span className="channel-line">{channelLabel}</span>
               <h2 title={project.title}>{project.title}</h2>
+              {series && <p className="agenda-series">{series}</p>}
               {project.productionWeek && project.productionWeek!==week && <p className="editor-load">Produção na semana de {shortDate(project.productionWeek)}</p>}
               {project.note && <p className="editor-load">{project.note}</p>}
             </div>
@@ -1864,22 +1901,17 @@
               <div className="weekly-switch" role="group" aria-label="Semana da agenda">
                 <button type="button" aria-pressed={week === currentWeek} onClick={() => changeWeek(currentWeek)}>Esta semana</button>
                 <button type="button" aria-pressed={week === nextWeek} onClick={() => changeWeek(nextWeek)}>Próxima</button>
-                {EDITORIAL_WEEKS.filter(key => key !== currentWeek && key !== nextWeek).map(key =>
-                  <button type="button" key={key} aria-pressed={week === key} onClick={() => changeWeek(key)}>Semana de {shortDate(key)}</button>)}
+                <button type="button" onClick={() => stepWeek(1)}>+1 semana</button>
+                <button type="button" onClick={() => stepWeek(2)}>+2 semanas</button>
               </div>
-              <label className="weekly-jump"><span className="sr-only">Ir para uma semana</span>
-                <input type="date" value={week} onChange={event => {
-                  const key = calendarWeekKey(event.currentTarget.value);
-                  if (key) changeWeek(key);
-                }} /></label>
             </div>
           </div>
           <div id="agenda-projects" hidden={collapsed} className="weekly-body" role="region" aria-label="Projetos e entregas da semana">
-          {!scheduled.length && !openSlot ? <p className="weekly-empty">Nenhuma publicação nesta semana.</p> : <div key={week} className="agenda-rows">
+          {!scheduled.length && !openSlot && !placeholderSlots.length ? <p className="weekly-empty">Nenhuma publicação nesta semana.</p> : <div key={week} className="agenda-rows">
             <section className="agenda-row" aria-label="Publicações PANZA e F9">
-              <div className="agenda-row-label"><i className="panza" aria-hidden="true"/><i className="f9" aria-hidden="true"/>PANZA · F9 <span>{mainScheduled.length}</span></div>
-              {mainScheduled.length || openSlot ? <div className="week-strip" tabIndex={0}>
-                {mainScheduled.map(renderAgendaCard)}
+              <div className="agenda-row-label"><i className="panza" aria-hidden="true"/><i className="f9" aria-hidden="true"/>PANZA · F9 <span>{mainAgendaItems.length}</span></div>
+              {mainAgendaItems.length || openSlot ? <div className="week-strip" tabIndex={0}>
+                {mainAgendaItems.map(item => item.record ? renderAgendaCard(item.record) : renderPlaceholder(item.slot))}
                 {openSlot && <article className="weekly-card weekly-reserved">
                   <span className="weekly-monogram sand" aria-hidden="true">+</span>
                   <h2>{pending.title}</h2>

@@ -1278,6 +1278,12 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .agenda-row-label i.qr { background:#9062d2; }
 .agenda-row-label span { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 5px; border-radius:6px; background:#eef1f8; color:#5a6780; font-size:10px; font-weight:800; letter-spacing:0; }
 .agenda-row-empty { margin:0; padding:13px 16px; border:1px dashed var(--studio-line); border-radius:14px; color:#7a869e; font-size:12px; font-weight:650; background:#fbfcfe; }
+.agenda-series { margin:2px 0 0; color:#5c6f8f; font-size:11px; font-weight:800; line-height:1.35; }
+[data-channel="A definir"] { --accent:#d97706; --pale:#fff0d8; --ink:#8a5300; }
+.agenda-item.agenda-placeholder { border-style:dashed; border-color:#f0c98a; background:linear-gradient(180deg,#fffaf1,#fff); }
+.agenda-placeholder-thumb .cover-initials { color:#b45309; background:linear-gradient(120deg,#fff7ea,#ffe7c2); }
+.agenda-placeholder-thumb .cover-initials::before,.agenda-placeholder-thumb .cover-initials::after { opacity:.18; border-color:#d97706; }
+.agenda-placeholder-note { color:#9a6a24; border-top-color:#f4e1c0; font-weight:700; }
 @media (max-width:640px) { .agenda-rows { gap:12px; } .agenda-row + .agenda-row { padding-top:12px; } }
 
 /* Identidade visual por canal: PANZA azul (#PZ) e F9 verde (#F9) */
