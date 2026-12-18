@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=37" />
+  <link rel="stylesheet" href="./studio.css?v=38" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1848,7 +1848,8 @@
               const weekdayName = date ? WEEKDAYS.find(day=>day.day===date.getDay())?.label : "";
               const today = project.date===localDateKey();
               const channel = video.channel==="quase" ? "Quase Relevantes" : planning.kindFor(video)==="falso9" ? "Falso 9" : "Panza";
-              const cover = thumb ? <img src={thumb} alt=""/> : <span className="cover-initials" aria-hidden="true">{project.initials || (channel==="Quase Relevantes" ? "QR" : channel==="Falso 9" ? "F9" : project.title.slice(0,2).toUpperCase())}</span>;
+              const channelLabel = channel==="Falso 9" ? "F9" : channel==="Panza" ? "PANZA" : channel;
+              const cover = thumb ? <img src={thumb} alt=""/> : <span className="cover-initials" aria-hidden="true">{channel==="Quase Relevantes" ? "QR" : channel==="Falso 9" ? "F9" : "PZ"}</span>;
               const team = project.rows.map(row=>row.editor).join(", ");
               return (
                 <article key={project.key} className="agenda-item" data-today={today} data-channel={channel}>
@@ -1860,7 +1861,7 @@
                   {video.posted ? <div className="agenda-thumb">{cover}</div> :
                     <a className="agenda-thumb" href={"#project-"+video.id} onClick={event=>{event.preventDefault();onOpenProject(video);}} aria-label={"Ir ao projeto "+project.title}>{cover}</a>}
                   <div className="agenda-caption">
-                    <span className="channel-line">{channel}</span>
+                    <span className="channel-line">{channelLabel}</span>
                     <h2 title={project.title}>{project.title}</h2>
                     {project.productionWeek && project.productionWeek!==week && <p className="editor-load">Produção na semana de {shortDate(project.productionWeek)}</p>}
                     {project.note && <p className="editor-load">{project.note}</p>}
@@ -2189,10 +2190,11 @@
             const partial = pct > 0 && !full && !half;
             const progressState = full ? "full" : half ? "half" : partial ? "partial" : "start";
             const cover = projectCover(video);
+            const coverFallback = video.channel==="quase" ? "QR" : planning.kindFor(video)==="falso9" ? "F9" : "PZ";
             const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
             return <article className="delivery-card" key={video.id} data-progress={progressState}>
               <div className="delivery-card-top">
-                <div className="delivery-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">▶</span>}</div>
+                <div className="delivery-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">{coverFallback}</span>}</div>
                 <div className="delivery-card-title">
                   <div className="delivery-card-heading">
                     <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
@@ -3134,11 +3136,11 @@
                       <div className="work-row">
                         <button type="button" className="work-cover" aria-label={video.posted ? title : (open ? "Recolher " : "Abrir ")+title}
                           disabled={video.posted} onClick={()=>toggleDetails(video.id)}>
-                          {cover ? <img src={cover} alt=""/> : <span className="cover-initials" aria-hidden="true">{isQuase ? "QR" : kind==="Falso 9" ? "F9" : planning.projectByKey.get(video.planKey)?.initials || title.slice(0,2).toUpperCase()}</span>}
+                          {cover ? <img src={cover} alt=""/> : <span className="cover-initials" aria-hidden="true">{isQuase ? "QR" : kind==="Falso 9" ? "F9" : "PZ"}</span>}
                         </button>
                         <div className="work-info">
                           <div className="work-meta">
-                            <span className="work-kind channel-line">{kind}</span>
+                            <span className="work-kind channel-line">{isQuase ? kind : kind==="Falso 9" ? "F9" : "PANZA"}</span>
                             <span><StudioIcon name="date" size={14}/>{day.formattedDate ? day.weekdayName+", "+day.formattedDate : "Data a definir"}{!video.posted && day.formattedDate && " · "+(video.scheduledTime || planning.postingTime)}</span>
                             {!video.posted && (today || day.daysUntil<0) && <b data-late={!today}>{today?"Hoje":"Atrasado"}</b>}
                           </div>

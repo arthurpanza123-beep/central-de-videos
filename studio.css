@@ -1266,3 +1266,12 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
   .variant-caption button,.variant-tools button {min-height:38px}
   .work-card .script-panel-title {font-size:12px}
 }
+
+/* Identidade visual por canal: PANZA azul (#PZ) e F9 verde (#F9) */
+[data-channel="Panza"] {--accent:#2f55d4;--pale:#e3ebff;--ink:#2340b8}
+[data-channel="Falso 9"] {--accent:#119a6d;--pale:#d9f5e8;--ink:#0b6b4c}
+.agenda-item .channel-line,.work-row .work-meta .work-kind.channel-line {
+  display:inline-flex;align-items:center;gap:6px;align-self:flex-start;
+  padding:4px 9px;border-radius:999px;background:var(--pale);color:var(--ink);
+  font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;
+}
