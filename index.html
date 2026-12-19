@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=43" />
+  <link rel="stylesheet" href="./studio.css?v=45" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1548,7 +1548,7 @@
       const monthName = new Intl.DateTimeFormat("pt-BR", {month:"long", year:"numeric", timeZone:"UTC"});
       const shortMonth = new Intl.DateTimeFormat("pt-BR", {month:"long", timeZone:"UTC"});
       // Todo mês começa com estes lançamentos fixos; só o YouTube muda e o usuário informa.
-      const monthlyDefaults = {salary: 170000, nando: 35000, duda: 35000, luiz: 0, chatgpt: 25000};
+      const monthlyDefaults = {salary: 150000, nando: 40000, duda: 40000, luiz: 40000, chatgpt: 0};
       const now = new Date();
       const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
       const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -1573,7 +1573,7 @@
         a === currentKey ? -1 : b === currentKey ? 1 : a.localeCompare(b));
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
-      const groups = [["Origem das receitas", income], ["Quem recebeu", expenses]];
+      const groups = [["Receitas", income, "income"], ["Despesas", expenses, "expense"]];
       const drawer = useRef(null);
       const current = rows.find(([month]) => month === currentKey);
       const currentValues = current?.[1] || {};
@@ -1650,7 +1650,6 @@
           <div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
-              const scale = Math.max(received, spent, Math.abs(net), 1);
               const isCurrent = month === currentKey;
               const isProjection = month > currentKey;
               const hasData = !!values;
@@ -1663,20 +1662,22 @@
                 </summary>
                 {hasData ? <div className="finance-month-body">
                   {isProjection && <p className="finance-projection-note">Projeção de recebimento — não entra no dinheiro até dia 06.</p>}
-                  <dl className="finance-results">
-                    <div><dt>Receitas</dt><dd>{money(received)}</dd></div>
-                    <div><dt>Despesas</dt><dd>{money(spent)}</dd></div>
-                    <div><dt>Saldo do mês</dt><dd data-negative={net < 0}>{money(net)}</dd></div>
+                  <dl className="finance-summary" aria-label="Resumo do mês">
+                    <div data-kind="income"><dt>Receita</dt><dd>{money(received)}</dd><small>Entradas do mês</small></div>
+                    <div data-kind="expense"><dt>Despesa</dt><dd>{money(spent)}</dd><small>Gastos do mês</small></div>
+                    <div data-kind="profit" data-negative={net < 0}><dt>Líquido / Lucro</dt><dd>{money(net)}</dd><small>Receita − Despesa</small></div>
                   </dl>
-                  <dl className="finance-chart" aria-label="Comparativo do mês">
-                    {[["Receitas", received], ["Despesas", spent], ["Saldo", net]].map(([label, value]) => <div key={label} data-kind={label} data-negative={value < 0}>
-                      <dt>{label}<strong>{money(value)}</strong></dt>
-                      <dd aria-hidden="true"><span style={{width:(Math.abs(value) / scale * 100) + "%"}} /></dd>
-                    </div>)}
-                  </dl>
-                  <div className="finance-groups">{groups.map(([label, entries]) => <div key={label}><h4>{label}</h4><dl className="monthly-finance-lines">
-                    {entries.filter(([name]) => values[name] > 0).map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
-                  </dl></div>)}</div>
+                  <div className="finance-groups">
+                    {groups.map(([label, entries, kind]) => {
+                      const active = entries.filter(([name]) => values[name] > 0);
+                      return <section className={"finance-group " + kind} key={label}>
+                        <div className="finance-group-head"><h4>{label}</h4><strong>{money(kind === "income" ? received : spent)}</strong></div>
+                        {active.length ? <dl className="monthly-finance-lines">
+                          {active.map(([name, field]) => <div key={name}><dt><i aria-hidden="true"/>{field}</dt><dd>{money(values[name])}</dd></div>)}
+                        </dl> : <p className="finance-group-empty">Nenhum lançamento.</p>}
+                      </section>;
+                    })}
+                  </div>
                 </div> : <p className="finance-empty">Sem lançamentos neste navegador.</p>}
               </details>;
             })}

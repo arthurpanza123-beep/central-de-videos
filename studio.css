@@ -1474,3 +1474,67 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
   .delivery-details-btn {grid-column:1/-1;justify-content:center;width:100%}
   .delivery-project-info h3 {font-size:14.5px}
 }
+
+/* Financeiro: resumo visual (Receita / Despesa / Líquido) */
+.finance-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 12px}
+.finance-summary > div {
+  display:grid;gap:3px;padding:13px 14px 12px;border-radius:14px;border:1px solid #dfe6f3;
+  background:#fff;overflow:hidden;
+}
+.finance-summary > div[data-kind="income"] {
+  --f-color:#12855a;--f-soft:#eafaf1;--f-border:#c8ebd8;
+  background:linear-gradient(135deg,#f1fcf6,#fff 65%);border-color:var(--f-border);
+}
+.finance-summary > div[data-kind="expense"] {
+  --f-color:#c04a3c;--f-soft:#fff0ee;--f-border:#f3d3ce;
+  background:linear-gradient(135deg,#fff6f4,#fff 65%);border-color:var(--f-border);
+}
+.finance-summary > div[data-kind="profit"] {
+  --f-color:#3249c8;--f-soft:#edf1ff;--f-border:#c9d4ff;
+  background:linear-gradient(135deg,#f1f4ff,#fff 65%);border-color:var(--f-border);
+}
+.finance-summary > div[data-kind="profit"][data-negative="true"] {
+  --f-color:#b03a34;--f-soft:#fff0ee;--f-border:#f1cfca;
+  background:linear-gradient(135deg,#fff4f2,#fff 65%);
+}
+.finance-summary dt {
+  display:flex;align-items:center;gap:6px;color:#66748c;font-size:10.5px;font-weight:850;
+  letter-spacing:.075em;text-transform:uppercase;
+}
+.finance-summary dt::before {
+  content:"";width:8px;height:8px;border-radius:50%;background:var(--f-color);
+  box-shadow:0 0 0 3px var(--f-soft);flex:none;
+}
+.finance-summary dd {
+  margin:0;color:var(--f-color);font-size:clamp(21px,2vw,27px);font-weight:850;
+  letter-spacing:-.04em;line-height:1.15;font-variant-numeric:tabular-nums;
+}
+.finance-summary small {color:#7a879d;font-size:10.5px;font-weight:650}
+.finance-groups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.finance-group {min-width:0;padding:11px 13px;border:1px solid #e3e9f4;border-radius:13px;background:#fff}
+.finance-group.income {background:linear-gradient(180deg,#fafefc,#fff)}
+.finance-group.expense {background:linear-gradient(180deg,#fffbfa,#fff)}
+.finance-group-head {
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  padding-bottom:7px;margin-bottom:4px;border-bottom:1px solid #edf1f8;
+}
+.finance-group h4 {margin:0;font-size:11px;font-weight:850;letter-spacing:.07em;text-transform:uppercase;color:#6b7890}
+.finance-group.income h4 {color:#197a56}
+.finance-group.expense h4 {color:#a44a3e}
+.finance-group-head strong {font-size:12.5px;font-weight:850;color:#26344e;font-variant-numeric:tabular-nums}
+.finance-group .monthly-finance-lines {margin:0}
+.finance-group .monthly-finance-lines > div {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;
+  border-bottom:1px solid #f0f3f9;
+}
+.finance-group .monthly-finance-lines > div:last-child {border-bottom:0}
+.finance-group .monthly-finance-lines dt {display:inline-flex;align-items:center;gap:7px;color:#4d5b74;font-weight:650;font-size:12px}
+.finance-group .monthly-finance-lines dt i {width:6px;height:6px;border-radius:2px;background:#89a1e8;flex:none}
+.finance-group.income .monthly-finance-lines dt i {background:#3eb888}
+.finance-group.expense .monthly-finance-lines dt i {background:#e28a7e}
+.finance-group .monthly-finance-lines dd {margin:0;color:#1d2b45;font-weight:800;font-size:12.5px;font-variant-numeric:tabular-nums}
+.finance-group-empty {margin:4px 0 0;color:#8a96aa;font-size:11.5px;font-weight:600}
+@media (max-width:740px) {
+  .finance-summary {grid-template-columns:1fr}
+  .finance-groups {grid-template-columns:1fr}
+}
