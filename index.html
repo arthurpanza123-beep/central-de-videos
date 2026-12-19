@@ -1791,6 +1791,7 @@
       const currentWeek = localDateKey(currentMonday);
       const nextWeek = localDateKey(nextMonday);
       const [week, setWeek] = useState(currentWeek);
+      const [activeWeekNav, setActiveWeekNav] = useState("current");
       const [collapsed,setCollapsed] = useState(false);
       const days = Array.from({length:7},(_,index) => {
         const date = parseDateKey(week);
@@ -1817,16 +1818,17 @@
         !records.some(record => record.video.planKey === planning.pending.key && (!record.date || record.publishWeek === week));
       const pending = {...planning.pending, rows:planning.profileRows(planning.profiles[planning.pending.profile]), pending:true};
       const workload = openSlot ? [...production,pending] : production;
-      function changeWeek(nextWeekKey) {
+      function changeWeek(nextWeekKey, navKey) {
+        if (navKey) setActiveWeekNav(navKey);
         if (nextWeekKey === week) return;
         setWeek(nextWeekKey);
         setCollapsed(false);
       }
-      function stepWeek(offset) {
+      function stepWeek(offset, navKey) {
         const base = parseDateKey(week);
         if (!base) return;
         base.setDate(base.getDate() + 7 * offset);
-        changeWeek(localDateKey(base));
+        changeWeek(localDateKey(base), navKey);
       }
       const qrScheduled = scheduled.filter(record => record.video.channel === "quase");
       const placeholderSlots = PLANNED_AGENDA_SLOTS.filter(slot => calendarWeekKey(slot.date) === week);
@@ -1902,10 +1904,10 @@
             </div>
             <div className="weekly-controls">
               <div className="weekly-switch" role="group" aria-label="Semana da agenda">
-                <button type="button" aria-pressed={week === currentWeek} onClick={() => changeWeek(currentWeek)}>Esta semana</button>
-                <button type="button" aria-pressed={week === nextWeek} onClick={() => changeWeek(nextWeek)}>Próxima</button>
-                <button type="button" onClick={() => stepWeek(1)}>+1 semana</button>
-                <button type="button" onClick={() => stepWeek(2)}>+2 semanas</button>
+                <button type="button" aria-pressed={activeWeekNav === "current"} onClick={() => changeWeek(currentWeek, "current")}>Esta semana</button>
+                <button type="button" aria-pressed={activeWeekNav === "next"} onClick={() => changeWeek(nextWeek, "next")}>Próxima</button>
+                <button type="button" aria-pressed={activeWeekNav === "plus1"} onClick={() => stepWeek(1, "plus1")}>+1 semana</button>
+                <button type="button" aria-pressed={activeWeekNav === "plus2"} onClick={() => stepWeek(2, "plus2")}>+2 semanas</button>
               </div>
             </div>
           </div>
