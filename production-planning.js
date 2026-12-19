@@ -47,7 +47,9 @@
     {key:"historia-vini-viner", title:"A História do Vini Viner", profile:"panza-02", series:"A História Completa"},
     {key:"historia-vitor-lo", title:"A História do Vitor Lo", profile:"panza-02", series:"A História Completa"},
     {key:"historia-capita", title:"A História do Capita", profile:"panza-02", series:"A História Completa"},
-    {key:"historia-julio-cocielo", title:"A História de Júlio Cocielo", profile:"panza-02", series:"A História Completa"}
+    {key:"historia-julio-cocielo", title:"A História de Júlio Cocielo", profile:"panza-02", series:"A História Completa"},
+    {key:"chatgpt-banheiristas", title:"O Dia em que o ChatGPT Comandou os Banheiristas", profile:"panza-02", series:"Revivendo os Vídeos"},
+    {key:"vosso-canal-bfc", title:"Vosso Canal vs Banheiristas FC", profile:"falso-9-collab", series:"Collab João"}
   ];
   const pending = {key:"panza-pendente-2026-12-21", week:"2026-12-21", title:"Documentário PANZA a definir", initials:"+", tone:"neutral", profile:"panza-03"};
   const projectByKey = new Map([...projects, ...backlog, pending].map(project => [project.key,project]));

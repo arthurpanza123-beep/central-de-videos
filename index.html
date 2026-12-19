@@ -436,7 +436,7 @@
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
   <link rel="stylesheet" href="./studio.css?v=47" />
-  <script src="./production-planning.js?v=7"></script>
+  <script src="./production-planning.js?v=8"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
     .monthly-finance h2 { font-size: 1.15rem; font-weight: 800; }
@@ -1811,7 +1811,8 @@
         changeWeek(localDateKey(base), navKey);
       }
       const qrScheduled = scheduled.filter(record => record.video.channel === "quase");
-      const placeholderSlots = PLANNED_AGENDA_SLOTS.filter(slot => calendarWeekKey(slot.date) === week);
+      const placeholderSlots = PLANNED_AGENDA_SLOTS.filter(slot => calendarWeekKey(slot.date) === week &&
+        !records.some(record => record.date === slot.date && record.video.channel !== "quase"));
       const mainAgendaItems = [
         ...mainScheduled.map(record => ({date: record.date, record})),
         ...placeholderSlots.map(slot => ({date: slot.date, slot}))
