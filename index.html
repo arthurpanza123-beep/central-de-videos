@@ -1360,6 +1360,7 @@
         image:"M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 5M15 8.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0",
         trash:"M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7",
         audio:"M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4",
+        camera:"M3 7h12v10H3zM15 10l6-4v12l-6-4z",
         play:"M7 4l12 8-12 8z", copy:"M9 9h12v12H9zM5 15H3V3h12v2"
       };
       return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
@@ -3410,6 +3411,7 @@
                   const upload = uploadNotes[video.id];
                   const thumbCount = video.thumbs.filter(Boolean).length;
                   const audio = !!video.audioRecorded || recordedByJota;
+                  const camera = !!video.cameraRecorded;
                   const done = deliveries.filter(deliveryIsComplete).length;
                   const uploadText = upload && (upload.kind !== "queued" ? upload.message :
                     DEMO_MODE ? "Salvo no teste" : cloudStatus === "synced" && !pendingSaveRef.current ? "Salvo na nuvem" :
@@ -3431,15 +3433,21 @@
                           {!video.posted && !isQuase && deliveries.length > 0 && <div className="work-deliveries">
                             <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)}/>
                           </div>}
+                          {!video.posted && <div className="work-facts work-status-facts">
+                            <button type="button" aria-pressed={audio} disabled={recordedByJota}
+                              onClick={()=>saveProductionSettings(video.id,{audioRecorded:!audio})}>
+                              <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
+                            </button>
+                            <button type="button" aria-pressed={camera}
+                              onClick={()=>saveProductionSettings(video.id,{cameraRecorded:!camera})}>
+                              <StudioIcon name="camera" size={15}/>{camera ? "Câmera gravada" : "Marcar câmera"}{camera && <StudioIcon name="check" size={13}/>}
+                            </button>
+                          </div>}
                           {!video.posted && !isQuase && video.scriptPdf?.data && <div className="work-facts work-facts-simple">
                             <button type="button" onClick={()=>{setExpandedDetails(prev=>({...prev,[video.id]:true}));setReadingScriptSlot("scriptPdf");setReadingScriptId(video.id);}}>
                               <StudioIcon name="pdf" size={15}/>Ver PDF</button>
                           </div>}
                           {!video.posted && isQuase && <div className="work-facts">
-                            <button type="button" aria-pressed={audio} disabled={recordedByJota}
-                              onClick={()=>saveProductionSettings(video.id,{audioRecorded:!audio})}>
-                              <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
-                            </button>
                             <button type="button" aria-pressed={!!video.qrEdited} onClick={()=>saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>
                               <StudioIcon name="play" size={14}/>{video.qrEdited ? "Vídeo editado" : "Marcar edição"}</button>
                             <label data-done={thumbCount===3} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); uploadThumbnails(video.id,e.dataTransfer.files);}}>
