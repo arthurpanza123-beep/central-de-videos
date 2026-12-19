@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=45" />
+  <link rel="stylesheet" href="./studio.css?v=46" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1627,26 +1627,17 @@
               <span>Dinheiro atual</span>
               <strong className="finance-cash-value" data-negative={currentMoney < 0}>{money(currentMoney)}</strong>
             </div>
-            <div className="finance-cash-card finance-cash-result">
+            <div className="finance-cash-card">
               <span>Projeção dia 26 <small className="finance-cash-date">({next26Label})</small></span>
               <strong className="finance-cash-value" data-negative={projection26.balance < 0}>{money(projection26.balance)}</strong>
-              <div className="finance-cash-breakdown">
-                <span>Atual {money(currentMoney)}</span>
-                <span className="plus">+ Entradas {money(projection26.entered)}</span>
-                <span className="minus">− Gastos {money(projection26.spent)}</span>
-              </div>
+              <small className="finance-cash-formula">Atual {money(currentMoney)} + {money(projection26.entered)} − {money(projection26.spent)}</small>
             </div>
-            <div className="finance-cash-card finance-cash-result">
+            <div className="finance-cash-card">
               <span>Dinheiro até dia 06 <small className="finance-cash-date">({next06Label})</small></span>
               <strong className="finance-cash-value" data-negative={projection06.balance < 0}>{money(projection06.balance)}</strong>
-              <div className="finance-cash-breakdown">
-                <span>Atual {money(currentMoney)}</span>
-                <span className="plus">+ Entradas {money(projection06.entered)}</span>
-                <span className="minus">− Gastos {money(projection06.spent)}</span>
-              </div>
+              <small className="finance-cash-formula">Atual {money(currentMoney)} + {money(projection06.entered)} − {money(projection06.spent)}</small>
             </div>
           </div>
-          <p className="finance-cash-note">Salário e Luís/ChatGPT ficam no dia 05–06. YouTube e Nando/Duda ficam no dia 24–26. Projeções de meses futuros não entram no dinheiro até dia 06.</p>
           <div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
@@ -1661,7 +1652,6 @@
                   <span className="finance-month-net" data-negative={net < 0}>{hasData ? money(net) : "Sem lançamentos"}</span>
                 </summary>
                 {hasData ? <div className="finance-month-body">
-                  {isProjection && <p className="finance-projection-note">Projeção de recebimento — não entra no dinheiro até dia 06.</p>}
                   <dl className="finance-summary" aria-label="Resumo do mês">
                     <div data-kind="income"><dt>Receita</dt><dd>{money(received)}</dd><small>Entradas do mês</small></div>
                     <div data-kind="expense"><dt>Despesa</dt><dd>{money(spent)}</dd><small>Gastos do mês</small></div>
@@ -1673,7 +1663,7 @@
                       return <section className={"finance-group " + kind} key={label}>
                         <div className="finance-group-head"><h4>{label}</h4><strong>{money(kind === "income" ? received : spent)}</strong></div>
                         {active.length ? <dl className="monthly-finance-lines">
-                          {active.map(([name, field]) => <div key={name}><dt><i aria-hidden="true"/>{field}</dt><dd>{money(values[name])}</dd></div>)}
+                          {active.map(([name, field]) => <div key={name}><dt>{field}</dt><dd>{money(values[name])}</dd></div>)}
                         </dl> : <p className="finance-group-empty">Nenhum lançamento.</p>}
                       </section>;
                     })}
@@ -2431,7 +2421,6 @@
         <div className="simple-delivery-head">
           <h1>Entregas</h1>
           <div className="simple-delivery-links">
-            <a href="https://drive.google.com/drive/folders/1iANx-hxgnBhbZN9v_em-sDz68w2g5qaL" target="_blank" rel="noopener noreferrer">Pasta no Drive ↗</a>
             <a href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
           </div>
         </div>
@@ -2471,23 +2460,29 @@
                       const isEditing = editing?.key === editKey;
                       return <div className="simple-slot">
                         {list.map(material => <span className="simple-material-wrap" key={material.id}>
-                          <a className="simple-material" href={material.url} target="_blank" rel="noopener noreferrer" title={material.name || label}>{kind === "audio" ? "▶ " + label : label}</a>
-                          <button type="button" className="simple-material-x" aria-label={"Remover " + label} onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
+                          <a className="simple-material" href={material.url} target="_blank" rel="noopener noreferrer" title={material.name || label}>
+                            {kind === "audio" ? "▶ " + (material.name || "Áudio") : (material.name || "PDF")}
+                          </a>
+                          <button type="button" className="simple-material-x" aria-label={"Remover " + (material.name || label)} onClick={() => actions.removeMaterial(video.id, material.id)}>×</button>
                         </span>)}
                         {!list.length && <button type="button" className={"simple-slot-add" + (isEditing ? " is-open" : "")} onClick={() => openForm(video.id, item.id, item.editor, kind)}>+ {label}</button>}
                       </div>;
                     };
-                    return <div className="delivery-detail-task" key={item.id} data-done={complete}>
-                      <div className="delivery-detail-task-head">
-                        <span className="delivery-detail-person"><EditorName name={item.editor} /><b>{item.task}</b></span>
-                        {files.length > 0 && <div className="delivery-detail-drive">
-                          {files.map(({label, href}) => <a key={href} className="simple-drive" href={href} target="_blank" rel="noopener noreferrer">{label ? label + " · " : ""}Drive ↗</a>)}
-                        </div>}
-                        {complete && !files.length && <span className="delivery-detail-nolink">Sem link</span>}
+                    return <div className="delivery-detail-row" key={item.id} data-done={complete}>
+                      <div className="delivery-detail-person">
+                        <EditorName name={item.editor} /><b>{item.task}</b>
+                        {complete && <span className="delivery-detail-done" aria-label="Entregue">✓</span>}
                       </div>
-                      <div className="delivery-detail-materials">
-                        {slot("audio", "Áudio", audio)}
-                        {slot("pdf", "PDF", pdf)}
+                      <div className="delivery-detail-controls">
+                        <div className="delivery-detail-materials">
+                          {slot("audio", "Áudio", audio)}
+                          {slot("pdf", "PDF", pdf)}
+                        </div>
+                        <div className="delivery-detail-drive">
+                          {files.length > 0
+                            ? files.map(({label, href}) => <a key={href} className="drive-btn is-ready" href={href} target="_blank" rel="noopener noreferrer">{label ? label + " · " : ""}Drive ↗</a>)
+                            : <button type="button" className="drive-btn is-locked" disabled title="Libera para clicar quando o editor entregar">Drive ↗</button>}
+                        </div>
                       </div>
                       {editing && editing.videoId === video.id && editing.itemId === item.id && <form className="simple-link-form" onSubmit={saveLink}>
                         <input type="url" required autoFocus value={url} onChange={event => setUrl(event.currentTarget.value)}

@@ -13,12 +13,19 @@
     {id:"Decupagem intermediária (4–8 min):Nando", task:"Decupagem intermediária (4–8 min)", editor:"Nando", role:"edition", share:33, status:"pending", standard:true},
     {id:"Decupagem final (8–12 min):IA", task:"Decupagem final (8–12 min)", editor:"IA", role:"edition", share:34, status:"pending", standard:true}
   ];
+  // Edição do especial do Juninho vs Vitor (26/12): Nando + Duda na decupagem, Luiz na intro.
+  const falso9NandoDudaRows = [
+    {id:"Edição do especial:Nando", task:"Edição do especial", editor:"Nando", role:"edition", share:50, status:"pending", standard:true},
+    {id:"Edição do especial:Duda", task:"Edição do especial", editor:"Duda", role:"edition", share:50, status:"pending", standard:true},
+    {id:"Intro:Luiz", task:"Intro", editor:"Luiz", role:"intro", status:"pending", standard:true}
+  ];
   const profiles = {
     "panza-01": {label:"PANZA 01", kind:"panza", editor:"Nando", intro:"IA", narration:"8 a 9 min"},
     "panza-02": {label:"PANZA 02", kind:"panza", editor:"Nando", intro:"Duda", narration:"8 a 9 min"},
     "panza-03": {label:"PANZA 03", kind:"panza", editor:"IA", intro:"Duda"},
     "falso-9": {label:"FALSO 9", kind:"falso9", editor:"IA", intro:"Luiz", narration:"10 a 13 min"},
-    "falso-9-collab": {label:"FALSO 9 · Collab", kind:"falso9", editor:"Duda", intro:"Duda", narration:"12 min (6 min Panza + 6 min Jota)", rows:falso9CollabRows}
+    "falso-9-collab": {label:"FALSO 9 · Collab", kind:"falso9", editor:"Duda", intro:"Duda", narration:"12 min (6 min Panza + 6 min Jota)", rows:falso9CollabRows},
+    "falso-9-nando-duda": {label:"FALSO 9 · Nando + Duda", kind:"falso9", editor:"Nando", intro:"Luiz", narration:"Edição do especial", rows:falso9NandoDudaRows}
   };
   const projects = [
     {key:"especial-banheiristas", week:"2026-12-14", title:"Especial Banheiristas — 10 Milhões", initials:"10", tone:"mint", deliveryDate:"2026-12-14"},
@@ -27,7 +34,7 @@
     {key:"collab-falso-9", week:"2026-12-14", title:"Caio vs Vitor — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
     {key:"pizza", week:"2026-12-21", title:"Banheiristas — Desafio da Pizza", initials:"PI", tone:"blue", profile:"panza-01", series:"Revivendo os Vídeos"},
     {key:"juninho-neymar", week:"2026-12-21", title:"Juninho vs Neymar", initials:"JN", tone:"blue", profile:"panza-02", previous:["Edição completa:Tales"], series:"Revivendo os Vídeos"},
-    {key:"juninho-vitor-f9", week:"2026-12-21", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 60%:Nando", "Edição · 40%:Tales"], note:"Panza defende Vitor e João defende Juninho.", series:"Collab João"}
+    {key:"juninho-vitor-f9", week:"2026-12-21", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"mint", profile:"falso-9-nando-duda", previous:["Edição · 60%:Nando", "Edição · 40%:Tales"], note:"Panza defende Vitor e João defende Juninho.", series:"Collab João"}
   ];
   const backlog = [
     {key:"loud-banheiristas-f9", title:"LOUD vs Banheiristas", profile:"falso-9-collab", series:"Collab João"},

@@ -1538,3 +1538,73 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
   .finance-summary {grid-template-columns:1fr}
   .finance-groups {grid-template-columns:1fr}
 }
+
+/* Entregas: linhas de detalhes compactas + botão Drive bloqueado até a entrega */
+.delivery-project-details {border-top:1px solid var(--studio-line);background:#fff;padding:2px 14px 8px}
+.delivery-detail-row {
+  display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:6px 16px;align-items:center;
+  padding:10px 0;border-bottom:1px solid #eef1f6;
+}
+.delivery-detail-row:last-child {border-bottom:0}
+.delivery-detail-row[data-done="true"] .delivery-detail-person b {color:#146a49}
+.delivery-detail-person {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px;min-width:0;font-size:12px;color:#5b6880}
+.delivery-detail-person b {color:#22304a;font-weight:750}
+.delivery-detail-done {
+  display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;
+  background:#e7f8ee;color:#0e8a58;font-size:10px;font-weight:900;
+}
+.delivery-detail-controls {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.delivery-detail-materials {display:flex;align-items:center;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.delivery-detail-materials .simple-slot {display:inline-flex;align-items:center;gap:4px}
+.delivery-detail-materials .simple-material {min-height:28px;padding:4px 8px;font-size:10.5px;border-radius:7px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;line-height:1.5}
+.delivery-detail-materials .simple-material-x {font-size:12px;padding:1px 3px}
+.delivery-detail-materials .simple-slot-add {min-height:28px;padding:4px 8px;font-size:10.5px}
+.delivery-detail-row .simple-link-form {grid-column:1/-1;margin-top:0;padding-top:8px;border-top:1px dashed #e4e9f2}
+.drive-btn {
+  display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:4px 10px;border-radius:8px;
+  font-size:10.5px;font-weight:800;text-decoration:none;white-space:nowrap;line-height:1.2;border:1px solid transparent;
+}
+.drive-btn.is-ready {background:#3048d2;border-color:#3048d2;color:#fff;box-shadow:0 1px 2px #3048d22e}
+.drive-btn.is-ready:hover {background:#243ab0;border-color:#243ab0}
+.drive-btn.is-locked {background:#f5f7fa;border:1px dashed #d6dde8;color:#a5afbf;cursor:not-allowed}
+.delivery-detail-drive {display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+@media (max-width:720px) {
+  .delivery-detail-row {grid-template-columns:1fr}
+  .delivery-detail-controls,.delivery-detail-materials {justify-content:flex-start}
+}
+
+/* Financeiro visual limpo (menos cores) */
+.finance-cash {gap:10px;margin-bottom:14px}
+.finance-cash-card,.finance-cash-card.finance-cash-result {
+  background:#fff;border:1px solid #e5e9f2;border-radius:13px;padding:14px 15px;gap:4px;box-shadow:none;
+}
+.finance-cash-card > span {color:#717d91;font-size:11px;font-weight:700;letter-spacing:0}
+.finance-cash-value {color:#1d2940;font-size:clamp(22px,2vw,26px);font-weight:800;letter-spacing:-.035em;line-height:1.15}
+.finance-cash-value[data-negative="true"] {color:#a33a34}
+.finance-cash-date {color:#929db0;font-weight:650;font-size:10.5px}
+.finance-cash-formula {display:block;color:#8b96a8;font-size:10.5px;font-weight:600;margin-top:2px;line-height:1.4}
+.finance-summary {gap:8px;margin:2px 0 12px}
+.finance-summary > div {
+  background:#fafbfc;border:1px solid #e7ebf2;border-radius:12px;padding:12px 14px;gap:2px;
+}
+.finance-summary > div[data-kind="income"],
+.finance-summary > div[data-kind="expense"],
+.finance-summary > div[data-kind="profit"],
+.finance-summary > div[data-kind="profit"][data-negative="true"] {background:#fafbfc;border-color:#e7ebf2}
+.finance-summary > div[data-kind="profit"] {background:#f6f8ff;border-color:#dde4fb}
+.finance-summary > div[data-kind="profit"][data-negative="true"] {background:#fdf8f8;border-color:#f0dcd9}
+.finance-summary dt {color:#7b8698;font-size:10px;letter-spacing:.08em}
+.finance-summary dt::before {display:none}
+.finance-summary dd {color:#1d2940;font-size:clamp(20px,1.8vw,24px);font-weight:800;letter-spacing:-.035em}
+.finance-summary > div[data-kind="profit"] dd {color:#263fae}
+.finance-summary > div[data-kind="profit"][data-negative="true"] dd {color:#a33a34}
+.finance-summary small {color:#8f99ab;font-size:10px}
+.finance-group,.finance-group.income,.finance-group.expense {
+  background:#fff !important;border:1px solid #e7ebf2;border-radius:12px;padding:11px 13px;
+}
+.finance-group h4,.finance-group.income h4,.finance-group.expense h4 {color:#7b8698;font-size:10px;letter-spacing:.08em}
+.finance-group-head {border-bottom:1px solid #eef1f6;padding-bottom:6px;margin-bottom:2px}
+.finance-group-head strong {color:#243049;font-size:12px;font-weight:800}
+.finance-group .monthly-finance-lines > div {border-bottom:1px solid #f1f3f8;padding:6px 0}
+.finance-group .monthly-finance-lines dt {color:#4e5a6f;font-size:12px;font-weight:600}
+.finance-group .monthly-finance-lines dd {color:#1e2a40;font-weight:750;font-size:12px}
