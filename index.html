@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=46" />
+  <link rel="stylesheet" href="./studio.css?v=47" />
   <script src="./production-planning.js?v=7"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1617,27 +1617,7 @@
               : "Abrir lançamentos"}
           </span>
         </summary>
-        <div className="finance-body">
-          <div className="finance-body-head">
-            <p>Registros guardados neste navegador. Nada é publicado na nuvem.</p>
-            <button type="button" className="studio-upload" onClick={() => { if (drawer.current) drawer.current.open = false; }}>Fechar</button>
-          </div>
-          <div className="finance-cash">
-            <div className="finance-cash-card">
-              <span>Dinheiro atual</span>
-              <strong className="finance-cash-value" data-negative={currentMoney < 0}>{money(currentMoney)}</strong>
-            </div>
-            <div className="finance-cash-card">
-              <span>Projeção dia 26 <small className="finance-cash-date">({next26Label})</small></span>
-              <strong className="finance-cash-value" data-negative={projection26.balance < 0}>{money(projection26.balance)}</strong>
-              <small className="finance-cash-formula">Atual {money(currentMoney)} + {money(projection26.entered)} − {money(projection26.spent)}</small>
-            </div>
-            <div className="finance-cash-card">
-              <span>Dinheiro até dia 06 <small className="finance-cash-date">({next06Label})</small></span>
-              <strong className="finance-cash-value" data-negative={projection06.balance < 0}>{money(projection06.balance)}</strong>
-              <small className="finance-cash-formula">Atual {money(currentMoney)} + {money(projection06.entered)} − {money(projection06.spent)}</small>
-            </div>
-          </div>
+        <div className="finance-body finance-body-simple">
           <div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
@@ -1649,7 +1629,12 @@
                   <span className="finance-month-name">{monthName.format(new Date(month + "-01T12:00:00Z"))}</span>
                   {isCurrent && <span className="panel-count">Em curso</span>}
                   {isProjection && <span className="panel-count">Projeção</span>}
-                  <span className="finance-month-net" data-negative={net < 0}>{hasData ? money(net) : "Sem lançamentos"}</span>
+                  <span className="finance-month-net" data-negative={net < 0}>{hasData ? <><small>Líquido</small>{money(net)}</> : "Sem lançamentos"}</span>
+                  <span className="finance-details-action">
+                    <span className="finance-open-label">Abrir detalhes</span>
+                    <span className="finance-close-label">Fechar detalhes</span>
+                    <StudioIcon name="arrow" size={14}/>
+                  </span>
                 </summary>
                 {hasData ? <div className="finance-month-body">
                   <dl className="finance-summary" aria-label="Resumo do mês">

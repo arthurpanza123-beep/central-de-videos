@@ -1608,3 +1608,30 @@ a.weekly-cover:focus-visible { outline:2px solid var(--studio-blue); outline-off
 .finance-group .monthly-finance-lines > div {border-bottom:1px solid #f1f3f8;padding:6px 0}
 .finance-group .monthly-finance-lines dt {color:#4e5a6f;font-size:12px;font-weight:600}
 .finance-group .monthly-finance-lines dd {color:#1e2a40;font-weight:750;font-size:12px}
+
+/* Financeiro compacto: só lista de meses (Líquido + Abrir detalhes) */
+.finance-body.finance-body-simple {padding:12px 14px 14px;border-top:1px solid var(--studio-line)}
+.finance-body-simple .finance-month {background:#fff}
+.finance-body-simple .finance-month > summary {gap:10px;padding:12px 14px}
+.finance-month > summary::after {display:none;content:none}
+.finance-details-action {
+  display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 9px;border-radius:8px;
+  border:1px solid #dbe2ee;background:#fff;color:#344cc3;font-size:10.5px;font-weight:750;
+  white-space:nowrap;line-height:1;
+}
+.finance-details-action svg {transition:transform .17s ease}
+.finance-month[open] .finance-details-action svg {transform:rotate(180deg)}
+.finance-close-label {display:none}
+.finance-month[open] .finance-open-label {display:none}
+.finance-month[open] .finance-close-label {display:inline}
+.finance-month-net {
+  display:inline-flex;align-items:baseline;gap:5px;margin-left:auto;color:#1c2b45;
+  font-size:13px;font-weight:800;white-space:nowrap;
+}
+.finance-month-net small {color:#7d889a;font-size:9.5px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+.finance-month-net[data-negative="true"] {color:#a33a34}
+@media (max-width:680px) {
+  .finance-body-simple .finance-month > summary {flex-wrap:wrap;row-gap:8px}
+  .finance-month-net {margin-left:0}
+  .finance-details-action {margin-left:auto}
+}
