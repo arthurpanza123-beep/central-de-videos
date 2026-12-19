@@ -1621,12 +1621,15 @@
           <div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
-              const isCurrent = month === currentKey;
-              const isProjection = month > currentKey;
+              const closedMonths = ["2026-12"];
+              const isClosed = closedMonths.includes(month) || month < currentKey;
+              const isCurrent = !isClosed && month === currentKey;
+              const isProjection = !isClosed && month > currentKey;
               const hasData = !!values;
               return <details className="finance-month" key={month}>
                 <summary>
                   <span className="finance-month-name">{monthName.format(new Date(month + "-01T12:00:00Z"))}</span>
+                  {isClosed && <span className="panel-count">Fechado</span>}
                   {isCurrent && <span className="panel-count">Em curso</span>}
                   {isProjection && <span className="panel-count">Projeção</span>}
                   <span className="finance-month-net" data-negative={net < 0}>{hasData ? <><small>Líquido</small>{money(net)}</> : "Sem lançamentos"}</span>
