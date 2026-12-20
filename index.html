@@ -435,7 +435,7 @@
     .paired-weeks .calendar-current-week { border-color:#466a57; background:#17201b; }
     .calendar-current-week .calendar-week-caption strong { color:#c2f4d7; }
   </style>
-  <link rel="stylesheet" href="./studio.css?v=47" />
+  <link rel="stylesheet" href="./studio.css?v=48" />
   <script src="./production-planning.js?v=8"></script>
   <style>
     .monthly-finance { display: grid; gap: 14px; }
@@ -1377,8 +1377,24 @@
       }
       return {...video, deliveryReviews:reviews};
     }
+    function toggleDelivery(video, rowId, at) {
+      const row = deliveryRows(video).find(item => item.id === rowId);
+      if (!row) return video;
+      const reviews = {...video.deliveryReviews};
+      const by = "Admin";
+      if (deliveryIsComplete(row)) {
+        reviews[rowId] = {...row, status:"pending", completedAt:null, completedBy:"",
+          cancelledAt:at, cancelledBy:by, approvedAt:null, approvedBy:"",
+          events:[...(row.events || []), {status:"pending",at,by}]};
+      } else {
+        reviews[rowId] = {...row, status:"review", completedAt:at, completedBy:by,
+          cancelledAt:null, cancelledBy:"", approvedAt:null, approvedBy:"",
+          events:[...(row.events || []), {status:"review",at,by}]};
+      }
+      return {...video, deliveryReviews:reviews};
+    }
 
-    function DeliverySummary({rows, onFinish, enabled}) {
+    function DeliverySummary({rows, onFinish, onToggle, enabled}) {
       const [confirm,setConfirm] = useState(null);
       if (!rows.length) return null;
       const pending = rows.filter(row => !deliveryIsComplete(row));
@@ -1388,18 +1404,26 @@
         <div className="task-people">{rows.map(row => {
           const done = deliveryIsComplete(row);
           const links = done ? deliveryFiles(row) : [];
-          if (!links.length) return <span key={row.id} data-done={done}>
+          const taskLabel = row.task + " · " + row.editor;
+          if (!links.length) return <button key={row.id} type="button" className="task-toggle" data-done={done}
+            aria-pressed={done} disabled={!enabled} title={done ? "Clique para desmarcar esta entrega" : "Clique para marcar esta entrega"}
+            onClick={()=>onToggle(row.id)}>
             <i>{done && <StudioIcon name="check" size={13}/>}</i>
-            {row.task} · {row.editor}{done && " · Sem link"}
+            {taskLabel}{done && <small>Concluída</small>}
+          </button>;
+          return <span key={row.id} className="task-drive-wrap">
+            {links.map(({label,href}) => {
+              const name = label ? row.editor + " · " + label : row.editor;
+              return <a key={row.id + "|" + label} className="project-drive" href={href}
+                target="_blank" rel="noopener noreferrer" title={row.task + " · " + name}
+                aria-label={"Drive · " + name + " · " + row.task + " (abre em nova aba)"}>
+                <StudioIcon name="check" size={15}/>Drive · {name}<span aria-hidden="true">↗</span>
+              </a>;
+            })}
+            <button type="button" className="task-undo" disabled={!enabled}
+              title="Clique para desmarcar esta entrega" aria-label={"Desmarcar entrega · " + taskLabel}
+              onClick={()=>onToggle(row.id)}>Desmarcar</button>
           </span>;
-          return links.map(({label,href}) => {
-            const name = label ? row.editor + " · " + label : row.editor;
-            return <a key={row.id + "|" + label} className="project-drive" href={href}
-              target="_blank" rel="noopener noreferrer" title={row.task + " · " + name}
-              aria-label={"Drive · " + name + " · " + row.task + " (abre em nova aba)"}>
-              <StudioIcon name="check" size={15}/>Drive · {name}<span aria-hidden="true">↗</span>
-            </a>;
-          });
         })}</div>
         {pending.length > 0 && (confirming ? <div className="task-confirm">
           <span>Concluir {pending.length === 1 ? "esta entrega" : "as "+pending.length+" entregas"} como administrador?</span>
@@ -3183,6 +3207,13 @@
         setVideos(items=>items.map(item=>item.id===id && !item.posted ? finishDeliveries(item,ids,at) : item));
         playSound("success");
       }
+      function toggleProjectDelivery(id,rowId) {
+        const at = Date.now();
+        const current = videosRef.current.find(item => item.id === id && !item.posted);
+        const row = current ? deliveryRows(current).find(item => item.id === rowId) : null;
+        setVideos(items=>items.map(item=>item.id===id && !item.posted ? toggleDelivery(item,rowId,at) : item));
+        playSound(row && deliveryIsComplete(row) ? "toggle" : "success");
+      }
       function saveJotaMedia(id, key, link) {
         const current = videosRef.current;
         const target = current.find(video => video.id === id && video.channel === "jota");
@@ -3432,14 +3463,16 @@
                           </div>
                           <h3>{title}</h3>
                           {!video.posted && !isQuase && deliveries.length > 0 && <div className="work-deliveries">
-                            <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)}/>
+                            <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)} onToggle={rowId=>toggleProjectDelivery(video.id,rowId)}/>
                           </div>}
                           {!video.posted && <div className="work-facts work-status-facts">
                             <button type="button" aria-pressed={audio} disabled={recordedByJota}
+                              title={recordedByJota ? "Áudio marcado pelo Jota" : (audio ? "Clique para desmarcar o áudio" : "Clique para marcar o áudio gravado")}
                               onClick={()=>saveProductionSettings(video.id,{audioRecorded:!audio})}>
                               <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
                             </button>
                             <button type="button" aria-pressed={camera}
+                              title={camera ? "Clique para desmarcar a câmera" : "Clique para marcar a câmera gravada"}
                               onClick={()=>saveProductionSettings(video.id,{cameraRecorded:!camera})}>
                               <StudioIcon name="camera" size={15}/>{camera ? "Câmera gravada" : "Marcar câmera"}{camera && <StudioIcon name="check" size={13}/>}
                             </button>
