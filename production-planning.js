@@ -32,7 +32,7 @@
     {key:"vozinha", week:"2026-12-14", title:"Reversão vs Vozinha", initials:"VO", tone:"lilac", profile:"panza-03"},
     {key:"nivel-profissional", week:"2026-12-14", title:"Banheiristas — Nível Profissional", initials:"NP", tone:"blue", profile:"panza-02", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
     {key:"collab-falso-9", week:"2026-12-14", title:"Caio vs Vitor — Collab F9", initials:"F9", tone:"mint", profile:"falso-9", previous:["Edição · 50% cada:Nando", "Edição · 50% cada:Tales"]},
-    {key:"pizza", week:"2026-12-21", title:"Banheiristas — Desafio da Pizza", initials:"PI", tone:"blue", profile:"panza-01", series:"Revivendo os Vídeos"},
+    {key:"pizza", week:"2026-12-21", title:"Banheiristas - Desafio da Pizza", initials:"PI", tone:"blue", profile:"panza-02", series:"Revivendo os Vídeos"},
     {key:"juninho-neymar", week:"2026-12-21", title:"Juninho vs Neymar", initials:"JN", tone:"blue", profile:"panza-02", previous:["Edição completa:Tales"], series:"Revivendo os Vídeos"},
     {key:"juninho-vitor-f9", week:"2026-12-21", title:"Juninho Manella vs Vitor Lo — Collab F9", initials:"F9", tone:"mint", profile:"falso-9-nando-duda", previous:["Edição · 60%:Nando", "Edição · 40%:Tales"], note:"Panza defende Vitor e João defende Juninho.", series:"Collab João"}
   ];
