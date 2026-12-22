@@ -1931,7 +1931,7 @@
             </div>
             <div className="weekly-controls">
               <div className="weekly-switch" role="group" aria-label="Semana da agenda">
-                {["Esta semana", "+1 semana", "+2 semanas", "+3 semanas", "+4 semanas"].map((label, offset) => (
+                {["Esta semana", "+1 semana", "+2 semanas", "+3 semanas"].map((label, offset) => (
                   <button key={offset} type="button" aria-pressed={weekOffset === offset}
                     onClick={() => {setWeekOffset(offset); setCollapsed(false);}}>{label}</button>
                 ))}
