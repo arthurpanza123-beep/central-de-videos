@@ -677,6 +677,7 @@
 
     function getVideoScheduledDate(video) {
       if (!video) return new Date().toISOString().slice(0, 10);
+      if (video.agendaArchived) return "";
       if (video.scheduledDate) return video.scheduledDate;
       if (video.posted && video.postedAt) {
         const d = new Date(video.postedAt);
@@ -1303,10 +1304,6 @@
     const planning = ProductionPlanning;
     const {projects:WEEK_PROJECTS, team:WEEK_EDITORS, deliveryRows} = planning;
     const EDITORIAL_WEEKS = [...new Set(WEEK_PROJECTS.map(project => project.week))];
-    const PLANNED_AGENDA_SLOTS = [
-      {date:"2027-01-14", title:"A definir", series:"Revivendo os Vídeos", channel:"Panza", team:"Intro Duda · Decupagem Nando"},
-      {date:"2027-01-16", title:"Nova collab", series:"Collab João", channel:"Falso 9", team:"Intro Duda · Decupagem Duda + Nando + IA"}
-    ];
     const JOTA_DRIVE_URL = "https://drive.google.com/drive/folders/19IRL8TvBZ-z15EUHitx9iXlMEViKukYR?usp=drive_link";
     function formatWeekCount(videos, channel) {
       if (channel === "quase") {
@@ -1852,34 +1849,6 @@
       const pending = {...planning.pending, rows:planning.profileRows(planning.profiles[planning.pending.profile]), pending:true};
       const workload = openSlot ? [...production,pending] : production;
       const qrScheduled = scheduled.filter(record => record.video.channel === "quase");
-      const placeholderSlots = PLANNED_AGENDA_SLOTS.filter(slot => calendarWeekKey(slot.date) === week &&
-        !records.some(record => record.date === slot.date && record.video.channel !== "quase"));
-      const mainAgendaItems = [
-        ...mainScheduled.map(record => ({date: record.date, record})),
-        ...placeholderSlots.map(slot => ({date: slot.date, slot}))
-      ].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
-      function renderPlaceholder(slot) {
-        const date = parseDateKey(slot.date);
-        const weekdayName = date ? WEEKDAYS.find(day=>day.day===date.getDay())?.label : "";
-        const today = slot.date === localDateKey();
-        const channel = slot.channel || "A definir";
-        const channelLabel = channel==="Falso 9" ? "F9" : channel==="Panza" ? "PANZA" : channel;
-        return (
-          <article key={"slot-" + slot.date} className="agenda-item agenda-placeholder" data-today={today} data-channel={channel}>
-            <div className="agenda-date">
-              <time dateTime={slot.date}>{today ? "Hoje" : weekdayName}<span>{shortDate(slot.date)}</span></time>
-              <span>{planning.postingTime}</span>
-            </div>
-            <div className="agenda-thumb agenda-placeholder-thumb"><span className="cover-initials" aria-hidden="true">+</span></div>
-            <div className="agenda-caption">
-              <span className="channel-line">{channelLabel}</span>
-              {slot.title && slot.title !== "A definir" && <h2 title={slot.title}>{slot.title}</h2>}
-              {slot.series && <p className="agenda-series">{slot.series}</p>}
-            </div>
-            <div className="agenda-presenter agenda-placeholder-note">{slot.team || "Canal e editores a definir"}</div>
-          </article>
-        );
-      }
       function renderAgendaCard(project) {
         const {video} = project;
         const thumb = projectCover(video);
@@ -1934,11 +1903,11 @@
             </div>
           </div>
           <div id="agenda-projects" hidden={collapsed} className="weekly-body" role="region" aria-label="Projetos e entregas da semana">
-          {!scheduled.length && !openSlot && !placeholderSlots.length ? <p className="weekly-empty">Nenhuma publicação nesta semana.</p> : <div key={week} className="agenda-rows">
+          {!scheduled.length && !openSlot ? <p className="weekly-empty">Nenhuma publicação nesta semana.</p> : <div key={week} className="agenda-rows">
             <section className="agenda-row" aria-label="Publicações PANZA e F9">
-              <div className="agenda-row-label"><i className="panza" aria-hidden="true"/><i className="f9" aria-hidden="true"/>PANZA · F9 <span>{mainAgendaItems.length}</span></div>
-              {mainAgendaItems.length || openSlot ? <div className="week-strip" tabIndex={0}>
-                {mainAgendaItems.map(item => item.record ? renderAgendaCard(item.record) : renderPlaceholder(item.slot))}
+              <div className="agenda-row-label"><i className="panza" aria-hidden="true"/><i className="f9" aria-hidden="true"/>PANZA · F9 <span>{mainScheduled.length}</span></div>
+              {mainScheduled.length || openSlot ? <div className="week-strip" tabIndex={0}>
+                {mainScheduled.map(renderAgendaCard)}
                 {openSlot && <article className="weekly-card weekly-reserved">
                   <span className="weekly-monogram sand" aria-hidden="true">+</span>
                   <h2>{pending.title}</h2>
@@ -2585,9 +2554,10 @@
         const timer = setInterval(() => setQueueTime(Date.now()), 60000);
         return () => clearInterval(timer);
       }, []);
-      const editorEntries = editorQueue(videos);
+      const visibleVideos = videos.filter(video => !video.agendaArchived);
+      const editorEntries = editorQueue(visibleVideos);
       const editorPending = editorEntries.filter(({video,item}) => !video.posted && !["review", "approved"].includes(item.status)).length;
-      const notifications = deliveryNotifications(videos);
+      const notifications = deliveryNotifications(visibleVideos);
       const unreadNotifications = notifications.filter(item => !readNotifications.has(item.id));
       const unreadCount = unreadNotifications.length;
       const jotaCount = videos.filter(video => video.channel === "jota" && !videos.some(project => project.id === video.jotaProjectId && project.posted)).length;
@@ -2595,7 +2565,7 @@
       const [quaseTab, setQuaseTab] = useState("producao");
       const isQuase = activeTab === "quase";
       const projectView = isQuase ? quaseTab : activeTab;
-      const onChannel = (video, channel) => (video.channel || "main") === (channel || "main");
+      const onChannel = (video, channel) => !video.agendaArchived && (video.channel || "main") === (channel || "main");
       const channelVideos = videos.filter(video => onChannel(video, isQuase ? "quase" : "main"));
       const [newVideo, setNewVideo] = useState(null);
       const [scheduleNotice, setScheduleNotice] = useState("");
@@ -3206,7 +3176,7 @@
       const recordings = new Map(videos.filter(v=>v.channel==="jota").map(v=>[v.jotaProjectId,v]));
       const cards = list.map(video=>{
         const jota = recordings.get(video.id);
-        const recordedByJota = !!(jota?.jotaRecorded || jota?.jotaAudioUrl || (jota?.jotaOffDone && jota?.jotaCameraDone));
+        const recordedByJota = !video.retakeBy && !!(jota?.jotaRecorded || jota?.jotaAudioUrl || (jota?.jotaOffDone && jota?.jotaCameraDone));
         const deliveries = deliveryRows(video);
         const steps = projectChecklist(video,deliveries,!!(video.audioRecorded || recordedByJota));
         const ready = steps.every(step=>step.complete);
@@ -3431,7 +3401,7 @@
                 aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}<span className="panel-count">{view === "producao" ? activeVideos.length : postedVideos.length}</span></button>)}
             </nav></div>}
             {activeTab === "producao" && <WeeklyPlan key={activeTab} isQuase={isQuase}
-              videos={isQuase ? channelVideos : videos.filter(video => video.channel !== "jota")}
+              videos={isQuase ? channelVideos : visibleVideos.filter(video => video.channel !== "jota")}
               onPlan={addNewVideo}
               onOpenProject={video => {
                 setQuery(""); setViewFilter("all");
@@ -3486,12 +3456,12 @@
                             <button type="button" aria-pressed={audio} disabled={recordedByJota}
                               title={recordedByJota ? "Áudio marcado pelo Jota" : (audio ? "Clique para desmarcar o áudio" : "Clique para marcar o áudio gravado")}
                               onClick={()=>saveProductionSettings(video.id,{audioRecorded:!audio})}>
-                              <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
+                              <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : video.retakeBy ? "Regravar áudio · " + video.retakeBy : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
                             </button>
                             <button type="button" aria-pressed={camera}
                               title={camera ? "Clique para desmarcar a câmera" : "Clique para marcar a câmera gravada"}
                               onClick={()=>saveProductionSettings(video.id,{cameraRecorded:!camera})}>
-                              <StudioIcon name="camera" size={15}/>{camera ? "Câmera gravada" : "Marcar câmera"}{camera && <StudioIcon name="check" size={13}/>}
+                              <StudioIcon name="camera" size={15}/>{camera ? "Câmera gravada" : video.retakeBy ? "Regravar câmera · " + video.retakeBy : "Marcar câmera"}{camera && <StudioIcon name="check" size={13}/>}
                             </button>
                           </div>}
                           {!video.posted && !isQuase && video.scriptPdf?.data && <div className="work-facts work-facts-simple">
