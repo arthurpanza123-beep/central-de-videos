@@ -2552,7 +2552,9 @@
     }
     function pdfSlots(v){
       const general=/PRODU[CÇ]/i.test(v.scriptPdf?.name||"");
-      return [[v.channel==="quase"?"qrOffPdf":general?"offPdf":"scriptPdf","OFF"],[v.channel==="quase"?"qrCameraPdf":"scriptCameraPdf","Câmera"],[general||v.channel==="quase"?"scriptPdf":"generalPdf","Produção geral"]];
+      const slots=[[v.channel==="quase"?"qrOffPdf":general?"offPdf":"scriptPdf","OFF"],[v.channel==="quase"?"qrCameraPdf":"scriptCameraPdf","Câmera"],[general||v.channel==="quase"?"scriptPdf":"generalPdf","Produção geral"]];
+      if(v.pdfVault?.jotaOffPdf)slots.push(["jotaOffPdf","João · OFF"],["jotaCameraPdf","João · Câmera"]);
+      return slots;
     }
     const pack=bytes=>{let s="";for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)};
     const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -2593,9 +2595,10 @@
       const groups=bank?[...shelves,"Reserva QR","Lixeira"]:["Gravar","Regravar","Complementar","Gravado","João"];
       const rows=videos.filter(v=>!v.posted&&v.channel!=="jota"&&(bank?!!v.agendaArchived:!v.agendaArchived&&v.titles?.[0]!=="A definir")).sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||""));
       const group=v=>bank?v.trashed?"Lixeira":v.shelf||"Congelados":v.presenter==="João/Jota"?"João":phase(v);
-      const shown=rows.filter(v=>(tab==="Todos"?!v.trashed:group(v)===tab)&&agendaTitle(v).toLowerCase().includes(query.toLowerCase()));
+      const matches=(v,g)=>g==="Todos"?!v.trashed:group(v)===g||g==="João"&&videos.some(j=>j.jotaProjectId===v.id);
+      const shown=rows.filter(v=>matches(v,tab)&&agendaTitle(v).toLowerCase().includes(query.toLowerCase()));
       return <section className="pz">{!bank&&<small>✓ Gravado · ○ Pendente · ? Sem confirmação individual</small>}<div className="pz-line"><h1>{bank?"Banco de Pautas":"Minhas gravações"}</h1><input type="search" placeholder="Buscar título" value={query} onChange={e=>search(e.target.value)}/>{bank&&<button onClick={create}>+ Nova pauta</button>}</div>
-        <div className="pz-line pz-tabs">{["Todos",...groups].map(g=><button key={g} aria-pressed={tab===g} onClick={()=>select(g)}>{g} · {rows.filter(v=>g==="Todos"?!v.trashed:group(v)===g).length}</button>)}</div>
+        <div className="pz-line pz-tabs">{["Todos",...groups].map(g=><button key={g} aria-pressed={tab===g} onClick={()=>select(g)}>{g} · {rows.filter(v=>matches(v,g)).length}</button>)}</div>
         {!shown.length&&<p>Nenhum projeto nesta seleção.</p>}
         {shown.map(v=>{
           const cover=projectCover(v),j=videos.find(x=>x.jotaProjectId===v.id),joao=v.presenter==="João/Jota";
@@ -2606,10 +2609,10 @@
             {bank?<>{v.trashed?<><button onClick={()=>save(v.id,{trashed:false})}>Recuperar</button><button onClick={()=>purge(v)}>Excluir definitivamente</button></>:<>
               <select aria-label="Categoria" value={group(v)} onChange={e=>save(v.id,{shelf:e.target.value})}>{groups.slice(0,-1).map(g=><option key={g}>{g}</option>)}</select>
               <form onSubmit={e=>{e.preventDefault();restore(v,e.target.elements.day.value)}}><input name="day" aria-label="Nova data" required type="date" min={localDateKey()}/><button>Reagendar</button></form><button onClick={()=>save(v.id,{trashed:true})}>Lixeira</button></>}</>:
-            stages.map(([key,label])=><button key={key} disabled={(key==="introRecorded"&&v.preserveIntro)||joao} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
+            tab==="João"&&j?<strong>{j.jotaDeliveredAt?"Entrega registrada":"Conferir gravação"}</strong>:stages.map(([key,label])=><button key={key} disabled={(key==="introRecorded"&&v.preserveIntro)||joao} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
             {v.replacement&&<p>{v.replacement} <button onClick={()=>save(v.id,{replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button></p>}
             <details><summary>Roteiros e detalhes</summary>
-              <Docs v={v} upload={upload}/>
+              {tab==="João"&&j?<Docs v={{...j,scriptPdf:j.jotaOffPdf,scriptCameraPdf:j.jotaCameraPdf}} upload={()=>null}/>:<Docs v={v} upload={upload}/>}
               {[["recordingNote","Observações"],["replacement","Trecho a substituir · página ou frase"]].map(([key,label])=><label key={key}>{label}<textarea key={v[key]} defaultValue={v[key]||""} onBlur={e=>{if(e.target.value!==(v[key]||""))save(v.id,{[key]:e.target.value})}}/></label>)}
               {(v.completedCuts||[]).map((s,i)=><p key={i}>✓ {s}</p>)}
               <details><summary>Histórico</summary>{(v.studioLog||[]).slice().reverse().map((x,i)=><p key={i}>{new Date(x.at).toLocaleString("pt-BR")} · {x.event}</p>)}</details>
@@ -2630,7 +2633,8 @@
       return <div className="pz-meter" aria-label={n+" de 8 aprovados"}><div>{tiers.map((t,i)=><i key={t.id} className={i<n?"filled":""}/>)}</div><b>{String(n*12.5).replace(".",",")}%</b></div>
     }
     function Editing({items}){
-      return <section className="pz"><h1>Estúdio de Edição</h1>{items.filter(v=>!v.posted&&!v.agendaArchived&&v.channel!=="jota"&&agendaTitle(v)!=="A definir").sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||"")).map(v=>{
+      const [qr,setQR]=useState(false);
+      return <section className="pz"><div className="pz-line"><h1>Estúdio de Edição</h1><button aria-pressed={!qr} onClick={()=>setQR(false)}>PANZA · F9</button><button aria-pressed={qr} onClick={()=>setQR(true)}>Quase Relevantes</button></div>{items.filter(v=>!v.posted&&!v.agendaArchived&&v.channel!=="jota"&&(v.channel==="quase")===qr&&agendaTitle(v)!=="A definir").sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||"")).map(v=>{
         const e=v.edit||{},n=e.approved||0,t=tiers[n],cover=projectCover(v),state=e.state||"Aguardando";
         const badge=n===7&&e.exportAuthorized&&!e.done?.includes("T08-12")?"Pronto para exportar":n===8?(e.exported?"Pronto para postar":"Pronto para exportar"):state==="Aguardando aprovação do Panza"?"Aguardando aprovação":state==="Ajustes solicitados"?state:t.owner==="Panza"?"SUA VEZ":e.editorWait?"Aguardando editor":state==="Em execução"?"Trabalhando":state;
         const next=t?.tasks.find(x=>!e.done?.includes(x.id));
@@ -2657,11 +2661,11 @@
       const days=Array.from({length:month?new Date(d.getFullYear(),d.getMonth()+1,0).getDate():7},(_,i)=>localDateKey(new Date(start.getFullYear(),start.getMonth(),start.getDate()+i)));
       const move=n=>change(localDateKey(new Date(start.getFullYear(),start.getMonth()+(month?n:0),start.getDate()+(month?0:n*7))));
       const stock=items.filter(x=>[7,8,9].includes(x.status)).length;
-      function tile(x,i){return x?<button key={x.id} data-state={x.status} onClick={()=>show(x.id)}>{x.time||""} {x.title||x.theme}<small>{stepsShort[x.status-1]}</small></button>:<span key={i}>{["Manhã","Tarde","Noite"][Math.floor(i/2)]} · {1+i%2}</span>}
+      function tile(x,i){return x?<button key={x.id} data-state={x.status} onClick={()=>show(x.id)}>{x.time||""} {x.title||x.theme||"Short "+x.id.slice(0,5)}<small>{stepsShort[x.status-1]}</small></button>:<span key={i}>{["Manhã","Tarde","Noite"][Math.floor(i/2)]} · {1+i%2}</span>}
       const x=items.find(y=>y.id===pick);
       return <section className="pz"><div className="pz-line"><h1>Shorts</h1><small>6 por dia · 42 por semana · {Math.floor(stock/6)} dias em estoque</small></div>
         <div className="pz-line">{["Calendário","Estoque","Fila de gravação"].map(k=><button key={k} aria-pressed={mode===k} onClick={()=>choose(k)}>{k}</button>)}</div>
-        {x&&<article><button onClick={()=>show(null)}>Fechar</button><h3>{x.title||x.theme}</h3>{x.cover&&<img src={x.cover}/>}
+        {x&&<article><button onClick={()=>show(null)}>Fechar</button><h3>{x.title||x.theme||"Short "+x.id.slice(0,5)}</h3>{x.cover&&<img src={x.cover}/>}
         {Object.entries(x).filter(([k])=>!["cover","preview","log"].includes(k)).map(([k,v])=><p key={k}>{k} · {k==="status"?stepsShort[v-1]:typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls src={x.preview}/>}</article>}
         {mode==="Calendário"?<><div className="pz-line"><button onClick={()=>move(-1)}>←</button><b>{shortDate(days[0])} – {shortDate(days.at(-1))} · {start.getFullYear()}</b><button onClick={()=>move(1)}>→</button><button onClick={()=>toggle(!month)}>{month?"Ver semana":"Ver mês"}</button><button onClick={()=>change(localDateKey())}>Hoje</button></div>
         <div className="pz-days">{days.map(day=>{const list=items.filter(x=>x.date===day),full=list.length===6;
@@ -2890,19 +2894,8 @@
               body:JSON.stringify({videos})
             });
             let outbound = merged;
-            // Mantém a nuvem abaixo do limite de 12 MB antes de tentar o envio.
-            if (JSON.stringify(outbound).length > 9.5 * 1024 * 1024) {
-              outbound = await compactCloudThumbnails(outbound, 700, 0.74, true);
-            }
-            let response = await upload(outbound);
-            if (response.status === 413) {
-              outbound = await compactCloudThumbnails(merged, 680, 0.72, true);
-              response = await upload(outbound);
-            }
-            if (response.status === 413) {
-              outbound = await compactCloudThumbnails(merged, 560, 0.66, false);
-              response = await upload(outbound);
-            }
+            // Uma gravação de metadados não deve recodificar as capas existentes.
+            const response = await upload(outbound);
             if (response.status === 412 || response.status === 401) continue;
             if (response.status === 413) throw new Error("A nuvem chegou ao limite de 12 MB. Remova materiais antigos ou use um link (Drive) para áudios grandes.");
             if (!response.ok) throw new Error(`A nuvem recusou o envio (HTTP ${response.status}).`);
