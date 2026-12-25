@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=1"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1021,6 +1021,11 @@
           } else if ((key === "titles" || key === "thumbs") && Array.isArray(local[key])) {
             merged[key] = local[key].map((value, i) =>
               valueFingerprint(value) !== before[key]?.[i] ? value : (remote?.[key]?.[i] ?? value));
+          } else if(["studioLog","completedCuts"].includes(key)){
+            merged[key]=[...new Map([...(remote?.[key]||[]),...local[key]].map(x=>[JSON.stringify(x),x])).values()];
+          } else if(key==="pdfVault"){
+            merged[key]={...remote?.pdfVault};
+            for(const [slot,files] of Object.entries(local[key]))merged[key][slot]=[...new Map([...(merged[key][slot]||[]),...files].map(f=>[f.iv,f])).values()];
           } else merged[key] = local[key];
         }
         if (changed.some(key => ["scheduledDate","weekday","weekOffset"].includes(key))) {
@@ -1057,9 +1062,9 @@
       if (items.some(item => (item.channel || "main") === (selected.channel || "main") && item.id !== selected.id && getVideoScheduledDate(item) === dateStr)) {
         throw new Error("Este dia já tem vídeo. Escolha outro.");
       }
-      const updated = withScheduledDate(selected, dateStr);
+      const updated = logged(selected,{...withScheduledDate(selected,dateStr),productionWeek:calendarWeekKey(dateStr),qrDecision:""},"Agendado · "+dateStr);
       const exists = items.some(item => item.id === selected.id);
-      return { videos: exists ? items.map(item => item.id === selected.id ? updated : item) : [updated, ...items], moves: [] };
+      return { videos: exists ? items.map(item => item.id === selected.id ? updated : item.jotaProjectId===selected.id ? {...item,jotaPublishOn:dateStr}:item) : [updated, ...items], moves: [] };
     }
 
     function shortDate(value) {
@@ -1193,7 +1198,7 @@
             <strong>{weekKey === currentWeek ? "Esta semana" : index === 1 ? "Próxima semana" : "Semana de " + shortDate(weekKey)}</strong>
             <span>{shortDate(weekKey)} – {shortDate(localDateKey(days[6]))} · {formatWeekCount(weekVideos, video.channel)}</span>
           </div>
-                <p className="editor-load calendar-cadence">{video.channel==="quase" ? "Meta de 2 · " : "Meta mínima de 4 · Dias alternados quando possível · "}{planning.postingTime}
+                <p className="editor-load calendar-cadence">{video.channel==="quase" ?  "Opcional · " : "Meta mínima de 4 · Dias alternados quando possível · "}{planning.postingTime}
             {extra > 0 && ` · ${extra === 1 ? "1 publicação adicional pendente" : `${extra} publicações adicionais pendentes`}`}</p>
           <div className="simple-days seven-days">
             {days.map(date => {
@@ -1309,7 +1314,7 @@
       if (channel === "quase") {
         const arthur = videos.filter(item => item.presenter === "Arthur/Panza").length;
         const joao = videos.filter(item => item.presenter === "João/Jota").length;
-        return `Arthur/Panza ${arthur}/1 · João/Jota ${joao}/1 · Total ${videos.length}/2`;
+        return `Arthur/Panza ${arthur} · João/Jota ${joao}`;
       }
       const count = planning.counts(videos);
       return `PANZA ${count.panza}/${planning.goals.panza} · FALSO 9 ${count.falso9}/${planning.goals.falso9} · Total ${count.total}/${planning.goals.total}`;
@@ -1869,6 +1874,7 @@
             </div>
             {video.posted ? <div className="agenda-thumb">{cover}</div> :
               <a className="agenda-thumb" href={"#project-"+video.id} onClick={event=>{event.preventDefault();onOpenProject(video);}} aria-label={"Ir ao projeto "+project.title}>{cover}</a>}
+            {!video.posted&&<Meter v={video}/>}
             <div className="agenda-caption">
               <span className="channel-line">{channelLabel}</span>
               <h2 title={project.title}>{project.title}</h2>
@@ -1895,7 +1901,7 @@
             </div>
             <div className="weekly-controls">
               <div className="weekly-switch" role="group" aria-label="Semana da agenda">
-                {["Esta semana", "+1 semana", "+2 semanas", "+3 semanas"].map((label, offset) => (
+                {["Esta semana", "+1 semana", "+2 semanas", "+3 semanas", ...[4,5,6,7].filter(i=>records.some(r=>r.date&&getWeekOffsetFromDate(r.date)>=i)).map(i=>{const day=getWeekMonday(new Date());day.setDate(day.getDate()+i*7);return shortDate(localDateKey(day))})].map((label, offset) => (
                   <button key={offset} type="button" aria-pressed={weekOffset === offset}
                     onClick={() => {setWeekOffset(offset); setCollapsed(false);}}>{label}</button>
                 ))}
@@ -1916,11 +1922,6 @@
                   <button type="button" className="studio-upload mt-2" onClick={() => onPlan(pending,week)}>Definir projeto</button>
                 </article>}
               </div> : <p className="agenda-row-empty">Nenhuma publicação PANZA ou F9 nesta semana.</p>}
-            </section>
-            <section className="agenda-row agenda-row-qr" aria-label="Publicações QR · Quase Relevantes">
-              <div className="agenda-row-label"><i className="qr" aria-hidden="true"/>QR · Quase Relevantes <span>{qrScheduled.length}</span></div>
-              {qrScheduled.length ? <div className="week-strip" tabIndex={0}>{qrScheduled.map(renderAgendaCard)}</div>
-                : <p className="agenda-row-empty">Nenhum QR nesta semana.</p>}
             </section>
           </div>}
           {ahead.length > 0 && <ProductionList title="Produção antecipada" records={ahead} />}
@@ -2540,6 +2541,137 @@
       </section>;
     }
 
+    const shelves=["Prioridade alta","Prioridade média","Ideias futuras","Em revisão","Congelados"];
+    const stages=[["introRecorded","Intro"],["audioRecorded","OFF"],["cameraRecorded","Câmera"]];
+    const logged=(v,patch,event)=>({...v,...patch,studioLog:[...(v.studioLog||[]),{at:new Date().toISOString(),event}]});
+    function phase(v){
+      if(v.replacement?.trim())return "Complementar";
+      if(v.audioRecorded&&v.cameraRecorded&&v.introRecorded!==false)return "Gravado";
+      if(v.retakeBy && (!v.audioRecorded || !v.cameraRecorded))return "Regravar";
+      return "Gravar";
+    }
+    function pdfSlots(v){
+      const general=/PRODU[CÇ]/i.test(v.scriptPdf?.name||"");
+      return [[v.channel==="quase"?"qrOffPdf":general?"offPdf":"scriptPdf","OFF"],[v.channel==="quase"?"qrCameraPdf":"scriptCameraPdf","Câmera"],[general||v.channel==="quase"?"scriptPdf":"generalPdf","Produção geral"]];
+    }
+    const pack=bytes=>{let s="";for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)};
+    const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+    async function vaultKey(secret,salt){
+      const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),"PBKDF2",false,["deriveKey"]);
+      return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},key,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+    }
+    async function protectPdf(file,secret){
+      const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+      const bytes=await crypto.subtle.encrypt({name:"AES-GCM",iv},await vaultKey(secret,salt),await file.arrayBuffer());
+      return {at:new Date().toISOString(),salt:pack(salt),iv:pack(iv),cipher:pack(new Uint8Array(bytes))};
+    }
+    function Docs({v,upload}){
+      const [preview,setPreview]=useState(null),[locked,setLocked]=useState(null);
+      useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview)},[preview]);
+      async function open(pdf,label,download,secret){
+        if(pdf.cipher&&!secret&&pdf.managed&&location.origin==="http://127.0.0.1:8766"){const url="/pdf/"+encodeURIComponent(v.id)+"/"+pdf.iv.replaceAll("/","_").replaceAll("+","-");if(download){const a=document.createElement("a");a.href=url;a.download=label+".pdf";a.click()}else setPreview(url);return}
+        if(pdf.cipher&&!secret&&pdf.managed){alert("PDF protegido pelo Codex. Abra na Central privada deste computador.");return}
+        if(pdf.cipher&&!secret){setLocked({pdf,label,download});return}
+        try{
+          const bytes=pdf.cipher?await crypto.subtle.decrypt({name:"AES-GCM",iv:unpack(pdf.iv)},await vaultKey(secret,unpack(pdf.salt)),unpack(pdf.cipher)):unpack(pdf.data.split(",")[1]);
+          const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+          if(download){const link=document.createElement("a");link.href=url;link.download=pdf.name||agendaTitle(v)+" - "+label+".pdf";link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+          else setPreview(url);
+          setLocked(null)
+        }catch{alert("Senha incorreta ou arquivo inválido.")}
+      }
+      return <div className="pz-docs">{pdfSlots(v).map(([key,label])=>{
+        const versions=[...(v[key]?.data?[v[key]]:[]),...(v.pdfVault?.[key]||[])];
+        return <div key={key}><div className="pz-line"><b>{label}</b>{!versions.length&&<small>Sem PDF</small>}{upload(v,key,label)}</div>
+          {versions.slice().reverse().map((pdf,i)=><div className="pz-line" key={i}><small>v{versions.length-i} · {pdf.at?new Date(pdf.at).toLocaleDateString("pt-BR"):pdf.name}</small><button onClick={()=>open(pdf,label,false)}>Ver</button><button onClick={()=>open(pdf,label,true)}>Baixar</button></div>)}</div>
+      })}
+      {locked&&<form onSubmit={e=>{e.preventDefault();open(locked.pdf,locked.label,locked.download,e.target.elements.secret.value)}}><input type="password" name="secret" placeholder="Senha do PDF" required/><button>Abrir</button></form>}
+      {preview&&<div><button onClick={()=>setPreview(null)}>Fechar PDF</button><iframe title="PDF" src={preview} width="100%" height="530"/></div>}</div>
+    }
+    function Desk({videos,bank,save,upload,restore,purge,create}){
+      const [tab,select]=useState("Todos"),[query,search]=useState("");
+      const groups=bank?[...shelves,"Reserva QR","Lixeira"]:["Gravar","Regravar","Complementar","Gravado","João"];
+      const rows=videos.filter(v=>!v.posted&&v.channel!=="jota"&&(bank?!!v.agendaArchived:!v.agendaArchived&&v.titles?.[0]!=="A definir")).sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||""));
+      const group=v=>bank?v.trashed?"Lixeira":v.shelf||"Congelados":v.presenter==="João/Jota"?"João":phase(v);
+      const shown=rows.filter(v=>(tab==="Todos"?!v.trashed:group(v)===tab)&&agendaTitle(v).toLowerCase().includes(query.toLowerCase()));
+      return <section className="pz">{!bank&&<small>✓ Gravado · ○ Pendente · ? Sem confirmação individual</small>}<div className="pz-line"><h1>{bank?"Banco de Pautas":"Minhas gravações"}</h1><input type="search" placeholder="Buscar título" value={query} onChange={e=>search(e.target.value)}/>{bank&&<button onClick={create}>+ Nova pauta</button>}</div>
+        <div className="pz-line pz-tabs">{["Todos",...groups].map(g=><button key={g} aria-pressed={tab===g} onClick={()=>select(g)}>{g} · {rows.filter(v=>g==="Todos"?!v.trashed:group(v)===g).length}</button>)}</div>
+        {!shown.length&&<p>Nenhum projeto nesta seleção.</p>}
+        {shown.map(v=>{
+          const cover=projectCover(v),j=videos.find(x=>x.jotaProjectId===v.id),joao=v.presenter==="João/Jota";
+          return <article key={v.id}><div className="pz-line">
+            {cover?<img src={cover} alt=""/>:<strong className="pz-cover">{v.channel==="quase"?"QR":planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}
+            <div className="pz-main"><small>{v.scheduledDate?shortDate(v.scheduledDate)+" · ":""}{group(v)} · {joao?"João":"Arthur"}</small><h3>{agendaTitle(v)}</h3>
+            {j&&<small>João · {j.jotaDeliveredAt?"Material entregue":"Conferir entrega"}{v.retakeBy?" · Preservar intro e partes do João":""}</small>}</div>
+            {bank?<>{v.trashed?<><button onClick={()=>save(v.id,{trashed:false})}>Recuperar</button><button onClick={()=>purge(v)}>Excluir definitivamente</button></>:<>
+              <select aria-label="Categoria" value={group(v)} onChange={e=>save(v.id,{shelf:e.target.value})}>{groups.slice(0,-1).map(g=><option key={g}>{g}</option>)}</select>
+              <form onSubmit={e=>{e.preventDefault();restore(v,e.target.elements.day.value)}}><input name="day" aria-label="Nova data" required type="date" min={localDateKey()}/><button>Reagendar</button></form><button onClick={()=>save(v.id,{trashed:true})}>Lixeira</button></>}</>:
+            stages.map(([key,label])=><button key={key} disabled={(key==="introRecorded"&&v.preserveIntro)||joao} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
+            {v.replacement&&<p>{v.replacement} <button onClick={()=>save(v.id,{replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button></p>}
+            <details><summary>Roteiros e detalhes</summary>
+              <Docs v={v} upload={upload}/>
+              {[["recordingNote","Observações"],["replacement","Trecho a substituir · página ou frase"]].map(([key,label])=><label key={key}>{label}<textarea key={v[key]} defaultValue={v[key]||""} onBlur={e=>{if(e.target.value!==(v[key]||""))save(v.id,{[key]:e.target.value})}}/></label>)}
+              {(v.completedCuts||[]).map((s,i)=><p key={i}>✓ {s}</p>)}
+              <details><summary>Histórico</summary>{(v.studioLog||[]).slice().reverse().map((x,i)=><p key={i}>{new Date(x.at).toLocaleString("pt-BR")} · {x.event}</p>)}</details>
+            </details></article>
+        })}</section>
+    }
+    const tiers=window.PZ_TIERS;
+    function Meter({v}){
+      const rows=deliveryRows(v),done=rows.filter(deliveryIsComplete).length;
+      const caps=(v.thumbs||[]).slice(0,3).filter(Boolean).length;
+      const total=8+rows.length+3;
+      const value=((v.edit?.approved||0)+done+caps)/total;
+      const label=[(v.edit?.approved||0)+"/8 tiers",...rows.map(r=>r.editor+" · "+r.task+" "+(deliveryIsComplete(r)?"✓":"○")),caps+"/3 capas"].join(" • ");
+      return <div className="pz-meter" title={label} aria-label={label}><div><i style={{background:"linear-gradient(90deg,#11b87d "+(value*100)+"%,#e1e6ef 0)"}}/></div><b>{(Math.round(value*1000)/10).toLocaleString("pt-BR")}%</b></div>
+    }
+    function TierMeter({v}){
+      const n=v.edit?.approved||0;
+      return <div className="pz-meter" aria-label={n+" de 8 aprovados"}><div>{tiers.map((t,i)=><i key={t.id} className={i<n?"filled":""}/>)}</div><b>{String(n*12.5).replace(".",",")}%</b></div>
+    }
+    function Editing({items}){
+      return <section className="pz"><h1>Estúdio de Edição</h1>{items.filter(v=>!v.posted&&!v.agendaArchived&&v.channel!=="jota"&&agendaTitle(v)!=="A definir").sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||"")).map(v=>{
+        const e=v.edit||{},n=e.approved||0,t=tiers[n],cover=projectCover(v),state=e.state||"Aguardando";
+        const badge=n===7&&e.exportAuthorized&&!e.done?.includes("T08-12")?"Pronto para exportar":n===8?(e.exported?"Pronto para postar":"Pronto para exportar"):state==="Aguardando aprovação do Panza"?"Aguardando aprovação":state==="Ajustes solicitados"?state:t.owner==="Panza"?"SUA VEZ":e.editorWait?"Aguardando editor":state==="Em execução"?"Trabalhando":state;
+        const next=t?.tasks.find(x=>!e.done?.includes(x.id));
+        return <article key={v.id}><div className="pz-line"><div className="pz-thumb">{cover?<img src={cover}/>:<strong className="pz-cover">{planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}<Meter v={v}/></div>
+        <div className="pz-main"><small>{shortDate(v.scheduledDate)} · {v.scheduledTime||planning.postingTime} · {t?.owner||"Panza"}</small><h3>{agendaTitle(v)}</h3>
+        <p>{t?t.id+" · "+t.title:"8/8 aprovados"}</p>
+        <small>{e.issue|| (badge==="Aguardando aprovação"?"Revisar prévia":next?.text||badge)}</small></div>
+        <b className="pz-badge" data-turn={badge==="SUA VEZ"||badge==="Aguardando aprovação"}>{badge}</b></div>
+        <TierMeter v={v}/><details><summary>{n}/8 aprovados · Ver etapas e entregas</summary>
+        {deliveryRows(v).map(r=><p key={r.id}>{deliveryIsComplete(r)?"✓":"○"} {r.editor} · {r.task}</p>)}<p>{(v.thumbs||[]).filter(Boolean).length}/3 capas</p>
+        {tiers.map((x,i)=>{const count=i<n?x.tasks.length:x.tasks.filter(z=>e.done?.includes(z.id)).length;
+        return <details key={x.id}><summary>{x.id} · {x.title} · {count}/{x.tasks.length} · {i<n?"Aprovado":i===n?state:"Aguardando"}</summary><b>{x.owner}</b>
+        {x.tasks.map(z=><p key={z.id}>{i<n||e.done?.includes(z.id)?"✅":"○"} {z.text}</p>)}
+        {(e.log||[]).filter(l=>l.tier===x.id).slice().reverse().map((l,k)=><small key={k}>{new Date(l.at).toLocaleString("pt-BR")} · {l.actor} · {l.event}<br/></small>)}</details>})}
+        <p>Última atualização do Codex · {e.updated?new Date(e.updated).toLocaleString("pt-BR"):"Sem registro"}</p>
+        {["BASE","OFICIAL","local","referências","backup","nota"].map(k=><p key={k}>{k} · {e[k]||"—"}</p>)}
+        {e.preview&&<video controls preload="none" src={e.preview}/>}</details></article>
+      })}</section>
+    }
+    const stepsShort=["Ideia","Pesquisado","Roteirizado","Aguardando gravação","Gravado","Em edição","Editado","Aprovado","Upload realizado","Programado","Publicado"];
+    function Shorts({items}){
+      const [month,toggle]=useState(false),[date,change]=useState(localDateKey()),[pick,show]=useState(null),[mode,choose]=useState("Calendário");
+      const d=parseDateKey(date),start=month?new Date(d.getFullYear(),d.getMonth(),1):getWeekMonday(d);
+      const days=Array.from({length:month?new Date(d.getFullYear(),d.getMonth()+1,0).getDate():7},(_,i)=>localDateKey(new Date(start.getFullYear(),start.getMonth(),start.getDate()+i)));
+      const move=n=>change(localDateKey(new Date(start.getFullYear(),start.getMonth()+(month?n:0),start.getDate()+(month?0:n*7))));
+      const stock=items.filter(x=>[7,8,9].includes(x.status)).length;
+      function tile(x,i){return x?<button key={x.id} data-state={x.status} onClick={()=>show(x.id)}>{x.time||""} {x.title||x.theme}<small>{stepsShort[x.status-1]}</small></button>:<span key={i}>{["Manhã","Tarde","Noite"][Math.floor(i/2)]} · {1+i%2}</span>}
+      const x=items.find(y=>y.id===pick);
+      return <section className="pz"><div className="pz-line"><h1>Shorts</h1><small>6 por dia · 42 por semana · {Math.floor(stock/6)} dias em estoque</small></div>
+        <div className="pz-line">{["Calendário","Estoque","Fila de gravação"].map(k=><button key={k} aria-pressed={mode===k} onClick={()=>choose(k)}>{k}</button>)}</div>
+        {x&&<article><button onClick={()=>show(null)}>Fechar</button><h3>{x.title||x.theme}</h3>{x.cover&&<img src={x.cover}/>}
+        {Object.entries(x).filter(([k])=>!["cover","preview","log"].includes(k)).map(([k,v])=><p key={k}>{k} · {k==="status"?stepsShort[v-1]:typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls src={x.preview}/>}</article>}
+        {mode==="Calendário"?<><div className="pz-line"><button onClick={()=>move(-1)}>←</button><b>{shortDate(days[0])} – {shortDate(days.at(-1))} · {start.getFullYear()}</b><button onClick={()=>move(1)}>→</button><button onClick={()=>toggle(!month)}>{month?"Ver semana":"Ver mês"}</button><button onClick={()=>change(localDateKey())}>Hoje</button></div>
+        <div className="pz-days">{days.map(day=>{const list=items.filter(x=>x.date===day),full=list.length===6;
+        return <article key={day} data-day={full&&list.every(x=>x.status===11)?"green":full&&list.every(x=>x.status>=10)?"blue":""}><b>{parseDateKey(day).toLocaleDateString("pt-BR",{weekday:"short",day:"numeric"})}</b><small>{full&&list.every(x=>x.status===11)?"Publicado":full&&list.every(x=>x.status>=10)?"Programação completa":list.length+"/6"}</small>{Array.from({length:6},(_,i)=>tile(list.find(x=>x.slot===i+1),i))}</article>})}</div></>:<>
+        {mode==="Estoque"&&<article className="pz-line">{stepsShort.map((s,i)=><b key={s}>{s} · {items.filter(x=>x.status===i+1).length}</b>)}</article>}
+        <div className="pz-line">{items.filter(x=>mode==="Estoque"||x.status===4).map(tile)}{!items.length&&<p>Sem Shorts cadastrados.</p>}</div></>}
+        <small>Prévias e capas · {(items.reduce((s,x)=>s+(x.bytes||0),0)/1048576).toFixed(1)} MB</small></section>
+    }
+
+
     function App() {
       const [videos, setVideos] = useState([]);
       const [activeTab, setActiveTab] = useState("producao");
@@ -2555,13 +2687,15 @@
         return () => clearInterval(timer);
       }, []);
       const visibleVideos = videos.filter(video => !video.agendaArchived);
+      const [shorts,setShorts]=useState([]);
+      useEffect(()=>{const refresh=()=>fetch("./shorts.json",{cache:"no-store"}).then(r=>r.json()).then(s=>{if(Array.isArray(s))setShorts(s)}).catch(()=>{}); refresh();const id=setInterval(refresh,60000);return ()=>clearInterval(id)},[]);
       const editorEntries = editorQueue(visibleVideos);
       const editorPending = editorEntries.filter(({video,item}) => !video.posted && !["review", "approved"].includes(item.status)).length;
       const notifications = deliveryNotifications(visibleVideos);
       const unreadNotifications = notifications.filter(item => !readNotifications.has(item.id));
       const unreadCount = unreadNotifications.length;
       const jotaCount = videos.filter(video => video.channel === "jota" && !videos.some(project => project.id === video.jotaProjectId && project.posted)).length;
-      const quaseCount = videos.filter(video => video.channel === "quase" && !video.posted).length;
+      const quaseCount = visibleVideos.filter(video => video.channel === "quase" && !video.posted).length;
       const [quaseTab, setQuaseTab] = useState("producao");
       const isQuase = activeTab === "quase";
       const projectView = isQuase ? quaseTab : activeTab;
@@ -2999,24 +3133,28 @@
         return uploadThumbnails(id, [file], index);
       }
 
+      function askSecret(){
+        return new Promise(resolve=>{
+          const dlg=document.createElement("dialog");dlg.className="pz";
+          dlg.innerHTML='<form method="dialog"><p>Novo PDF privado · guarde a senha para abrir esta versão.</p><input type="password" required minlength="14" placeholder="Senha de 14+ caracteres"/><button>Proteger PDF</button><button value="cancel" formnovalidate>Cancelar</button></form>';
+          document.body.append(dlg);dlg.onclose=()=>{resolve(dlg.returnValue==="ok"?dlg.querySelector("input").value:null);dlg.remove()};dlg.querySelector("button").value="ok";dlg.showModal()
+        })
+      }
       function importScript(id, file, slot = "scriptPdf") {
         if (!file) return;
         return stageUpload(id, async () => {
           if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) throw new Error("Escolha um arquivo PDF.");
           if (file.size > 8 * 1024 * 1024) throw new Error("O PDF pode ter até 8 MB.");
           if (!(await file.slice(0, 1024).text()).includes("%PDF-")) throw new Error("O arquivo não parece ser um PDF válido.");
-          const data = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(new Blob([file], {type:"application/pdf"}));
-          });
-          return video => ({...video, [slot]: {name: file.name, data}});
+          const secret=await askSecret();
+          if(!secret)throw Error("Envio cancelado");
+          const pdf=await protectPdf(file,secret);
+          return v=>logged(v,{pdfVault:{...v.pdfVault,[slot]:[...(v.pdfVault?.[slot]||[]),pdf]}},"Versão · "+slot);
         }, "pdf");
       }
 
       function pdfImportControl(video, slot = "scriptPdf", description = "", pdf = video[slot]) {
-        const label = (pdf?.data ? "Trocar PDF" : "Importar PDF") + (description ? " · " + description : "");
+        const label = (pdf?.data ? "Nova versão privada" : "PDF privado") + (description ? " · " + description : "");
         return <label className="studio-upload">
           {label}
           <input className="sr-only" aria-label={label} type="file" accept="application/pdf,.pdf"
@@ -3086,17 +3224,14 @@
       }
 
       function markAsPosted(id) {
-        if (!window.confirm("Marcar como postado? O projeto irá para Postados e os PDFs e links de produção serão removidos. Nenhum vídeo será enviado ao YouTube.")) return;
+        if (!window.confirm("Marcar como postado? O projeto irá para Postados com os materiais preservados. Nenhum vídeo será enviado ao YouTube.")) return;
         if (postingId || !videosRef.current.some(video => video.id === id && !video.posted)) return;
         playSound("victory");
         setPostingId(id);
         setTimeout(() => {
           setVideos((prev) =>
             prev.map(video => {
-              if (video.id === id) return {...video, posted:true, postedAt:Date.now(), scriptPdf:null, scriptCameraPdf:null, qrOffPdf:null, qrCameraPdf:null, materials:[]};
-              if (video.channel === "jota" && video.jotaProjectId === id) {
-                return {...video, scriptPdf:null, jotaOffPdf:null, jotaCameraPdf:null, jotaAudioUrl:"", jotaZipUrl:""};
-              }
+              if (video.id === id) return {...video, posted:true, postedAt:Date.now()};
               return video;
             })
           );
@@ -3118,13 +3253,29 @@
         setVideos(scheduleVideo(current,restored,firstFree.dateStr).videos);
       }
 
-      function deleteVideo(id) {
-        if (window.confirm("Deseja realmente excluir este projeto de vídeo?")) {
-          playSound("delete");
-          setVideos((prev) => prev.filter((v) => v.id !== id));
-        }
+      function shelve(v,shelf,trashed=false){
+        saveProductionSettings(v.id,{agendaArchived:true,shelf,trashed,archivedDate:v.scheduledDate,scheduledDate:"",qrDecision:""});
       }
-
+      function deleteVideo(id){
+        const v=videos.find(x=>x.id===id);
+        if(v&&!v.posted&&confirm("Mover para a lixeira recuperável?"))shelve(v,"Ideias futuras",true)
+      }
+      function restoreItem(v,d){
+        try{
+          const result=scheduleVideo(videos,{...v,agendaArchived:false,trashed:false},d);
+          setVideos(result.videos);setScheduleNotice("Reagendado · "+shortDate(d));
+        }catch(e){alert(e.message)}
+      }
+      function createIdea(){
+        const title=prompt("Título da pauta")?.trim();
+        if(!title)return;
+        if(videos.some(v=>agendaTitle(v).toLowerCase()===title.toLowerCase()))return alert("Já existe esse título.");
+        setVideos(prev=>[...prev,{id:"v-"+crypto.randomUUID(),titles:[title,"",""],thumbs:["","",""],productionProfile:"panza-02",posted:false,agendaArchived:true,shelf:"Ideias futuras"}])
+      }
+      function purge(v){
+        if(v.trashed&&!v.posted&&confirm("Exclusão definitiva de "+agendaTitle(v)+" e seus anexos?")&&prompt("Digite EXCLUIR para confirmar")==="EXCLUIR")
+          setVideos(prev=>prev.filter(x=>x.id!==v.id||!x.trashed||x.posted))
+      }
       function exportBackup() {
         playSound("success");
         const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(videos, null, 2));
@@ -3238,7 +3389,7 @@
         setVideos(prev => prev.map(video => {
           if (video.id !== id) return video;
           const effectiveDate = getVideoScheduledDate(video);
-          return {...video, ...(effectiveDate && !video.scheduledDate ? {scheduledDate:effectiveDate} : {}), ...changes};
+          return logged(video,changes,Object.entries(changes).map(([k,v])=>k+" · "+v).join(" / "));
         }));
       }
 
@@ -3274,6 +3425,10 @@
               <nav aria-label="Projetos" className="panel-nav">
                 {[
                   ["producao","Produção","board",videos.filter(video=>onChannel(video,"main") && !video.posted).length],
+                  ["edit","Estúdio de Edição","board",visibleVideos.filter(v=>!v.posted&&!v.channel&&agendaTitle(v)!=="A definir").length],
+                  ["record","Minhas gravações","audio",visibleVideos.filter(v=>!v.posted&&v.channel!=="jota"&&v.presenter!=="João/Jota"&&phase(v)!=="Gravado"&&agendaTitle(v)!=="A definir").length],
+                  ["shorts","Shorts","camera",shorts.length],
+                  ["bank","Banco de Pautas","layers",videos.filter(v=>v.agendaArchived&&!v.trashed).length],
                   ["quase","Quase","layers",quaseCount],
                   ["editor","Entregas","inbox",editorPending]
                 ].map(([key,label,icon,count])=>
@@ -3395,13 +3550,13 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab === "editor" ? <ProjectDeliveryBoard entries={editorEntries} actions={deliveryActions} /> : <>
+            {activeTab==="shorts"?<Shorts items={shorts}/>:activeTab==="edit"?<Editing items={videos}/>:["bank","record"].includes(activeTab)?<Desk key={activeTab} bank={activeTab==="bank"} videos={videos} save={saveProductionSettings} upload={pdfImportControl} restore={restoreItem} create={createIdea} purge={purge}/>:activeTab === "editor" ? <ProjectDeliveryBoard entries={editorEntries} actions={deliveryActions} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
               {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
                 aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}<span className="panel-count">{view === "producao" ? activeVideos.length : postedVideos.length}</span></button>)}
             </nav></div>}
             {activeTab === "producao" && <WeeklyPlan key={activeTab} isQuase={isQuase}
-              videos={isQuase ? channelVideos : visibleVideos.filter(video => video.channel !== "jota")}
+              videos={isQuase ? channelVideos : visibleVideos.filter(video => !video.channel)}
               onPlan={addNewVideo}
               onOpenProject={video => {
                 setQuery(""); setViewFilter("all");
@@ -3443,12 +3598,18 @@
                         <button type="button" className="work-cover" aria-label={video.posted ? title : (open ? "Recolher " : "Abrir ")+title}
                           disabled={video.posted} onClick={()=>toggleDetails(video.id)}>
                           {cover ? <img src={cover} alt=""/> : <span className="cover-initials" aria-hidden="true">{isQuase ? "QR" : kind==="Falso 9" ? "F9" : "PZ"}</span>}
+                          {!video.posted&&!isQuase&&<Meter v={video}/>}
                         </button>
                         <div className="work-info">
                           <div className="work-meta">
                             <span className="work-kind channel-line">{isQuase ? kind : kind==="Falso 9" ? "F9" : "PANZA"}</span>
                           </div>
                           <h3>{title}</h3>
+                          {!video.posted&&<small>{shortDate(getVideoScheduledDate(video))} · {video.scheduledTime||planning.postingTime} {video.qrDecision}</small>}
+                          {!video.posted&&isQuase&&<div className="pz-line">
+                            <button onClick={()=>saveProductionSettings(video.id,{qrDecision:"Confirmado"})}>Confirmar publicação</button>
+                            <form onSubmit={e=>{e.preventDefault();try{moveCalendarVideo(video.id,e.target.elements.day.value)}catch(err){alert(err.message)}}}><input required type="date" name="day" min={localDateKey(new Date(parseDateKey(video.scheduledDate).getTime()+86400000))}/><button>Adiar publicação</button></form>
+                            <button onClick={()=>shelve(video,"Congelados")}>Retirar da agenda</button><button onClick={()=>shelve(video,"Reserva QR")}>Manter como reserva</button></div>}
                           {!video.posted && !isQuase && deliveries.length > 0 && <div className="work-deliveries">
                             <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)} onToggle={rowId=>toggleProjectDelivery(video.id,rowId)}/>
                           </div>}
@@ -3491,15 +3652,18 @@
                                 onClick={()=>markAsPosted(video.id)}>{postingId===video.id?"Registrando…":"Vídeo postado"}</button>}
                             </div>
                           </>}
-                          {video.posted && <button type="button" aria-label={"Excluir "+title} className="work-trash" onClick={()=>deleteVideo(video.id)}><StudioIcon name="trash"/></button>}
+
                         </div>
                       </div>
                       {upload && <p role="status" className="work-message" data-error={upload.kind==="error"}>{uploadText}</p>}
                       {!video.posted && open && <div className="work-detail" id={"detail-"+video.id}>
                         <div className="work-controls">
+                          <button className="studio-upload" onClick={()=>shelve(video,"Ideias futuras")}>Banco de Pautas</button>
+                          <select aria-label="Potencial editorial" value={video.potential||""} onChange={e=>saveProductionSettings(video.id,{potential:e.target.value})}><option value="">Potencial</option><option>Alto</option><option>Médio</option><option>Baixo</option></select>
                           <PublicationDateControl videos={channelVideos} video={video} onSchedule={date=>handleDateChange(video.id,date)} onMoveVideo={moveCalendarVideo}/>
                           <button type="button" aria-label={"Excluir "+title} title="Excluir projeto" className="work-trash" onClick={()=>deleteVideo(video.id)}><StudioIcon name="trash"/></button>
                         </div>
+                          <details className="pz"><summary>PDFs privados e versões</summary><Docs v={video} upload={pdfImportControl}/></details>
                         <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
                           <span className="script-panel-title"><StudioIcon name="pdf" size={17}/>{isQuase ? "Roteiro geral de produção" : "Roteiro em PDF"}</span>
                           {isQuase && video.presenter === "Arthur/Panza" && <div className="jota-actions">{[["qrOffPdf","Narração off"],["qrCameraPdf","Narração em câmera"]].map(([slot,label]) => <div key={slot}>{pdfImportControl(video,slot,label)} {video[slot]?.data && <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:video[slot]})}>Abrir {label}</button>}</div>)}</div>}
