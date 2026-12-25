@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=1"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=2"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1927,6 +1927,7 @@
           {ahead.length > 0 && <ProductionList title="Produção antecipada" records={ahead} />}
           {drafts.length > 0 && <ProductionList title="Em produção · publicação a definir" records={drafts} />}
           </div>
+          {!isQuase && <Availability videos={videos} onOpenProject={onOpenProject}/>}
           {!isQuase && <FinancialPlanner />}
         </section>
       );
@@ -2609,8 +2610,8 @@
             {bank?<>{v.trashed?<><button onClick={()=>save(v.id,{trashed:false})}>Recuperar</button><button onClick={()=>purge(v)}>Excluir definitivamente</button></>:<>
               <select aria-label="Categoria" value={group(v)} onChange={e=>save(v.id,{shelf:e.target.value})}>{groups.slice(0,-1).map(g=><option key={g}>{g}</option>)}</select>
               <form onSubmit={e=>{e.preventDefault();restore(v,e.target.elements.day.value)}}><input name="day" aria-label="Nova data" required type="date" min={localDateKey()}/><button>Reagendar</button></form><button onClick={()=>save(v.id,{trashed:true})}>Lixeira</button></>}</>:
-            tab==="João"&&j?<strong>{j.jotaDeliveredAt?"Entrega registrada":"Conferir gravação"}</strong>:stages.map(([key,label])=><button key={key} disabled={(key==="introRecorded"&&v.preserveIntro)||joao} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
-            {v.replacement&&<p>{v.replacement} <button onClick={()=>save(v.id,{replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button></p>}
+            tab==="João"&&j?<strong>{j.jotaDeliveredAt?"Entrega registrada":"Conferir gravação"}</strong>:stages.map(([key,label])=><button key={key} disabled={(key==="introRecorded"&&v.preserveIntro)||joao||(key==="audioRecorded"&&!!v.offSupplement)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
+            {v.replacement&&<p>{v.replacement} <button onClick={()=>save(v.id,{...(v.offSupplement?{audioRecorded:true,offSupplement:false}:{}),replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button></p>}
             <details><summary>Roteiros e detalhes</summary>
               {tab==="João"&&j?<Docs v={{...j,scriptPdf:j.jotaOffPdf,scriptCameraPdf:j.jotaCameraPdf}} upload={()=>null}/>:<Docs v={v} upload={upload}/>}
               {[["recordingNote","Observações"],["replacement","Trecho a substituir · página ou frase"]].map(([key,label])=><label key={key}>{label}<textarea key={v[key]} defaultValue={v[key]||""} onBlur={e=>{if(e.target.value!==(v[key]||""))save(v.id,{[key]:e.target.value})}}/></label>)}
@@ -2620,12 +2621,94 @@
         })}</section>
     }
     const tiers=window.PZ_TIERS;
+    function editorial(v){
+      const rows=deliveryRows(v),caps=(v.thumbs||[]).slice(0,3).filter(Boolean).length;
+      const tiersDone=Math.max(0,Math.min(8,Number(v.edit?.approved)||0));
+      const done=rows.filter(deliveryIsComplete).length;
+      const recorded=phase(v)==="Gravado";
+      const takes=Number(!!v.audioRecorded)+Number(!!v.cameraRecorded);
+      const extra=Number(!!v.replacement?.trim()&&takes===2)+Number(v.introRecorded===false);
+      const total=8+rows.length+3+2+extra;
+      const points=tiersDone+done+caps+takes;
+      const ready=recorded&&tiersDone===8&&!!v.edit?.exported&&caps===3&&done===rows.length;
+      const started=!!(tiersDone||v.edit?.done?.length||v.edit?.state&&v.edit.state!=="Aguardando"||done||rows.some(r=>r.status==="adjust"));
+      const scripts=pdfSlots(v).slice(0,2).every(([key])=>v[key]?.data||v.pdfVault?.[key]?.length);
+      const editing=started&&!ready;
+      const available=recorded&&scripts&&!started;
+      return {rows,caps,tiersDone,done,recorded,takes,total,points,ready,editing,available,extra};
+    }
+    const untitled=v=>!v.titles?.some(t=>t?.trim())||agendaTitle(v).trim().toLowerCase()==="a definir";
+    function weeklyGaps(items,week){
+      const current=items.filter(v=>calendarWeekKey(v.scheduledDate)===week);
+      const dates=[0,1,2,3,4,5,6].map(i=>{const d=parseDateKey(week);d.setDate(d.getDate()+i);return localDateKey(d)});
+      const occupied=new Set(current.map(v=>v.scheduledDate));
+      const gaps=[];
+      for(const kind of ["falso9","panza"]){
+        const group=current.filter(v=>planning.kindFor(v)===kind);
+        for(const v of group.filter(untitled))gaps.push({kind,date:v.scheduledDate,reserved:true});
+        let missing=planning.goals[kind]-group.length;
+        for(const i of kind==="panza"?[1,3,6,0,2,4,5]:[5,6,4,3,2,1,0]){
+          if(missing<=0)break;
+          if(occupied.has(dates[i])||dates[i]<localDateKey())continue;
+          occupied.add(dates[i]);gaps.push({kind,date:dates[i]});missing--;
+        }
+      }
+      return gaps.sort((a,b)=>a.date.localeCompare(b.date));
+    }
+    function Availability({videos,onOpenProject}){
+      const [focus,setFocus]=useState(6);
+      const items=videos.filter(v=>!v.agendaArchived&&!v.trashed&&(!v.channel||v.channel==="main"));
+      const projects=items.filter(v=>!v.posted&&!untitled(v)).map(v=>({v,...editorial(v)}));
+      const weeks=[1,2,3,4].map(i=>{const m=getWeekMonday(new Date());m.setDate(m.getDate()+7*i);return localDateKey(m)});
+      const gaps=weeks.flatMap(w=>weeklyGaps(items,w));
+      if(!items.length)return null;
+      const groups=[
+        ["Gravados",projects.filter(x=>x.recorded)],
+        ["Gravar ou complementar",projects.filter(x=>!x.recorded&&!x.v.retakeBy)],
+        ["Regravar",projects.filter(x=>!x.recorded&&x.v.retakeBy)],
+        ["Para editar",projects.filter(x=>x.available)],
+        ["Em edição",projects.filter(x=>x.editing)],
+        ["Para postar",projects.filter(x=>x.ready)],
+        ["Vagas",gaps]
+      ];
+      const suggested=new Set();
+      function suggestion(g){
+        const same=items.filter(v=>calendarWeekKey(v.scheduledDate)===calendarWeekKey(g.date)&&!untitled(v));
+        const load=projects.filter(z=>same.includes(z.v)).flatMap(z=>z.rows.filter(r=>!deliveryIsComplete(r)).map(r=>r.editor));
+        const score=x=>(x.ready?100:x.editing?70:x.available?55:x.recorded?35:0)+(x.v.potential==="Alto"?10:0)+(same.some(v=>v.series&&v.series===x.v.series)?0:4)+x.tiersDone-x.rows.filter(r=>!deliveryIsComplete(r)&&load.includes(r.editor)).length;
+        const pick=projects.filter(x=>!suggested.has(x.v.id)&&planning.kindFor(x.v)===g.kind&&(!x.v.scheduledDate||x.v.scheduledDate>g.date)&&!x.v.confirmed&&!x.v.publicationConfirmed&&!x.v.scheduleConfirmed&&x.v.qrDecision!=="Confirmado").sort((a,b)=>score(b)-score(a)||(a.v.scheduledDate||"").localeCompare(b.v.scheduledDate||""))[0];
+        if(pick)suggested.add(pick.v.id);
+        return pick;
+      }
+      const suggestions=new Map();
+      for(const g of gaps){
+        const choice=suggestion(g);
+        if(choice?.recorded)suggestions.set(g.date,choice);
+        else if(choice)suggested.delete(choice.v.id);
+      }
+      for(const g of gaps.slice().reverse())if(!suggestions.has(g.date))suggestions.set(g.date,suggestion(g));
+      return <details className="pz supply"><summary>Disponibilidade editorial <small>{groups[0][1].length} gravados · {groups[4][1].length} em edição · {gaps.length} vagas nas próximas 4 semanas</small></summary>
+      <div className="pz-line pz-tabs">{groups.map(([name,data],i)=><button key={name} aria-pressed={focus===i} onClick={()=>setFocus(i)}>{name} · {data.length}</button>)}</div>
+      {focus===6?<><small>Meta semanal · 3 PANZA e 1 F9. Antecipar deixa a data original livre. Nenhuma troca é automática.</small>
+      {gaps.map(g=>{const x=suggestions.get(g.date);
+        return <div key={g.date} className="supply-row"><b>{shortDate(g.date)} · {g.kind==="panza"?"PANZA":"F9"}</b><small>{g.reserved?"A definir":"Data sugerida"}</small>
+        {x?<><button onClick={()=>onOpenProject(x.v)}>{agendaTitle(x.v)} ↗</button><small>{x.v.scheduledDate?"de "+shortDate(x.v.scheduledDate):"sem data"} · {x.recorded?(x.ready?"pronto":x.editing?"em edição":"gravado"):"só após "+(x.v.replacement?"complementar":x.v.retakeBy?"regravar":"gravar")}{x.v.potential==="Alto"?" · alto potencial":""}</small></>:<small>Pesquisar nova pauta</small>}</div>
+      })}
+      <details><summary>Entregas pendentes por semana de postagem</summary>{weeks.map(w=>{
+        const load={};
+        projects.filter(x=>calendarWeekKey(x.v.scheduledDate)===w).flatMap(x=>x.rows).filter(r=>!deliveryIsComplete(r)).forEach(r=>load[r.editor]=(load[r.editor]||0)+1);
+        return <p key={w}>{shortDate(w)} · {Object.entries(load).map(([k,n])=>k+" "+n).join(" · ")||"Sem entregas"}</p>
+      })}<small>Exclui vagas. Horas livres não confirmadas.</small></details></>:<>
+      <small>Gravados inclui OFF e câmera. Para editar exige também os dois roteiros. Os grupos podem se sobrepor.</small>
+      {groups[focus][1].map(({v})=><div className="supply-row" key={v.id}><b>{shortDate(v.scheduledDate)}</b><button onClick={()=>onOpenProject(v)}>{agendaTitle(v)} ↗</button><small>{[!v.audioRecorded&&"OFF",!v.cameraRecorded&&"Câmera",v.introRecorded===false&&"Intro",v.replacement].filter(Boolean).join(" · ")}</small></div>)}</>}
+      {!groups[focus][1].length&&<p>Nenhum item nesta seleção.</p>}</details>
+    }
     function Meter({v}){
-      const rows=deliveryRows(v),done=rows.filter(deliveryIsComplete).length;
-      const caps=(v.thumbs||[]).slice(0,3).filter(Boolean).length;
-      const total=8+rows.length+3;
-      const value=((v.edit?.approved||0)+done+caps)/total;
-      const label=[(v.edit?.approved||0)+"/8 tiers",...rows.map(r=>r.editor+" · "+r.task+" "+(deliveryIsComplete(r)?"✓":"○")),caps+"/3 capas"].join(" • ");
+      if(untitled(v))return null;
+      const {rows,caps,tiersDone,done,takes,total,points,extra}=editorial(v);
+      const value=points/total;
+      const label=[points+"/"+total+" itens",takes+"/2 gravações",tiersDone+"/8 tiers",...rows.map(r=>r.editor+" · "+r.task+" "+(deliveryIsComplete(r)?"✓":"○")),caps+"/3 capas",extra?extra+" complemento(s) pendente(s)":""].filter(Boolean).join(" • ");
+
       return <div className="pz-meter" title={label} aria-label={label}><div><i style={{background:"linear-gradient(90deg,#11b87d "+(value*100)+"%,#e1e6ef 0)"}}/></div><b>{(Math.round(value*1000)/10).toLocaleString("pt-BR")}%</b></div>
     }
     function TierMeter({v}){
@@ -2636,7 +2719,7 @@
       const [qr,setQR]=useState(false);
       return <section className="pz"><div className="pz-line"><h1>Estúdio de Edição</h1><button aria-pressed={!qr} onClick={()=>setQR(false)}>PANZA · F9</button><button aria-pressed={qr} onClick={()=>setQR(true)}>Quase Relevantes</button></div>{items.filter(v=>!v.posted&&!v.agendaArchived&&v.channel!=="jota"&&(v.channel==="quase")===qr&&agendaTitle(v)!=="A definir").sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||"")).map(v=>{
         const e=v.edit||{},n=e.approved||0,t=tiers[n],cover=projectCover(v),state=e.state||"Aguardando";
-        const badge=n===7&&e.exportAuthorized&&!e.done?.includes("T08-12")?"Pronto para exportar":n===8?(e.exported?"Pronto para postar":"Pronto para exportar"):state==="Aguardando aprovação do Panza"?"Aguardando aprovação":state==="Ajustes solicitados"?state:t.owner==="Panza"?"SUA VEZ":e.editorWait?"Aguardando editor":state==="Em execução"?"Trabalhando":state;
+        const badge=n===7&&e.exportAuthorized&&!e.done?.includes("T08-12")?"Pronto para exportar":n===8?(editorial(v).ready?"Pronto para postar":!e.exported?"Pronto para exportar":"Revisar pendências"):state==="Aguardando aprovação do Panza"?"Aguardando aprovação":state==="Ajustes solicitados"?state:t.owner==="Panza"?"SUA VEZ":e.editorWait?"Aguardando editor":state==="Em execução"?"Trabalhando":state;
         const next=t?.tasks.find(x=>!e.done?.includes(x.id));
         return <article key={v.id}><div className="pz-line"><div className="pz-thumb">{cover?<img src={cover}/>:<strong className="pz-cover">{planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}<Meter v={v}/></div>
         <div className="pz-main"><small>{shortDate(v.scheduledDate)} · {v.scheduledTime||planning.postingTime} · {t?.owner||"Panza"}</small><h3>{agendaTitle(v)}</h3>
@@ -2644,7 +2727,7 @@
         <small>{e.issue|| (badge==="Aguardando aprovação"?"Revisar prévia":next?.text||badge)}</small></div>
         <b className="pz-badge" data-turn={badge==="SUA VEZ"||badge==="Aguardando aprovação"}>{badge}</b></div>
         <TierMeter v={v}/><details><summary>{n}/8 aprovados · Ver etapas e entregas</summary>
-        {deliveryRows(v).map(r=><p key={r.id}>{deliveryIsComplete(r)?"✓":"○"} {r.editor} · {r.task}</p>)}<p>{(v.thumbs||[]).filter(Boolean).length}/3 capas</p>
+        <p>{editorial(v).points}/{editorial(v).total} itens · OFF {v.audioRecorded?"✓":"○"} · Câmera {v.cameraRecorded?"✓":"○"}{v.replacement?" · Complemento pendente":""}</p>{deliveryRows(v).map(r=><p key={r.id}>{deliveryIsComplete(r)?"✓":"○"} {r.editor} · {r.task}</p>)}<p>{(v.thumbs||[]).filter(Boolean).length}/3 capas</p>
         {tiers.map((x,i)=>{const count=i<n?x.tasks.length:x.tasks.filter(z=>e.done?.includes(z.id)).length;
         return <details key={x.id}><summary>{x.id} · {x.title} · {count}/{x.tasks.length} · {i<n?"Aprovado":i===n?state:"Aguardando"}</summary><b>{x.owner}</b>
         {x.tasks.map(z=><p key={z.id}>{i<n||e.done?.includes(z.id)?"✅":"○"} {z.text}</p>)}
@@ -3323,7 +3406,7 @@
         const recordedByJota = !video.retakeBy && !!(jota?.jotaRecorded || jota?.jotaAudioUrl || (jota?.jotaOffDone && jota?.jotaCameraDone));
         const deliveries = deliveryRows(video);
         const steps = projectChecklist(video,deliveries,!!(video.audioRecorded || recordedByJota));
-        const ready = steps.every(step=>step.complete);
+        const ready = isQuase ? steps.every(step=>step.complete) : editorial(video).ready;
         const today = getVideoScheduledDate(video) === localDateKey();
         const kind = isQuase ? video.presenter || "Quase" : planning.kindFor(video)==="falso9" ? "Falso 9" : "Panza";
         return {video,recordedByJota,deliveries,ready,today,kind};
@@ -3607,10 +3690,10 @@
                             <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)} onToggle={rowId=>toggleProjectDelivery(video.id,rowId)}/>
                           </div>}
                           {!video.posted && <div className="work-facts work-status-facts">
-                            <button type="button" aria-pressed={audio} disabled={recordedByJota}
-                              title={recordedByJota ? "Áudio marcado pelo Jota" : (audio ? "Clique para desmarcar o áudio" : "Clique para marcar o áudio gravado")}
+                            <button type="button" aria-pressed={audio} disabled={recordedByJota||!!video.offSupplement}
+                              title={video.offSupplement?"Conclua o trecho em Minhas gravações":recordedByJota ? "Áudio marcado pelo Jota" : (audio ? "Clique para desmarcar o áudio" : "Clique para marcar o áudio gravado")}
                               onClick={()=>saveProductionSettings(video.id,{audioRecorded:!audio})}>
-                              <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : video.retakeBy ? "Regravar áudio · " + video.retakeBy : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
+                              <StudioIcon name="audio" size={15}/>{audio ? "Áudio gravado" : video.replacement ? "Complementar OFF" : video.retakeBy ? "Regravar áudio · " + video.retakeBy : "Marcar áudio"}{audio && <StudioIcon name="check" size={13}/>}
                             </button>
                             <button type="button" aria-pressed={camera}
                               title={camera ? "Clique para desmarcar a câmera" : "Clique para marcar a câmera gravada"}
