@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=2"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=3"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1059,7 +1059,7 @@
     function scheduleVideo(items, selected, dateStr) {
       const date = parseDateKey(dateStr);
       if (!date || dateStr < localDateKey()) throw new Error("Escolha uma data a partir de hoje.");
-      if (items.some(item => (item.channel || "main") === (selected.channel || "main") && item.id !== selected.id && getVideoScheduledDate(item) === dateStr)) {
+      if (items.some(item => !placeholder(item) && (item.channel || "main") === (selected.channel || "main") && item.id !== selected.id && getVideoScheduledDate(item) === dateStr)) {
         throw new Error("Este dia já tem vídeo. Escolha outro.");
       }
       const updated = logged(selected,{...withScheduledDate(selected,dateStr),productionWeek:calendarWeekKey(dateStr),qrDecision:""},"Agendado · "+dateStr);
@@ -1628,7 +1628,7 @@
       }, []);
       // Dinheiro atual informado pelo usuário (R$ 5.050,00). Alterar aqui quando ele pedir.
       const currentMoney = 505000;
-      const rows = Object.entries(months).filter(([month]) => month >= currentKey).sort(([a], [b]) =>
+      const rows = Object.entries(months).sort(([a], [b]) =>
         a === currentKey ? -1 : b === currentKey ? 1 : a.localeCompare(b));
       const money = cents => currency.format(cents / 100);
       const total = (entries, values) => entries.reduce((sum, [name]) => sum + (values[name] || 0), 0);
@@ -1667,7 +1667,7 @@
       const dayMonth = new Intl.DateTimeFormat("pt-BR", {day:"2-digit", month:"2-digit"});
       const next26Label = dayMonth.format(next26Date);
       const next06Label = dayMonth.format(next06Date);
-      return <details className="production-ahead finance-drawer" ref={drawer}>
+      return <details open className="production-ahead finance-drawer" ref={drawer}>
         <summary>
           <span className="finance-title"><StudioIcon name="wallet" size={17}/>Financeiro mensal</span>
           <span className="finance-drawer-summary">
@@ -1677,18 +1677,17 @@
         <div className="finance-body finance-body-simple">
           {notice && <span role="status">{notice}</span>}
           {!notice && !rows.length && <p>Sem lançamentos para este período.</p>}
-          <div className="finance-months">
+          <p className="finance-foot">Lançamentos mensais · Pagamentos e recebimentos individuais não confirmados.</p><div className="finance-months">
             {rows.map(([month, values]) => {
               const received = total(income, values || {}), spent = total(expenses, values || {}), net = received - spent;
-              const closedMonths = ["2026-12"];
-              const isClosed = closedMonths.includes(month) || month < currentKey;
+              const isClosed = month < currentKey;
               const isCurrent = !isClosed && month === currentKey;
               const isProjection = !isClosed && month > currentKey;
               const hasData = !!values;
               return <details className="finance-month" key={month}>
                 <summary>
                   <span className="finance-month-name">{monthName.format(new Date(month + "-01T12:00:00Z"))}</span>
-                  {isClosed && <span className="panel-count">Fechado</span>}
+                  {isClosed && <span className="panel-count">Histórico</span>}
                   {isCurrent && <span className="panel-count">Em curso</span>}
                   {isProjection && <span className="panel-count">Projeção</span>}
                   <span className="finance-month-net" data-negative={net < 0}>{hasData ? <><small>Líquido</small>{money(net)}</> : "Sem lançamentos"}</span>
@@ -1822,115 +1821,85 @@
       </details>;
     }
 
-    function WeeklyPlan({videos, onPlan, isQuase = false, onOpenProject}) {
-      const [weekOffset, setWeekOffset] = useState(0);
-      const monday = getWeekMonday(new Date());
-      monday.setDate(monday.getDate() + 7 * weekOffset);
-      const week = localDateKey(monday);
-      const [collapsed,setCollapsed] = useState(false);
-      const days = Array.from({length:7},(_,index) => {
-        const date = parseDateKey(week);
-        date.setDate(date.getDate() + index);
-        return date;
-      });
-      const weekEnd = days[6];
-      const range = shortDate(week) + " – " + shortDate(localDateKey(weekEnd));
-      const records = videos.map(video => {
-        const definition = planning.projectByKey.get(video.planKey);
-        const date = getVideoScheduledDate(video);
-        return {...definition, key:video.id, video, date, publishWeek:calendarWeekKey(date),
-          productionWeek:calendarWeekKey(video.productionWeek) || calendarWeekKey(date),
-          title:agendaTitle(video, definition?.title), rows:deliveryRows(video)};
-      }).sort((a,b) => (a.date || "9999").localeCompare(b.date || "9999"));
-      const scheduled = records.filter(record => record.publishWeek === week);
-      const production = records.filter(record => record.productionWeek === week);
-      const ahead = production.filter(record => record.publishWeek > week && !record.video.posted);
-      const drafts = production.filter(record => !record.date);
-      const upcoming = records.filter(record => week === "2026-12-14" && ["pizza","juninho-neymar"].includes(record.video.planKey) && record.productionWeek > week && !record.video.posted);
-      const mainScheduled = scheduled.filter(record => record.video.channel !== "quase");
-      const counts = planning.counts(mainScheduled.map(record => record.video));
-      const openSlot = !isQuase && week === planning.pending.week && counts.panza < planning.goals.panza &&
-        !records.some(record => record.video.planKey === planning.pending.key && (!record.date || record.publishWeek === week));
-      const pending = {...planning.pending, rows:planning.profileRows(planning.profiles[planning.pending.profile]), pending:true};
-      const workload = openSlot ? [...production,pending] : production;
-      const qrScheduled = scheduled.filter(record => record.video.channel === "quase");
-      function renderAgendaCard(project) {
-        const {video} = project;
-        const thumb = projectCover(video);
-        const date = parseDateKey(project.date);
-        const weekdayName = date ? WEEKDAYS.find(day=>day.day===date.getDay())?.label : "";
-        const today = project.date===localDateKey();
-        const channel = video.channel==="quase" ? "Quase Relevantes" : planning.kindFor(video)==="falso9" ? "Falso 9" : "Panza";
-        const channelLabel = channel==="Falso 9" ? "F9" : channel==="Panza" ? "PANZA" : channel;
-        const cover = thumb ? <img src={thumb} alt=""/> : <span className="cover-initials" aria-hidden="true">{channel==="Quase Relevantes" ? "QR" : channel==="Falso 9" ? "F9" : "PZ"}</span>;
-        const series = video.series || project.series || "";
-        const team = [...new Set(project.rows.map(row=>row.editor))].join(" + ");
-        return (
-          <article key={project.key} className="agenda-item" data-today={today} data-channel={channel}>
-            <div className="agenda-date">
-              <time dateTime={project.date}>{today ? "Hoje" : weekdayName}<span>{shortDate(project.date)}</span></time>
-              {video.posted ? <span className="agenda-posted"><StudioIcon name="check" size={13}/>Postado</span>
-                : <span>{video.scheduledTime || planning.postingTime}</span>}
-            </div>
-            {video.posted ? <div className="agenda-thumb">{cover}</div> :
-              <a className="agenda-thumb" href={"#project-"+video.id} onClick={event=>{event.preventDefault();onOpenProject(video);}} aria-label={"Ir ao projeto "+project.title}>{cover}</a>}
-            {!video.posted&&<Meter v={video}/>}
-            <div className="agenda-caption">
-              <span className="channel-line">{channelLabel}</span>
-              <h2 title={project.title}>{project.title}</h2>
-              {series && <p className="agenda-series">{series}</p>}
-              {project.productionWeek && project.productionWeek!==week && <p className="editor-load">Produção na semana de {shortDate(project.productionWeek)}</p>}
-              {project.note && <p className="editor-load">{project.note}</p>}
-            </div>
-            {team ? <details className="agenda-team">
-              <summary><span className="team-icons" aria-hidden="true">{project.rows.map(row=>
-                <i key={row.id} data-tone={WEEK_EDITORS.find(e=>e.name===row.editor)?.tone}>{row.editor==="IA" ? "IA" : row.editor?.[0]}</i>)}</span>
-                <span>{team}</span><StudioIcon name="arrow" size={14}/></summary>
-              <AssignmentSummary rows={project.rows}/>
-            </details> : video.presenter ? <div className="agenda-presenter"><StudioIcon name="audio" size={14}/>{video.presenter}</div> : null}
-          </article>
-        );
-      }
-      return (
-        <section className="weekly-plan" aria-labelledby="weekly-title">
-          <div className="weekly-head">
-            <div className="agenda-title">
-              <h1 id="weekly-title"><button type="button" aria-expanded={!collapsed} aria-controls="agenda-projects"
-                onClick={()=>setCollapsed(value=>!value)}>Agenda da semana<StudioIcon name="arrow" size={18}/></button></h1>
-              <span>{range}</span>
-            </div>
-            <div className="weekly-controls">
-              <div className="weekly-switch" role="group" aria-label="Semana da agenda">
-                {["Esta semana", "+1 semana", "+2 semanas", "+3 semanas", ...[4,5,6,7].filter(i=>records.some(r=>r.date&&getWeekOffsetFromDate(r.date)>=i)).map(i=>{const day=getWeekMonday(new Date());day.setDate(day.getDate()+i*7);return shortDate(localDateKey(day))})].map((label, offset) => (
-                  <button key={offset} type="button" aria-pressed={weekOffset === offset}
-                    onClick={() => {setWeekOffset(offset); setCollapsed(false);}}>{label}</button>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div id="agenda-projects" hidden={collapsed} className="weekly-body" role="region" aria-label="Projetos e entregas da semana">
-          {!scheduled.length && !openSlot ? <p className="weekly-empty">Nenhuma publicação nesta semana.</p> : <div key={week} className="agenda-rows">
-            <section className="agenda-row" aria-label="Publicações PANZA e F9">
-              <div className="agenda-row-label"><i className="panza" aria-hidden="true"/><i className="f9" aria-hidden="true"/>PANZA · F9 <span>{mainScheduled.length}</span></div>
-              {mainScheduled.length || openSlot ? <div className="week-strip" tabIndex={0}>
-                {mainScheduled.map(renderAgendaCard)}
-                {openSlot && <article className="weekly-card weekly-reserved">
-                  <span className="weekly-monogram sand" aria-hidden="true">+</span>
-                  <h2>{pending.title}</h2>
-                  <p className="weekly-date">Vaga reservada · sem data</p>
-                  <AssignmentSummary rows={pending.rows} />
-                  <button type="button" className="studio-upload mt-2" onClick={() => onPlan(pending,week)}>Definir projeto</button>
-                </article>}
-              </div> : <p className="agenda-row-empty">Nenhuma publicação PANZA ou F9 nesta semana.</p>}
-            </section>
-          </div>}
-          {ahead.length > 0 && <ProductionList title="Produção antecipada" records={ahead} />}
-          {drafts.length > 0 && <ProductionList title="Em produção · publicação a definir" records={drafts} />}
-          </div>
-          {!isQuase && <Availability videos={videos} onOpenProject={onOpenProject}/>}
-          {!isQuase && <FinancialPlanner />}
-        </section>
-      );
+    function placeholder(v){
+      return !v.posted && /^(a definir|documentário panza a definir|vaga reservada sem data|definir projeto)$/i.test(agendaTitle(v).trim())
+        && !v.thumbs?.some(Boolean)&&!v.materials?.length&&!v.audioRecorded&&!v.cameraRecorded&&!v.scriptPdf&&!v.scriptCameraPdf&&!v.pdfVault&&!v.edit&&!Object.keys(v.deliveryReviews||{}).length;
+    }
+    const teamNames=v=>[...new Set(deliveryRows(v).map(r=>r.editor).filter(Boolean))].join(" · ");
+    const projectChannel=v=>v.channel==="quase"?"Quase":planning.kindFor(v)==="falso9"?"F9":"PANZA";
+    function nextStep(v){
+      if(v.posted)return ["Postado","ok"];
+      const e=v.edit||{},t=tiers[e.approved||0];
+      if(e.state==="Aguardando aprovação do Panza")return ["Sua aprovação · "+(t?.id||"Revisão"),"turn"];
+      if(e.state==="Ajustes solicitados")return ["Ajustes solicitados","turn"];
+      if(v.replacement)return ["Complementar "+(v.offSupplement?"OFF":"gravação"),"wait"];
+      if(v.retakeBy&&phase(v)!=="Gravado")return ["Regravar · "+v.retakeBy,"wait"];
+      if(v.channel==="quase")return [v.qrDecision||(!v.cameraRecorded?"Conferir câmera":v.qrEdited?"Revisar publicação":"Aguardando edição"),""];
+      if(t?.owner==="Panza")return ["Sua vez · "+t.title,"turn"];
+      if(e.editorWait)return ["Aguardando editor",""];
+      if(e.state==="Em execução"&&e.updated&&!e.ended)return [t?.owner+" · "+t?.title,"live"];
+      if(!v.audioRecorded||!v.cameraRecorded||v.introRecorded===false)return ["Gravar "+(!v.audioRecorded?"OFF":!v.cameraRecorded?"câmera":"intro"),"wait"];
+      if(deliveryRows(v).some(r=>!deliveryIsComplete(r)))return ["Aguardando entregas",""];
+      if(t)return ["Próxima etapa · "+t.title,""];
+      return [!e.exported?"Aguardando exportação":"Conferir capas",""];
+    }
+    function Fold({title,children}){
+      const [seen,show]=useState(false);
+      return <details className="fold" onToggle={e=>{if(e.currentTarget.open)show(true)}}><summary>{title}</summary>{seen&&<div className="fold-body">{children}</div>}</details>
+    }
+    function Menu({active,change}){
+      const [open,set]=useState(false),ref=useRef(null);
+      useEffect(()=>{
+        if(!open)return;
+        function close(e){if(!ref.current?.contains(e.target))set(false)}
+        function escape(e){if(e.key==="Escape"){set(false);ref.current?.firstChild.focus()}}
+        document.addEventListener("pointerdown",close);
+        document.addEventListener("keydown",escape);
+        return ()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape)}
+      },[open]);
+      const links=[["record","Minhas gravações"],["bank","Banco de pautas"],["finance","Financeiro"],["api","Integrações e APIs"]];
+      return <div className="extras" ref={ref} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))set(false)}}>
+        <button aria-expanded={open} aria-current={links.some(([k])=>active===k)?"page":undefined} onClick={()=>set(x=>!x)}>Mais <StudioIcon name="arrow" size={13}/></button>
+        {open&&<div className="quick">{links.map(([k,s])=><button key={k} onClick={()=>{set(false);change(k)}}>{s}</button>)}<a href={JOTA_DRIVE_URL} target="_blank" rel="noopener noreferrer">Drive do Jota ↗</a></div>}
+      </div>
+    }
+    function Integrations({status}){
+      return <section className="pz integrations"><h1>Integrações e APIs</h1>
+        <article><h3>Projetos e produção</h3><p>{status==="synced"?"Nuvem sincronizada":"Confira o indicador de sincronização"} · Agenda, entregas, gravações e tiers.</p>
+        <a href={editorPortalUrl()} target="_blank" rel="noopener noreferrer">Abrir área dos editores ↗</a></article>
+        <article><h3>Codex e MCP</h3><p>A API privada e o MCP funcionam no computador de produção. Esta página não verifica a sessão local.</p><p>Para acessar prévias, PDFs protegidos e o estoque completo de Shorts, use Abrir Studio.cmd no Windows.</p></article></section>
+    }
+    function WeeklyPlan({videos,onOpenProject}){
+      const [week,setWeek]=useState(()=>calendarWeekKey(localDateKey()));
+      const first=parseDateKey(week),last=parseDateKey(week);
+      last.setDate(last.getDate()+6);
+      const fmt=(d,opts)=>d.toLocaleDateString("pt-BR",opts);
+      const month=d=>fmt(d,{month:"short"});
+      const range=first.getDate()+(first.getMonth()!==last.getMonth()?" "+month(first):"")+" – "+last.getDate()+" "+month(last)+(last.getFullYear()!==new Date().getFullYear()?" "+last.getFullYear():"");
+      function move(n){const d=parseDateKey(week);d.setDate(d.getDate()+n*7);setWeek(localDateKey(d))}
+      const sorted=videos.filter(v=>v.scheduledDate&&calendarWeekKey(v.scheduledDate)===week&&!v.agendaArchived&&!placeholder(v)).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
+      return <section className="schedule">
+        <div className="sched-head"><h1>Agenda da semana</h1><div className="period">
+          {week!==calendarWeekKey(localDateKey())&&<button className="now" onClick={()=>setWeek(calendarWeekKey(localDateKey()))}>Hoje</button>}
+          <button aria-label="Semana anterior" onClick={()=>move(-1)}>‹</button>
+          <label>{range}<input aria-label="Escolher data" type="date" value={week} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{e.currentTarget.focus()}}} onChange={e=>{if(parseDateKey(e.target.value))setWeek(calendarWeekKey(e.target.value))}}/></label>
+          <button aria-label="Próxima semana" onClick={()=>move(1)}>›</button></div></div>
+        {!sorted.length?<p className="empty-week">Sem publicações nesta semana.</p>:<div className="timeline" data-size={Math.min(sorted.length,4)}>
+          {sorted.map(v=>{
+            const thumb=projectCover(v),channel=projectChannel(v),title=agendaTitle(v),date=parseDateKey(v.scheduledDate);
+            const [action,tone]=nextStep(v);
+            return <button className="episode" data-active={!v.posted} key={v.id} onClick={()=>onOpenProject(v)}>
+              <div className="dateline"><b>{fmt(date,{weekday:"short"}).replace(".","")} <span>{shortDate(v.scheduledDate)}</span></b>
+              <span>{v.posted?v.scheduledTime:v.scheduledTime||planning.postingTime}</span></div>
+              <div className="still">{thumb?<img decoding="async" src={thumb} alt=""/>:<span>{channel}</span>}</div>
+              {v.posted?<strong className="posted-line">✓ Postado</strong>:<Meter v={v}/>}
+              <div className="metadata"><b>{channel}</b>{v.series&&<span>{v.series}</span>}</div>
+              <h2>{title}</h2>
+              <div className="crew"><span>{teamNames(v)}</span>{tone==="turn"&&<em>Sua vez</em>}<span aria-hidden="true">↗</span></div>
+            </button>
+          })}
+        </div>}
+      </section>
     }
 
     function JotaBoard({videos, projects, loaded, onSave, onRecorded, pdfControl, downloadScript, uploadNotes, cloudStatus}) {
@@ -2235,7 +2204,7 @@
             const days = deadline ? Math.round((Date.parse(deadline)-Date.parse(today))/86400000) : null;
             return <article className="delivery-card" key={video.id} data-progress={progressState}>
               <div className="delivery-card-top">
-                <div className="delivery-cover">{cover ? <img src={cover} alt="" /> : <span aria-hidden="true">{coverFallback}</span>}</div>
+                <div className="delivery-cover">{cover ? <img decoding="async" loading="lazy" src={cover} alt="" /> : <span aria-hidden="true">{coverFallback}</span>}</div>
                 <div className="delivery-card-title">
                   <div className="delivery-card-heading">
                     <h2>{video.titles?.find(Boolean) || "Projeto sem título"}</h2>
@@ -2438,7 +2407,7 @@
               return <article className="delivery-project-card" key={video.id} data-channel={channel} data-open={open}>
                 <div className="delivery-project-main">
                   <div className="delivery-project-cover">
-                    {cover ? <img src={cover} alt="" /> : <span className="cover-initials" aria-hidden="true">{coverFallback}</span>}
+                    {cover ? <img decoding="async" loading="lazy" src={cover} alt="" /> : <span className="cover-initials" aria-hidden="true">{coverFallback}</span>}
                   </div>
                   <div className="delivery-project-info">
                     <span className="channel-line">{channelLabel}</span>
@@ -2594,30 +2563,30 @@
     function Desk({videos,bank,save,upload,restore,purge,create}){
       const [tab,select]=useState("Todos"),[query,search]=useState("");
       const groups=bank?[...shelves,"Reserva QR","Lixeira"]:["Gravar","Regravar","Complementar","Gravado","João"];
-      const rows=videos.filter(v=>!v.posted&&v.channel!=="jota"&&(bank?!!v.agendaArchived:!v.agendaArchived&&v.titles?.[0]!=="A definir")).sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||""));
+      const rows=videos.filter(v=>!v.posted&&v.channel!=="jota"&&(bank?!!v.agendaArchived:!v.agendaArchived&&!placeholder(v))).sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||""));
       const group=v=>bank?v.trashed?"Lixeira":v.shelf||"Congelados":v.presenter==="João/Jota"?"João":phase(v);
       const matches=(v,g)=>g==="Todos"?!v.trashed:group(v)===g||g==="João"&&videos.some(j=>j.jotaProjectId===v.id);
       const shown=rows.filter(v=>matches(v,tab)&&agendaTitle(v).toLowerCase().includes(query.toLowerCase()));
-      return <section className="pz">{!bank&&<small>✓ Gravado · ○ Pendente · ? Sem confirmação individual</small>}<div className="pz-line"><h1>{bank?"Banco de Pautas":"Minhas gravações"}</h1><input type="search" placeholder="Buscar título" value={query} onChange={e=>search(e.target.value)}/>{bank&&<button onClick={create}>+ Nova pauta</button>}</div>
+      return <section className="pz record-desk"><div className="pz-line"><h1>{bank?"Banco de pautas":"Minhas gravações"}</h1><input type="search" placeholder="Buscar título" value={query} onChange={e=>search(e.target.value)}/>{bank&&<button onClick={create}>+ Nova pauta</button>}</div>
         <div className="pz-line pz-tabs">{["Todos",...groups].map(g=><button key={g} aria-pressed={tab===g} onClick={()=>select(g)}>{g} · {rows.filter(v=>matches(v,g)).length}</button>)}</div>
         {!shown.length&&<p>Nenhum projeto nesta seleção.</p>}
         {shown.map(v=>{
-          const cover=projectCover(v),j=videos.find(x=>x.jotaProjectId===v.id),joao=v.presenter==="João/Jota";
+          const cover=projectCover(v),j=videos.find(x=>x.jotaProjectId===v.id),joao=v.presenter==="João/Jota"||tab==="João";
           return <article key={v.id}><div className="pz-line">
-            {cover?<img src={cover} alt=""/>:<strong className="pz-cover">{v.channel==="quase"?"QR":planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}
-            <div className="pz-main"><small>{v.scheduledDate?shortDate(v.scheduledDate)+" · ":""}{group(v)} · {joao?"João":"Arthur"}</small><h3>{agendaTitle(v)}</h3>
+            {cover?<img decoding="async" loading="lazy" src={cover} alt=""/>:<strong className="pz-cover">{v.channel==="quase"?"QR":planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}
+            <div className="pz-main"><small>{v.scheduledDate?shortDate(v.scheduledDate)+" · ":""}{group(v)}{group(v)!=="João"&&!bank?(joao?" · João":" · Arthur"):""}</small><h3>{agendaTitle(v)}</h3>
             {j&&<small>João · {j.jotaDeliveredAt?"Material entregue":"Conferir entrega"}{v.retakeBy?" · Preservar intro e partes do João":""}</small>}</div>
             {bank?<>{v.trashed?<><button onClick={()=>save(v.id,{trashed:false})}>Recuperar</button><button onClick={()=>purge(v)}>Excluir definitivamente</button></>:<>
               <select aria-label="Categoria" value={group(v)} onChange={e=>save(v.id,{shelf:e.target.value})}>{groups.slice(0,-1).map(g=><option key={g}>{g}</option>)}</select>
               <form onSubmit={e=>{e.preventDefault();restore(v,e.target.elements.day.value)}}><input name="day" aria-label="Nova data" required type="date" min={localDateKey()}/><button>Reagendar</button></form><button onClick={()=>save(v.id,{trashed:true})}>Lixeira</button></>}</>:
-            tab==="João"&&j?<strong>{j.jotaDeliveredAt?"Entrega registrada":"Conferir gravação"}</strong>:stages.map(([key,label])=><button key={key} disabled={(key==="introRecorded"&&v.preserveIntro)||joao||(key==="audioRecorded"&&!!v.offSupplement)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
+            tab==="João"&&j?null:stages.map(([key,label])=><button key={key} title={v[key]==null?"Sem confirmação individual":v[key]?"Gravado":"Pendente"} disabled={(key==="introRecorded"&&v.preserveIntro)||joao||(key==="audioRecorded"&&!!v.offSupplement)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
             {v.replacement&&<p>{v.replacement} <button onClick={()=>save(v.id,{...(v.offSupplement?{audioRecorded:true,offSupplement:false}:{}),replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button></p>}
-            <details><summary>Roteiros e detalhes</summary>
+            <Fold title="Roteiros e detalhes">
               {tab==="João"&&j?<Docs v={{...j,scriptPdf:j.jotaOffPdf,scriptCameraPdf:j.jotaCameraPdf}} upload={()=>null}/>:<Docs v={v} upload={upload}/>}
               {[["recordingNote","Observações"],["replacement","Trecho a substituir · página ou frase"]].map(([key,label])=><label key={key}>{label}<textarea key={v[key]} defaultValue={v[key]||""} onBlur={e=>{if(e.target.value!==(v[key]||""))save(v.id,{[key]:e.target.value})}}/></label>)}
               {(v.completedCuts||[]).map((s,i)=><p key={i}>✓ {s}</p>)}
               <details><summary>Histórico</summary>{(v.studioLog||[]).slice().reverse().map((x,i)=><p key={i}>{new Date(x.at).toLocaleString("pt-BR")} · {x.event}</p>)}</details>
-            </details></article>
+            </Fold></article>
         })}</section>
     }
     const tiers=window.PZ_TIERS;
@@ -2709,25 +2678,25 @@
       const value=points/total;
       const label=[points+"/"+total+" itens",takes+"/2 gravações",tiersDone+"/8 tiers",...rows.map(r=>r.editor+" · "+r.task+" "+(deliveryIsComplete(r)?"✓":"○")),caps+"/3 capas",extra?extra+" complemento(s) pendente(s)":""].filter(Boolean).join(" • ");
 
-      return <div className="pz-meter" title={label} aria-label={label}><div><i style={{background:"linear-gradient(90deg,#11b87d "+(value*100)+"%,#e1e6ef 0)"}}/></div><b>{(Math.round(value*1000)/10).toLocaleString("pt-BR")}%</b></div>
+      return <div className="pz-meter" title={label} aria-label={label}><span>Produção</span><div><i style={{background:"linear-gradient(90deg,#11b87d "+(value*100)+"%,#e1e6ef 0)"}}/></div><b>{(Math.round(value*1000)/10).toLocaleString("pt-BR")}%</b></div>
     }
     function TierMeter({v}){
       const n=v.edit?.approved||0;
-      return <div className="pz-meter" aria-label={n+" de 8 aprovados"}><div>{tiers.map((t,i)=><i key={t.id} className={i<n?"filled":""}/>)}</div><b>{String(n*12.5).replace(".",",")}%</b></div>
+      return <div className="pz-meter" aria-label={n+" de 8 aprovados"}><span>Edição</span><div>{tiers.map((t,i)=><i key={t.id} className={i<n?"filled":""}/>)}</div><b>{String(n*12.5).replace(".",",")}%</b></div>
     }
-    function Editing({items}){
+    function Editing({items,embedded=false}){
       const [qr,setQR]=useState(false);
-      return <section className="pz"><div className="pz-line"><h1>Estúdio de Edição</h1><button aria-pressed={!qr} onClick={()=>setQR(false)}>PANZA · F9</button><button aria-pressed={qr} onClick={()=>setQR(true)}>Quase Relevantes</button></div>{items.filter(v=>!v.posted&&!v.agendaArchived&&v.channel!=="jota"&&(v.channel==="quase")===qr&&agendaTitle(v)!=="A definir").sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||"")).map(v=>{
+      return <section className="pz editing">{!embedded&&<div className="pz-line"><h1>Estúdio</h1><button aria-pressed={!qr} onClick={()=>setQR(false)}>PANZA · F9</button><button aria-pressed={qr} onClick={()=>setQR(true)}>Quase Relevantes</button></div>}{items.filter(v=>!v.posted&&!v.agendaArchived&&v.channel!=="jota"&&(embedded||(v.channel==="quase")===qr)&&!placeholder(v)).sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||"")).map(v=>{
         const e=v.edit||{},n=e.approved||0,t=tiers[n],cover=projectCover(v),state=e.state||"Aguardando";
         const badge=n===7&&e.exportAuthorized&&!e.done?.includes("T08-12")?"Pronto para exportar":n===8?(editorial(v).ready?"Pronto para postar":!e.exported?"Pronto para exportar":"Revisar pendências"):state==="Aguardando aprovação do Panza"?"Aguardando aprovação":state==="Ajustes solicitados"?state:t.owner==="Panza"?"SUA VEZ":e.editorWait?"Aguardando editor":state==="Em execução"?"Trabalhando":state;
         const next=t?.tasks.find(x=>!e.done?.includes(x.id));
-        return <article key={v.id}><div className="pz-line"><div className="pz-thumb">{cover?<img src={cover}/>:<strong className="pz-cover">{planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}<Meter v={v}/></div>
-        <div className="pz-main"><small>{shortDate(v.scheduledDate)} · {v.scheduledTime||planning.postingTime} · {t?.owner||"Panza"}</small><h3>{agendaTitle(v)}</h3>
+        return <article key={v.id}>{!embedded&&<div className="pz-line"><div className="pz-thumb">{cover?<img decoding="async" loading="lazy" src={cover}/>:<strong className="pz-cover">{planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}<Meter v={v}/></div>
+        <div className="pz-main"><small>{v.scheduledDate?shortDate(v.scheduledDate)+" · "+(v.scheduledTime||planning.postingTime):"Sem data"} · {projectChannel(v)} · {t?.owner||"Panza"}</small><h3>{agendaTitle(v)}</h3>
         <p>{t?t.id+" · "+t.title:"8/8 aprovados"}</p>
         <small>{e.issue|| (badge==="Aguardando aprovação"?"Revisar prévia":next?.text||badge)}</small></div>
-        <b className="pz-badge" data-turn={badge==="SUA VEZ"||badge==="Aguardando aprovação"}>{badge}</b></div>
-        <TierMeter v={v}/><details><summary>{n}/8 aprovados · Ver etapas e entregas</summary>
-        <p>{editorial(v).points}/{editorial(v).total} itens · OFF {v.audioRecorded?"✓":"○"} · Câmera {v.cameraRecorded?"✓":"○"}{v.replacement?" · Complemento pendente":""}</p>{deliveryRows(v).map(r=><p key={r.id}>{deliveryIsComplete(r)?"✓":"○"} {r.editor} · {r.task}</p>)}<p>{(v.thumbs||[]).filter(Boolean).length}/3 capas</p>
+        <b className="pz-badge" data-turn={badge==="SUA VEZ"||badge==="Aguardando aprovação"}>{badge}</b></div>}
+        {(n>0||embedded)&&<TierMeter v={v}/>}<details open={embedded}><summary>{n}/8 aprovados · Ver etapas e entregas</summary>
+        <p>Produção · {editorial(v).points}/{editorial(v).total} itens · OFF {v.audioRecorded?"✓":"○"} · Câmera {v.cameraRecorded?"✓":"○"}{v.replacement?" · Complemento pendente":""}</p>{deliveryRows(v).map(r=><p key={r.id}>{deliveryIsComplete(r)?"✓":"○"} {r.editor} · {r.task}</p>)}<p>{(v.thumbs||[]).filter(Boolean).length}/3 capas</p>
         {tiers.map((x,i)=>{const count=i<n?x.tasks.length:x.tasks.filter(z=>e.done?.includes(z.id)).length;
         return <details key={x.id}><summary>{x.id} · {x.title} · {count}/{x.tasks.length} · {i<n?"Aprovado":i===n?state:"Aguardando"}</summary><b>{x.owner}</b>
         {x.tasks.map(z=><p key={z.id}>{i<n||e.done?.includes(z.id)?"✅":"○"} {z.text}</p>)}
@@ -2745,13 +2714,14 @@
       const move=n=>change(localDateKey(new Date(start.getFullYear(),start.getMonth()+(month?n:0),start.getDate()+(month?0:n*7))));
       const stock=items.filter(x=>[7,8,9].includes(x.status)).length;
       function tile(x,i){return x?<button key={x.id} data-state={x.status} onClick={()=>show(x.id)}>{x.time||""} {x.title||x.theme||"Short "+x.id.slice(0,5)}<small>{stepsShort[x.status-1]}</small></button>:<span key={i}>{["Manhã","Tarde","Noite"][Math.floor(i/2)]} · {1+i%2}</span>}
+      const slots=React.useMemo(()=>{const map=new Map();for(const item of items){if(!item.date)continue;if(!map.has(item.date))map.set(item.date,[]);map.get(item.date).push(item)}return map},[items]);
       const x=items.find(y=>y.id===pick);
       return <section className="pz"><div className="pz-line"><h1>Shorts</h1><small>6 por dia · 42 por semana · {Math.floor(stock/6)} dias em estoque</small></div>
         <div className="pz-line">{["Calendário","Estoque","Fila de gravação"].map(k=><button key={k} aria-pressed={mode===k} onClick={()=>choose(k)}>{k}</button>)}</div>
         {x&&<article><button onClick={()=>show(null)}>Fechar</button><h3>{x.title||x.theme||"Short "+x.id.slice(0,5)}</h3>{x.cover&&<img src={x.cover}/>}
-        {Object.entries(x).filter(([k])=>!["cover","preview","log"].includes(k)).map(([k,v])=><p key={k}>{k} · {k==="status"?stepsShort[v-1]:typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls src={x.preview}/>}</article>}
-        {mode==="Calendário"?<><div className="pz-line"><button onClick={()=>move(-1)}>←</button><b>{shortDate(days[0])} – {shortDate(days.at(-1))} · {start.getFullYear()}</b><button onClick={()=>move(1)}>→</button><button onClick={()=>toggle(!month)}>{month?"Ver semana":"Ver mês"}</button><button onClick={()=>change(localDateKey())}>Hoje</button></div>
-        <div className="pz-days">{days.map(day=>{const list=items.filter(x=>x.date===day),full=list.length===6;
+        {Object.entries(x).filter(([k])=>!["cover","preview","log","bytes","id"].includes(k)).map(([k,v])=><p key={k}>{{theme:"Tema",title:"Título",script:"Roteiro",sources:"Fontes",voice:"Narração",edited:"Edição",description:"Descrição",tags:"Tags",date:"Data",time:"Horário",timecodes:"Trechos",owner:"Responsável",status:"Estado",slot:"Posição",duration:"Duração",issue:"Pendência",link:"Publicação"}[k]||k} · {k==="status"?stepsShort[v-1]:typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls preload="none" src={x.preview}/>}</article>}
+        {mode==="Calendário"?<><div className="pz-line short-period"><button aria-label="Período anterior" onClick={()=>move(-1)}>←</button><b>{shortDate(days[0])} – {shortDate(days.at(-1))} · {start.getFullYear()}</b><button aria-label="Próximo período" onClick={()=>move(1)}>→</button><button onClick={()=>toggle(!month)}>{month?"Ver semana":"Ver mês"}</button><button onClick={()=>change(localDateKey())}>Hoje</button></div>
+        <div className="pz-days">{days.map(day=>{const list=slots.get(day)||[],full=list.length===6;
         return <article key={day} data-day={full&&list.every(x=>x.status===11)?"green":full&&list.every(x=>x.status>=10)?"blue":""}><b>{parseDateKey(day).toLocaleDateString("pt-BR",{weekday:"short",day:"numeric"})}</b><small>{full&&list.every(x=>x.status===11)?"Publicado":full&&list.every(x=>x.status>=10)?"Programação completa":list.length+"/6"}</small>{Array.from({length:6},(_,i)=>tile(list.find(x=>x.slot===i+1),i))}</article>})}</div></>:<>
         {mode==="Estoque"&&<article className="pz-line">{stepsShort.map((s,i)=><b key={s}>{s} · {items.filter(x=>x.status===i+1).length}</b>)}</article>}
         <div className="pz-line">{items.filter(x=>mode==="Estoque"||x.status===4).map(tile)}{!items.length&&<p>Sem Shorts cadastrados.</p>}</div></>}
@@ -2773,12 +2743,12 @@
         const timer = setInterval(() => setQueueTime(Date.now()), 60000);
         return () => clearInterval(timer);
       }, []);
-      const visibleVideos = videos.filter(video => !video.agendaArchived);
+      const visibleVideos = React.useMemo(()=>videos.filter(video=>!video.agendaArchived&&!placeholder(video)),[videos]);
       const [shorts,setShorts]=useState([]);
-      useEffect(()=>{const refresh=()=>fetch("./shorts.json",{cache:"no-store"}).then(r=>r.json()).then(s=>{if(Array.isArray(s))setShorts(s)}).catch(()=>{}); refresh();const id=setInterval(refresh,60000);return ()=>clearInterval(id)},[]);
-      const editorEntries = editorQueue(visibleVideos);
+      useEffect(()=>{if(activeTab!=="shorts")return;const refresh=()=>!document.hidden&&fetch("./shorts.json",{cache:"no-store"}).then(r=>r.json()).then(s=>{if(Array.isArray(s))setShorts(s)}).catch(()=>{}); refresh();const id=setInterval(refresh,60000);return ()=>clearInterval(id)},[activeTab]);
+      const editorEntries = React.useMemo(()=>activeTab==="editor"?editorQueue(visibleVideos):[],[visibleVideos,activeTab]);
       const editorPending = editorEntries.filter(({video,item}) => !video.posted && !["review", "approved"].includes(item.status)).length;
-      const notifications = deliveryNotifications(visibleVideos);
+      const notifications = React.useMemo(()=>deliveryNotifications(visibleVideos),[visibleVideos]);
       const unreadNotifications = notifications.filter(item => !readNotifications.has(item.id));
       const unreadCount = unreadNotifications.length;
       const jotaCount = videos.filter(video => video.channel === "jota" && !videos.some(project => project.id === video.jotaProjectId && project.posted)).length;
@@ -2786,7 +2756,7 @@
       const [quaseTab, setQuaseTab] = useState("producao");
       const isQuase = activeTab === "quase";
       const projectView = isQuase ? quaseTab : activeTab;
-      const onChannel = (video, channel) => !video.agendaArchived && (video.channel || "main") === (channel || "main");
+      const onChannel = (video, channel) => !video.agendaArchived && !placeholder(video) && (video.channel || "main") === (channel || "main");
       const channelVideos = videos.filter(video => onChannel(video, isQuase ? "quase" : "main"));
       const [newVideo, setNewVideo] = useState(null);
       const [scheduleNotice, setScheduleNotice] = useState("");
@@ -3386,20 +3356,17 @@
 
       // Os vídeos em produção são organizados por data de publicação:
       // a data mais próxima aparece automaticamente no topo (ex: dia 18 antes do dia 22).
-      const activeVideos = [...channelVideos]
-        .filter((v) => !v.posted)
-        .sort((a, b) => {
-          const infoA = calculatePostDayInfo(a);
-          const infoB = calculatePostDayInfo(b);
-          return (infoA.timestamp || 0) - (infoB.timestamp || 0);
-        });
+      const activeVideos = channelVideos.filter(v=>!v.posted).sort((a,b)=>{
+        const attention=v=>nextStep(v)[1]==="turn"?0:1;
+        return attention(a)-attention(b)||(a.scheduledDate||"9999").localeCompare(b.scheduledDate||"9999")||Number(editorial(b).editing)-Number(editorial(a).editing);
+      });
 
       const postedVideos = [...channelVideos]
         .filter((v) => v.posted)
         .sort((a, b) => (b.postedAt || 0) - (a.postedAt || 0));
 
       const inProduction = projectView === "producao";
-      const list = inProduction ? activeVideos : postedVideos;
+      const list = inProduction ? activeVideos : projectView==="postados"?postedVideos:[];
       const recordings = new Map(videos.filter(v=>v.channel==="jota").map(v=>[v.jotaProjectId,v]));
       const cards = list.map(video=>{
         const jota = recordings.get(video.id);
@@ -3489,46 +3456,24 @@
         playSound("success");
       }
 
+      function navigate(key){
+        setActiveTab(key);setNotificationsOpen(false);setQuery("");setViewFilter("all");window.scrollTo({top:0});
+      }
       const deliveryActions = {
         addLink: addMaterial,
         removeMaterial
       };
 
       return (
-        <div className="studio-shell min-h-screen flex flex-col">
+        <div className="studio-shell clean min-h-screen flex flex-col">
           <header className="studio-header sticky top-0 z-30 border-b">
             <div className="nav-line">
-              <nav aria-label="Projetos" className="panel-nav">
-                {[
-                  ["producao","Produção","board",videos.filter(video=>onChannel(video,"main") && !video.posted).length],
-                  ["edit","Estúdio de Edição","board",visibleVideos.filter(v=>!v.posted&&!v.channel&&agendaTitle(v)!=="A definir").length],
-                  ["record","Minhas gravações","audio",visibleVideos.filter(v=>!v.posted&&v.channel!=="jota"&&v.presenter!=="João/Jota"&&phase(v)!=="Gravado"&&agendaTitle(v)!=="A definir").length],
-                  ["shorts","Shorts","camera",shorts.length],
-                  ["bank","Banco de Pautas","layers",videos.filter(v=>v.agendaArchived&&!v.trashed).length],
-                  ["quase","Quase","layers",quaseCount],
-                  ["editor","Entregas","inbox",editorPending]
-                ].map(([key,label,icon,count])=>
-                  <button type="button" key={key} aria-current={activeTab===key ? "page" : undefined}
-                    onClick={event=>{
-                      playSound("click");
-                      setActiveTab(key);
-                      const button = event.currentTarget, nav = button.parentElement;
-                      if (nav.scrollWidth>nav.clientWidth) nav.scrollLeft=button.offsetLeft-(nav.clientWidth-button.offsetWidth)/2;
-                    }}>
-                    <StudioIcon name={icon} size={17}/>{label}<span>{count}</span>
-                  </button>)}
-                <button type="button" className="nav-subtle" aria-current={activeTab==="postados" ? "page" : undefined}
-                  onClick={event=>{
-                    playSound("click");
-                    setActiveTab("postados");
-                    const button = event.currentTarget, nav = button.parentElement;
-                    if (nav.scrollWidth>nav.clientWidth) nav.scrollLeft=button.offsetLeft-(nav.clientWidth-button.offsetWidth)/2;
-                  }}>
-                  <StudioIcon name="posted" size={15}/>Postados<span>{videos.filter(video=>onChannel(video,"main") && video.posted).length}</span>
-                </button>
+              <nav aria-label="Projetos" className="tabs-clean">
+                {[["producao","Produção"],["edit","Estúdio"],["shorts","Shorts"],["quase","Quase"],["editor","Entregas"],["postados","Postados"]].map(([key,label])=>
+                  <button type="button" key={key} aria-current={activeTab===key?"page":undefined} onClick={()=>navigate(key)}>{label}</button>)}
+                <Menu active={activeTab} change={navigate}/>
               </nav>
               <div className="nav-sync">
-                <a className="nav-jota-link" href={JOTA_DRIVE_URL} target="_blank" rel="noopener noreferrer" title="Abrir o Drive do Jota">Jota ↗</a>
                 <button type="button" className="nav-bell" aria-label={`Notificações${unreadCount ? `: ${unreadCount} não lidas` : ""}`} aria-expanded={notificationsOpen}
                   onClick={() => setNotificationsOpen(open => !open)}>
                   <StudioIcon name="bell" size={18}/>
@@ -3539,28 +3484,10 @@
                   type="button"
                   onClick={() => { if (DEMO_MODE) return; if (pendingSaveRef.current) saveToCloud(videosRef.current, saveRevisionRef.current); else syncFromCloud(); }}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-black transition border cursor-pointer hover:bg-[#141414] active:scale-95"
-                  data-sync={DEMO_MODE ? "demo" : cloudStatus}
+                  data-sync={DEMO_MODE ? "demo" : cloudStatus} aria-label={cloudStatus==="offline"?"Falha na nuvem. Tentar novamente":"Atualizar sincronização"}
                   title={DEMO_MODE ? "Modo de teste: nada é enviado para a nuvem." : "Sincronização automática entre PC e celular. Clique para atualizar agora."}
                 >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      DEMO_MODE ? "bg-sky-400" :
-                      cloudStatus === "saving" || cloudStatus === "syncing"
-                        ? "bg-amber-400 animate-ping"
-                        : cloudStatus === "synced" ? "bg-emerald-400" : "bg-amber-400"
-                    }`}
-                  ></span>
-                  <span className="hidden sm:inline">
-                    {DEMO_MODE ? "Modo teste · sem nuvem" : cloudStatus === "saving"
-                      ? "Salvando na Nuvem..."
-                      : cloudStatus === "syncing"
-                      ? "Sincronizando..."
-                      : cloudStatus === "synced" ? "Nuvem sincronizada" : "Falha ao sincronizar • tentar agora"}
-                  </span>
-                  <span className="sm:hidden">
-                    {DEMO_MODE ? "Teste" : cloudStatus === "saving" ? "Salvando..." : cloudStatus === "syncing" ? "Sync..." : cloudStatus === "synced" ? "Nuvem OK" : "Falha no sync"}
-                  </span>
-
+                  <i className="signal"/>{DEMO_MODE?"Teste":cloudStatus==="synced"?<span className="sr-only">Nuvem sincronizada</span>:cloudStatus==="saving"?"Salvando":cloudStatus==="syncing"?"Sincronizando":"Falha · Tentar de novo"}
                 </button>
 
               </div>
@@ -3626,27 +3553,27 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab==="shorts"?<Shorts items={shorts}/>:activeTab==="edit"?<Editing items={videos}/>:["bank","record"].includes(activeTab)?<Desk key={activeTab} bank={activeTab==="bank"} videos={videos} save={saveProductionSettings} upload={pdfImportControl} restore={restoreItem} create={createIdea} purge={purge}/>:activeTab === "editor" ? <ProjectDeliveryBoard entries={editorEntries} actions={deliveryActions} /> : <>
+            {activeTab==="finance"?<FinancialPlanner/>:activeTab==="api"?<Integrations status={cloudStatus}/>:activeTab==="shorts"?<Shorts items={shorts}/>:activeTab==="edit"?<Editing items={visibleVideos}/>:["bank","record"].includes(activeTab)?<Desk key={activeTab} bank={activeTab==="bank"} videos={videos} save={saveProductionSettings} upload={pdfImportControl} restore={restoreItem} create={createIdea} purge={purge}/>:activeTab === "editor" ? <ProjectDeliveryBoard entries={editorEntries} actions={deliveryActions} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
               {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
-                aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}<span className="panel-count">{view === "producao" ? activeVideos.length : postedVideos.length}</span></button>)}
+                aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}</button>)}
             </nav></div>}
             {activeTab === "producao" && <WeeklyPlan key={activeTab} isQuase={isQuase}
-              videos={isQuase ? channelVideos : visibleVideos.filter(video => !video.channel)}
+              videos={channelVideos}
               onPlan={addNewVideo}
               onOpenProject={video => {
                 setQuery(""); setViewFilter("all");
                 setExpandedDetails(prev=>({...prev,[video.id]:true}));
-                if (video.channel === "quase") { setQuaseTab("producao"); setActiveTab("quase"); }
+                if(video.posted)setActiveTab("postados");
+                else if (video.channel === "quase") { setQuaseTab("producao"); setActiveTab("quase"); }
                 else if (video.channel === "jota") setActiveTab("jota");
                 requestAnimationFrame(() => document.getElementById("project-" + video.id)?.scrollIntoView({block:"start"}));
               }} />}
               <div className="list-tools list-tools-simple">
-                <h2>{inProduction ? "Em produção" : "Postados"} <span>{list.length}</span></h2>
+                <h2>{inProduction ? "Em produção" : "Postados"}</h2>
               </div>
             {displayedVideos.length === 0 ? (
-              <div className="studio-empty text-center py-24 rounded-2xl border p-8 max-w-xl mx-auto my-12">
-                <span className="text-4xl block mb-3 opacity-60">🎬</span>
+              <div className="studio-empty text-center py-10">
                 <p className="text-zinc-500 text-sm mb-4 font-semibold">
                   {inProduction ? "Nenhum vídeo em produção no momento." : "Nenhum vídeo marcado como postado."}
                 </p>
@@ -3654,12 +3581,11 @@
             ) : (
               <div className="studio-projects">
                 {displayedVideos.map(({video,recordedByJota,deliveries,ready,today,kind}) => {
-                  const day = calculatePostDayInfo(video);
                   const open = !!expandedDetails[video.id];
                   const title = agendaTitle(video);
                   const cover = projectCover(video);
                   const upload = uploadNotes[video.id];
-                  const thumbCount = video.thumbs.filter(Boolean).length;
+                  const thumbCount = (video.thumbs||[]).filter(Boolean).length;
                   const audio = !!video.audioRecorded || recordedByJota;
                   const camera = !!video.cameraRecorded;
                   const done = deliveries.filter(deliveryIsComplete).length;
@@ -3670,26 +3596,59 @@
                     <section key={video.id} id={"project-" + video.id} aria-label={title}
                       className={"production-card work-card"+(video.posted ? " posted-card" : "")}
                       data-ready={ready && !video.posted} data-open={open} data-channel={kind} data-quase={isQuase}>
-                      <div className="work-row">
-                        <button type="button" className="work-cover" aria-label={video.posted ? title : (open ? "Recolher " : "Abrir ")+title}
-                          disabled={video.posted} onClick={()=>toggleDetails(video.id)}>
-                          {cover ? <img src={cover} alt=""/> : <span className="cover-initials" aria-hidden="true">{isQuase ? "QR" : kind==="Falso 9" ? "F9" : "PZ"}</span>}
-                          {!video.posted&&!isQuase&&<Meter v={video}/>}
+                      <div className="production-line">
+                        <button className="still" type="button" aria-label={(open?"Recolher ":"Abrir ")+title} onClick={()=>toggleDetails(video.id)}>
+                          {cover?<img src={cover} decoding="async" loading="lazy" alt=""/>:<span>{projectChannel(video)}</span>}
                         </button>
-                        <div className="work-info">
-                          <div className="work-meta">
-                            <span className="work-kind channel-line">{isQuase ? kind : kind==="Falso 9" ? "F9" : "PANZA"}</span>
-                          </div>
+                        {!video.posted&&!isQuase&&<Meter v={video}/>}
+                        <div className="line-info">
+                          <div className="metadata"><b>{projectChannel(video)}</b><span>{video.scheduledDate?shortDate(video.scheduledDate)+" · "+(video.scheduledTime||planning.postingTime):"Sem data"}</span></div>
                           <h3>{title}</h3>
-                          {!video.posted&&<small>{shortDate(getVideoScheduledDate(video))} · {video.scheduledTime||planning.postingTime} {video.qrDecision}</small>}
-                          {!video.posted&&isQuase&&<div className="pz-line">
+                          {!video.posted&&<div className="line-state">
+                            <strong data-tone={ready?"ok":nextStep(video)[1]}>{ready?"Pronto para postar":nextStep(video)[0]}</strong>
+                            <span>{isQuase?video.presenter:teamNames(video)}</span>
+                          </div>}
+                          {!video.posted&&<div className="line-facts">
+                            <span data-ok={audio}><StudioIcon name="audio" size={14}/> {audio?"Áudio gravado":video.offSupplement?"OFF parcial":"Áudio pendente"}</span>
+                            <span data-ok={camera}><StudioIcon name="camera" size={14}/> {camera?"Câmera gravada":"Câmera pendente"}</span>
+                            {!!deliveries.length&&!isQuase&&<span data-ok={done===deliveries.length}>{done}/{deliveries.length} entregas</span>}
+                          </div>}
+                        </div>
+                        <div className="line-actions">
+                          <button className="open-item" aria-expanded={open} onClick={()=>toggleDetails(video.id)}>{open?"Recolher":"Abrir projeto"}<StudioIcon name="arrow" size={14}/></button>
+                          {video.posted?<button onClick={()=>restoreToProduction(video.id)}>Voltar para produção</button>:ready&&<button className="action-solid" disabled={!!postingId} onClick={()=>markAsPosted(video.id)}>Vídeo postado</button>}
+                        </div>
+                      </div>
+                      {upload && <p role="status" className="work-message" data-error={upload.kind==="error"}>{uploadText}</p>}
+                      {open && <div className="work-detail" id={"detail-"+video.id}>
+                        <div className="overview"><h4>Visão geral</h4>
+                        <p>{[video.series,video.presenter||teamNames(video),video.scheduledDate&&shortDate(video.scheduledDate)].filter(Boolean).join(" · ")}</p>
+                        {[video.editorialNote,video.recordingNote,video.replacement].filter(Boolean).map((note,i)=><p key={i}>{note}</p>)}
+                        </div>
+                        {!video.posted&&<>                          {!video.posted&&isQuase&&<div className="pz-line">
                             <button onClick={()=>saveProductionSettings(video.id,{qrDecision:"Confirmado"})}>Confirmar publicação</button>
                             <form onSubmit={e=>{e.preventDefault();try{moveCalendarVideo(video.id,e.target.elements.day.value)}catch(err){alert(err.message)}}}><input required type="date" name="day" min={localDateKey(new Date(parseDateKey(video.scheduledDate).getTime()+86400000))}/><button>Adiar publicação</button></form>
                             <button onClick={()=>shelve(video,"Congelados")}>Retirar da agenda</button><button onClick={()=>shelve(video,"Reserva QR")}>Manter como reserva</button></div>}
-                          {!video.posted && !isQuase && deliveries.length > 0 && <div className="work-deliveries">
-                            <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)} onToggle={rowId=>toggleProjectDelivery(video.id,rowId)}/>
+                          {!video.posted && isQuase && <div className="work-facts">
+                            <button type="button" aria-pressed={!!video.qrEdited} onClick={()=>saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>
+                              <StudioIcon name="play" size={14}/>{video.qrEdited ? "Vídeo editado" : "Marcar edição"}</button>
+                            <label data-done={thumbCount===3} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); uploadThumbnails(video.id,e.dataTransfer.files);}}>
+                              <StudioIcon name="image" size={15}/>{thumbCount}/3 capas{thumbCount<3 && <strong>+</strong>}
+                              {thumbCount<3 ? <input className="sr-only" aria-label="Adicionar capas" type="file" accept="image/*" multiple
+                                onChange={e=>{uploadThumbnails(video.id,e.currentTarget.files);e.currentTarget.value="";}}/> :
+                                <button type="button" aria-label="Ver capas" onClick={()=>{const target=document.getElementById("detail-"+video.id)?.querySelector(".fold:last-child");if(target){target.open=true;target.scrollIntoView({block:"center"})}}}>Ver</button>}
+                            </label>
                           </div>}
-                          {!video.posted && <div className="work-facts work-status-facts">
+
+                        <div className="work-controls">
+                          <button className="studio-upload" onClick={()=>shelve(video,"Ideias futuras")}>Banco de Pautas</button>
+                          <select aria-label="Potencial editorial" value={video.potential||""} onChange={e=>saveProductionSettings(video.id,{potential:e.target.value})}><option value="">Potencial</option><option>Alto</option><option>Médio</option><option>Baixo</option></select>
+                          <PublicationDateControl videos={channelVideos} video={video} onSchedule={date=>handleDateChange(video.id,date)} onMoveVideo={moveCalendarVideo}/>
+                          <button type="button" aria-label={"Excluir "+title} title="Excluir projeto" className="work-trash" onClick={()=>deleteVideo(video.id)}><StudioIcon name="trash"/></button>
+                        </div>
+                        </>}
+                        <Fold title="Roteiros e arquivos">
+                                                    {!video.posted && <div className="work-facts work-status-facts">
                             <button type="button" aria-pressed={audio} disabled={recordedByJota||!!video.offSupplement}
                               title={video.offSupplement?"Conclua o trecho em Minhas gravações":recordedByJota ? "Áudio marcado pelo Jota" : (audio ? "Clique para desmarcar o áudio" : "Clique para marcar o áudio gravado")}
                               onClick={()=>saveProductionSettings(video.id,{audioRecorded:!audio})}>
@@ -3701,72 +3660,26 @@
                               <StudioIcon name="camera" size={15}/>{camera ? "Câmera gravada" : video.retakeBy ? "Regravar câmera · " + video.retakeBy : "Marcar câmera"}{camera && <StudioIcon name="check" size={13}/>}
                             </button>
                           </div>}
-                          {!video.posted && !isQuase && video.scriptPdf?.data && <div className="work-facts work-facts-simple">
-                            <button type="button" onClick={()=>{setExpandedDetails(prev=>({...prev,[video.id]:true}));setReadingScriptSlot("scriptPdf");setReadingScriptId(video.id);}}>
-                              <StudioIcon name="pdf" size={15}/>Ver PDF</button>
-                          </div>}
-                          {!video.posted && isQuase && <div className="work-facts">
-                            <button type="button" aria-pressed={!!video.qrEdited} onClick={()=>saveProductionSettings(video.id,{qrEdited:!video.qrEdited})}>
-                              <StudioIcon name="play" size={14}/>{video.qrEdited ? "Vídeo editado" : "Marcar edição"}</button>
-                            <label data-done={thumbCount===3} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); uploadThumbnails(video.id,e.dataTransfer.files);}}>
-                              <StudioIcon name="image" size={15}/>{thumbCount}/3 capas{thumbCount<3 && <strong>+</strong>}
-                              {thumbCount<3 ? <input className="sr-only" aria-label="Adicionar capas" type="file" accept="image/*" multiple
-                                onChange={e=>{uploadThumbnails(video.id,e.currentTarget.files);e.currentTarget.value="";}}/> :
-                                <button type="button" aria-label="Ver capas" onClick={()=>setExpandedDetails(prev=>({...prev,[video.id]:true}))}>Ver</button>}
-                            </label>
-                            {!open && (video.scriptPdf?.data ? <button type="button" onClick={()=>{setExpandedDetails(prev=>({...prev,[video.id]:true}));setReadingScriptSlot("scriptPdf");setReadingScriptId(video.id);}}>
-                              <StudioIcon name="pdf" size={15}/>Ver PDF</button> : pdfImportControl(video))}
-                          </div>}
-                        </div>
-                        <div className="work-actions">
-                          {video.posted ? <button type="button" className="action-outline" onClick={()=>restoreToProduction(video.id)}>Voltar para produção</button> : <>
-                            {ready && <span className="ready-label"><StudioIcon name="check" size={15}/>Pronto para postar</span>}
-                            <div>
-                              <button type="button" className="action-outline" aria-expanded={open} aria-controls={open ? "detail-"+video.id : undefined}
-                                onClick={()=>toggleDetails(video.id)}>{open?"Recolher":"Abrir projeto"}<StudioIcon name="arrow" size={15}/></button>
-                              {ready && <button type="button" className="action-solid" disabled={!!postingId}
-                                onClick={()=>markAsPosted(video.id)}>{postingId===video.id?"Registrando…":"Vídeo postado"}</button>}
-                            </div>
-                          </>}
 
-                        </div>
-                      </div>
-                      {upload && <p role="status" className="work-message" data-error={upload.kind==="error"}>{uploadText}</p>}
-                      {!video.posted && open && <div className="work-detail" id={"detail-"+video.id}>
-                        <div className="work-controls">
-                          <button className="studio-upload" onClick={()=>shelve(video,"Ideias futuras")}>Banco de Pautas</button>
-                          <select aria-label="Potencial editorial" value={video.potential||""} onChange={e=>saveProductionSettings(video.id,{potential:e.target.value})}><option value="">Potencial</option><option>Alto</option><option>Médio</option><option>Baixo</option></select>
-                          <PublicationDateControl videos={channelVideos} video={video} onSchedule={date=>handleDateChange(video.id,date)} onMoveVideo={moveCalendarVideo}/>
-                          <button type="button" aria-label={"Excluir "+title} title="Excluir projeto" className="work-trash" onClick={()=>deleteVideo(video.id)}><StudioIcon name="trash"/></button>
-                        </div>
-                          <details className="pz"><summary>PDFs privados e versões</summary><Docs v={video} upload={pdfImportControl}/></details>
-                        <div className={"script-panel " + (readingScriptId === video.id ? "script-panel-reading" : "")}>
-                          <span className="script-panel-title"><StudioIcon name="pdf" size={17}/>{isQuase ? "Roteiro geral de produção" : "Roteiro em PDF"}</span>
-                          {isQuase && video.presenter === "Arthur/Panza" && <div className="jota-actions">{[["qrOffPdf","Narração off"],["qrCameraPdf","Narração em câmera"]].map(([slot,label]) => <div key={slot}>{pdfImportControl(video,slot,label)} {video[slot]?.data && <button type="button" className="studio-upload" onClick={() => downloadScript({scriptPdf:video[slot]})}>Abrir {label}</button>}</div>)}</div>}
-                          {video.scriptPdf?.name ? (
-                            <span className="script-panel-name" title={video.scriptPdf.name}>{video.scriptPdf.name}</span>
-                          ) : (
-                            <span className="script-panel-name">Nenhum roteiro importado</span>
-                          )}
-                          {video.scriptCameraPdf?.name && <span className="script-panel-name script-camera-name" title={video.scriptCameraPdf.name}>Câmera: {video.scriptCameraPdf.name}</span>}
-                          <div className="script-panel-actions">
-                            {pdfImportControl(video)}
-                            {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => { setReadingScriptSlot("scriptPdf"); setReadingScriptId(readingScriptId === video.id && readingScriptSlot === "scriptPdf" ? null : video.id); }}>{readingScriptId === video.id && readingScriptSlot === "scriptPdf" ? "Fechar leitura" : "Ver PDF"}</button>}
-                            {video.scriptPdf?.data && <button type="button" className="script-download" onClick={() => downloadScript(video, "scriptPdf")}>Baixar PDF</button>}
-                            {video.scriptCameraPdf?.data && <button type="button" className="script-download" onClick={() => { setReadingScriptSlot("scriptCameraPdf"); setReadingScriptId(readingScriptId === video.id && readingScriptSlot === "scriptCameraPdf" ? null : video.id); }}>{readingScriptId === video.id && readingScriptSlot === "scriptCameraPdf" ? "Fechar câmera" : "Ver câmera"}</button>}
-                            {video.scriptCameraPdf?.data && <button type="button" className="script-download" onClick={() => downloadScript(video, "scriptCameraPdf")}>Baixar câmera</button>}
-                          </div>
-                          {readingScriptId === video.id && video[readingScriptSlot]?.data && (
-                            <div className="script-reader">
-                              <iframe title={`Leitor do roteiro ${video[readingScriptSlot].name}`} src={video[readingScriptSlot].data + "#page=1&zoom=page-fit"} />
-                            </div>
-                          )}
-                        </div>
-                      </div>}
-                      {(video.posted || expandedDetails[video.id]) && <div className="production-options-grid grid grid-cols-1 md:grid-cols-3 gap-[3px] pt-2">
+                          <div className="pz"><Docs v={video} upload={video.posted?()=>null:pdfImportControl}/></div>
+                          {(video.materials||[]).map(m=><div className="file-line" key={m.id}>{deliveryLink(m.url)?<a href={deliveryLink(m.url)} target="_blank" rel="noopener noreferrer">{m.name} ↗</a>:m.name} · {m.editor}</div>)}
+                        </Fold>
+                        {!video.posted&&!isQuase&&<Fold title="Edição"><Editing items={[video]} embedded/></Fold>}
+                        {!!deliveries.length&&!isQuase&&<Fold title="Entregas">
+                          {video.posted&&deliveries.map(r=><p key={r.id}>{r.editor} · {r.task} · {deliveryIsComplete(r)?"Concluído":"Sem confirmação"}</p>)}
+                                                    {!video.posted && !isQuase && deliveries.length > 0 && <div className="work-deliveries">
+                            <DeliverySummary rows={deliveries} enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onFinish={ids=>finishProject(video.id,ids)} onToggle={rowId=>toggleProjectDelivery(video.id,rowId)}/>
+                          </div>}
+
+                          {deliveries.filter(r=>r.deadline||r.dueDate).map(r=><p key={r.id}>{r.editor} · {r.deadline||r.dueDate}</p>)}
+                        </Fold>}
+                        <Fold title="Publicação">
+                          {video.description&&<p>{video.description}</p>}{video.tags&&<p>{[].concat(video.tags).join(", ")}</p>}
+                          {deliveryLink(video.youtubeUrl)&&<a href={deliveryLink(video.youtubeUrl)} target="_blank" rel="noopener noreferrer">Ver vídeo ↗</a>}
+                          <div className="production-options-grid grid grid-cols-1 md:grid-cols-3 gap-[3px] pt-2">
                         {[0, 1, 2].map((idx) => {
-                          const thumb = video.thumbs[idx];
-                          const title = video.titles[idx];
+                          const thumb = video.thumbs?.[idx];
+                          const title = video.titles?.[idx]||"";
                           const titleLength = title.length;
                           const copyId = video.id+"-"+idx;
 
@@ -3871,7 +3784,7 @@
                             </div>
                           );
                         })}
-                      </div>}
+                      </div></Fold></div>}
                     </section>
                   );
                 })}
