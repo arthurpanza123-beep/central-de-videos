@@ -159,3 +159,32 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
 .clean .pz .pz-docs button{font-size:12px}
 .clean .studio-main .pz .pz-docs label{font-weight:500}
 @media(max-width:650px){.clean .schedule .timeline .episode{padding:12px}.clean .production-line .metadata{line-height:1.2}}
+
+
+/* Detalhes do projeto */
+.clean .work-card .work-detail{padding-top:12px;margin-top:14px}
+.project-switch{position:relative;display:flex;width:fit-content;max-width:100%;gap:2px;padding:3px;background:#f1f3f7;border-radius:11px;overflow-x:auto;scrollbar-width:none}
+.project-switch::-webkit-scrollbar{display:none}
+.clean .work-detail .project-switch button{flex:none;background:transparent;border:0;box-shadow:none;color:#556176;font:inherit;font-size:13px;font-weight:500;line-height:20px;padding:6px 15px;border-radius:8px;white-space:nowrap}
+.clean .work-detail .project-switch button:hover{color:#174fbf}
+.clean .work-detail .project-switch button[aria-selected=true]{background:white;color:#1649bd;box-shadow:0 1px 4px #172c5120;font-weight:600}
+.project-switch button:focus-visible{outline:2px solid #3971e7;outline-offset:-2px}
+.project-pane[hidden]{display:none!important}
+.project-pane.fold-body{padding:14px 0 0;min-width:0}
+.project-brief{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.project-brief .overview{flex:1 1 220px;min-width:0;line-height:1.5}
+.project-brief strong{font-weight:600;color:var(--ink)}
+.project-brief p{margin:3px 0 0}
+.project-manage{max-width:100%;margin-left:auto}
+.project-manage[open]{flex-basis:100%}
+.project-manage summary{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;color:#405679;list-style:none;padding:4px}
+.project-manage summary::-webkit-details-marker{display:none}
+.project-manage[open] summary svg{transform:rotate(180deg)}
+.clean .project-manage .work-controls{margin:8px 0 0;gap:8px}
+@media(max-width:600px){
+ .project-switch{width:100%}
+ .clean .work-detail .project-switch button{flex:1 0 auto;font-size:12px;padding:8px 5px}
+ .project-brief{gap:6px}
+ .project-brief .overview{flex-basis:100%}
+ .project-manage{margin-left:0}
+}
