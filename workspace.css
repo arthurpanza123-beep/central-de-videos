@@ -188,3 +188,20 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
  .project-brief .overview{flex-basis:100%}
  .project-manage{margin-left:0}
 }
+
+.clean .pz-docs:has(.asset-doc){gap:12px;margin:14px 0;align-items:start}
+.asset-doc{padding:15px;border:1px solid #e2e7f0;border-radius:15px;background:#f8fafd;min-width:0}
+.asset-doc>div,.asset-editors,.asset-editors>div{display:flex;align-items:center;gap:8px}
+.asset-doc b{font-size:10px;color:#b53734;background:#ffe9e6;padding:4px 6px;border-radius:6px}
+.asset-doc strong,.asset-editors strong{font-size:14px;letter-spacing:-.2px}
+.asset-doc .asset-version{display:flex;align-items:center;min-height:46px;gap:5px}
+.asset-version span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#52617a}
+.clean .asset-doc .asset-version button{padding:6px 9px;min-height:30px;border:1px solid #dee5ef;background:white;border-radius:9px}
+.clean .asset-doc .asset-version button:first-of-type{background:#e6edff;color:#234ac3;border-color:transparent}
+.clean .asset-doc details{border:0;border-top:1px solid #e4e9f2;padding:0;margin:0}
+.clean .asset-doc summary{font-size:12px;font-weight:500;color:#52617a;cursor:pointer;padding:10px 0 0}
+.asset-doc .studio-upload{margin-top:10px;max-width:100%}
+.asset-editors{flex-wrap:wrap;gap:12px 30px;margin:16px 0 4px}
+.asset-editors>div{flex-wrap:wrap;overflow-wrap:anywhere}
+.clean .asset-editors a{background:#eef3ff;border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600;text-decoration:none;color:#264bbb}
+.clean .asset-editors a:hover,.clean .asset-doc .asset-version button:hover{background:#dbe6ff}

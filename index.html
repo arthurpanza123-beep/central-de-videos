@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=4"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=6"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -2602,8 +2602,13 @@
       }
       return <div className="pz-docs">{pdfSlots(v).map(([key,label])=>{
         const versions=[...(v[key]?.data?[v[key]]:[]),...(v.pdfVault?.[key]||[])];
-        return <div key={key}><div className="pz-line"><b>{label}</b>{!versions.length&&<small>Sem PDF</small>}{upload(v,key,label)}</div>
-          {versions.slice().reverse().map((pdf,i)=><div className="pz-line" key={i}><small>v{versions.length-i} · {pdf.at?new Date(pdf.at).toLocaleDateString("pt-BR"):pdf.name}</small><button onClick={()=>open(pdf,label,false)}>Ver</button><button onClick={()=>open(pdf,label,true)}>Baixar</button></div>)}</div>
+        const control=upload(v,key,label);
+        const rows=versions.slice().reverse().map((pdf,i)=><div className="asset-version" key={i}><span title={pdf.name}>v{versions.length-i} · {pdf.at?new Date(pdf.at).toLocaleDateString("pt-BR"):pdf.name}</span><button onClick={()=>open(pdf,label,false)}>Ver</button><button onClick={()=>open(pdf,label,true)}>Baixar</button></div>);
+        return <div key={key} className="asset-doc">
+          <div><b>PDF</b><strong>{label}</strong></div>
+          {rows[0]||<div className="asset-version"><span>Nenhum PDF anexado</span></div>}
+          {(control||rows.length>1)&&<details><summary>{rows.length>1?"Versões anteriores"+(control?" e envio":""):"Enviar PDF privado"}</summary>{rows.slice(1)}{control}</details>}
+        </div>
       })}
       {locked&&<form onSubmit={e=>{e.preventDefault();open(locked.pdf,locked.label,locked.download,e.target.elements.secret.value)}}><input type="password" name="secret" placeholder="Senha do PDF" required/><button>Abrir</button></form>}
       {preview&&<div><button onClick={()=>setPreview(null)}>Fechar PDF</button><iframe title="PDF" src={preview} width="100%" height="530"/></div>}</div>
@@ -3717,7 +3722,18 @@
                           </div>}
 
                           <div className="pz"><Docs v={video} upload={video.posted?()=>null:pdfImportControl}/></div>
-                          {(video.materials||[]).map(m=><div className="file-line" key={m.id}>{deliveryLink(m.url)?<a href={deliveryLink(m.url)} target="_blank" rel="noopener noreferrer">{m.name} ↗</a>:m.name} · {m.editor}</div>)}
+                          {!!video.materials?.length&&<div className="asset-editors">
+                            {Array.from(new Set(video.materials.map(m=>m.editor)),name=>{
+                              const files=video.materials.filter(m=>m.editor===name);
+                              return <div key={name||"other"}><strong>{name||"Outros arquivos"}</strong>
+                                {files.map(m=>{
+                                  const url=deliveryLink(m.url);
+                                  const ext=m.name?.match(/\.(wav|mp3|pdf|mp4|m4a)$/i)?.[1]?.toUpperCase();
+                                  return url?<a key={m.id} href={url} target="_blank" rel="noopener noreferrer" title={m.name} aria-label={m.name}>{files.length<=2&&ext?ext:m.name} ↗</a>:<span key={m.id}>{m.name}</span>
+                                })}
+                              </div>
+                            })}
+                          </div>}
                         </ProjectPanel>
                         {!video.posted&&!isQuase&&<ProjectPanel title="Edição"><Editing items={[video]} embedded/></ProjectPanel>}
                         {!!deliveries.length&&!isQuase&&<ProjectPanel title="Entregas">
