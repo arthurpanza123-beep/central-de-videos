@@ -228,3 +228,23 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
 @media(hover:hover){.clean .flow-switch button:hover,.clean .work-card .open-item:hover{background:#fff;color:#124ccc;box-shadow:0 1px 5px #112f551c}}
 @media(max-width:980px){.flow-switch{order:3;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:thin}.flow-tools{gap:8px}.flow-tools h2{font-size:19px}.clean .flow-tools input{width:min(48%,220px);padding:9px;font-size:13px}}
 @media(prefers-reduced-motion:no-preference){.clean .work-card,.clean .open-item,.clean .pz-days article button{transition:box-shadow .18s,background .18s,border-color .18s}}
+
+.daily .day-head,.daily .day-head>div,.day-col>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.daily .day-head{margin:8px 0 20px}
+.daily .day-head h1{margin:0}
+.daily .day-head button{min-width:36px;border-radius:12px;font-size:14px}
+.day-strip{display:grid;grid-template-columns:repeat(5,minmax(184px,1fr));gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 1px 12px}
+.day-col{scroll-snap-align:start;min-width:0;background:white;border:1px solid #e1e6ef;border-radius:18px;padding:12px;display:grid;gap:7px}
+.day-col>div:first-child{padding:6px 5px 11px;text-transform:capitalize;font-size:15px}
+.day-col small{color:#627086;font-variant-numeric:tabular-nums}
+.day-col[data-today=true]{border-color:#a6c3ff;box-shadow:0 3px 10px #2454aa09}
+.day-col[data-today=true] strong{color:#1954cf}
+.daily .day-strip .day-col>button,.day-empty{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;height:48px;border-radius:11px;padding:0 11px;font-size:13px;border:0}
+.daily .day-strip .day-col>button{background:#edf3ff;color:#234aa2}
+.daily .day-strip .day-col>button:is([data-status="7"],[data-status="8"],[data-status="11"]){background:#e7f7ef;color:#10674a}
+.day-empty{background:#f7f8fb;color:#758196;justify-content:space-between}
+.day-col time{font-variant-numeric:tabular-nums;font-weight:550}
+.day-col span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.daily .day-strip .day-col>button:is(:hover,[aria-expanded=true]){box-shadow:inset 0 0 0 1px currentColor}
+.daily details summary{cursor:pointer;color:#52617a;font-size:13px}
+@media(max-width:600px){.day-strip{grid-template-columns:repeat(5,minmax(154px,47%));gap:8px}.day-col{padding:8px}.daily .day-strip .day-col>button,.day-empty{padding:0 7px;gap:7px;font-size:12px}}

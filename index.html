@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=7"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=8"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -2761,26 +2761,37 @@
     }
     const stepsShort=["Ideia","Pesquisado","Roteirizado","Aguardando gravação","Gravado","Em edição","Editado","Aprovado","Upload realizado","Programado","Publicado"];
     function Shorts({items,cuts=false}){
-      const hours=["11:00","15:00","19:00"],limit=cuts?3:6;
+      const hours=cuts?["11:00","15:00","19:00"]:["10:00","12:00","14:00","16:00","18:00","20:00"];
       const requested=new URLSearchParams(location.search).get("date");
-      const [month,toggle]=useState(false),[date,change]=useState(cuts&&/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(requested)&&localDateKey(parseDateKey(requested))===requested?requested:localDateKey()),[pick,show]=useState(null),[mode,choose]=useState("Calendário");
-      const d=parseDateKey(date),start=month?new Date(d.getFullYear(),d.getMonth(),1):getWeekMonday(d);
-      const days=Array.from({length:month?new Date(d.getFullYear(),d.getMonth()+1,0).getDate():7},(_,i)=>localDateKey(new Date(start.getFullYear(),start.getMonth(),start.getDate()+i)));
-      const move=n=>change(localDateKey(new Date(start.getFullYear(),start.getMonth()+(month?n:0),start.getDate()+(month?0:n*7))));
-      const stock=items.filter(x=>[7,8,9].includes(x.status)&&(!cuts||!x.date)).length;
-      function tile(x,i){return x?<button key={x.id} data-state={x.status} onClick={()=>show(x.id)}>{x.time||""} {x.title||x.theme||(cuts?"Corte "+(x.date?shortDate(x.date):x.id.slice(0,5)):"Short "+x.id.slice(0,5))}<small>{stepsShort[x.status-1]}</small></button>:<span key={i}>{cuts?hours[i]+" · Livre":<>{["Manhã","Tarde","Noite"][Math.floor(i/2)]} · {1+i%2}</>}</span>}
+      const [today,setToday]=useState(localDateKey()),[pick,show]=useState(null);
+      const [date,change]=useState(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(requested)&&localDateKey(parseDateKey(requested))===requested?requested:null);
+      useEffect(()=>{const tick=()=>setToday(localDateKey());const id=setInterval(tick,30000);document.addEventListener("visibilitychange",tick);return()=>{clearInterval(id);document.removeEventListener("visibilitychange",tick)}},[]);
+      function shift(key,n){const d=parseDateKey(key);d.setDate(d.getDate()+n);return localDateKey(d)}
+      const first=date||today,days=Array.from({length:5},(_,i)=>shift(first,i));
+      const strip=React.useRef(null);
+      function move(n){show(null);change(n?shift(first,n):null);strip.current.scrollLeft=0}
+      function tile(item,i){
+        if(!item)return <div className="day-empty" key={i}><time>{hours[i]}</time><span>—</span></div>;
+        return <button type="button" key={item.id} data-status={item.status} onClick={()=>show(pick===item.id?null:item.id)} aria-expanded={pick===item.id}>
+          <time>{item.time||hours[i]}</time><span>{item.title||item.theme||stepsShort[item.status-1]||"Reservado"}</span></button>
+      }
       const slots=React.useMemo(()=>{const map=new Map();for(const item of items){if(!item.date)continue;if(!map.has(item.date))map.set(item.date,[]);map.get(item.date).push(item)}return map},[items]);
       const x=items.find(y=>y.id===pick);
-      return <section className="pz"><div className="pz-line"><h1>{cuts?"Cortes":"Shorts"}</h1><small>{cuts?"3 por dia · 21 por semana · "+stock+" em estoque":"6 por dia · 42 por semana · "+Math.floor(stock/6)+" dias em estoque"}</small></div>
-        <div className="pz-line">{(cuts?["Calendário","Estoque"]:["Calendário","Estoque","Fila de gravação"]).map(k=><button key={k} aria-pressed={mode===k} onClick={()=>choose(k)}>{k}</button>)}</div>
+      return <section className="pz daily">
+        <div className="day-head"><h1>{cuts?"Cortes":"Shorts"}</h1>
+          <div><button aria-label="Dia anterior" onClick={()=>move(-1)}>‹</button><button onClick={()=>move(0)}>Hoje</button><button aria-label="Próximo dia" onClick={()=>move(1)}>›</button></div>
+        </div>
+        <div className="day-strip" ref={strip}>{days.map(day=>{
+          const list=slots.get(day)||[];
+          return <div className="day-col" key={day} data-today={day===today}>
+            <div><strong>{day===today?"Hoje":day===shift(today,1)?"Amanhã":parseDateKey(day).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")}</strong><small>{shortDate(day)}</small></div>
+            {hours.map((_,i)=>tile(list.find(y=>(cuts?Math.ceil(y.slot/2):y.slot)===i+1),i))}
+          </div>
+        })}</div>
+        {items.some(y=>!y.date)&&<details><summary>Sem data</summary>{items.filter(y=>!y.date).map(y=><button key={y.id} onClick={()=>show(y.id)}>{y.title||y.theme||stepsShort[y.status-1]}</button>)}</details>}
         {x&&<article><button onClick={()=>show(null)}>Fechar</button><h3>{x.title||x.theme||(cuts?"Corte ":"Short ")+x.id.slice(0,5)}</h3>{x.cover&&<img src={x.cover}/>}
         {Object.entries(x).filter(([k])=>!["cover","preview","log","bytes","id"].includes(k)).map(([k,v])=><p key={k}>{{kind:"Fila",sourceId:"Origem",start:"Início (s)",end:"Fim (s)",theme:"Tema",title:"Título",script:"Roteiro",sources:"Fontes",voice:"Narração",edited:"Edição",description:"Descrição",tags:"Tags",date:"Data",time:"Horário",timecodes:"Trechos",owner:"Responsável",status:"Estado",slot:"Posição",duration:"Duração",review:"Conferência",issue:"Pendência",link:"Publicação"}[k]||k} · {cuts&&k==="slot"?Math.ceil(v/2):k==="status"?stepsShort[v-1]:typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls preload="none" src={x.preview}/>}</article>}
-        {mode==="Calendário"?<><div className="pz-line short-period"><button aria-label="Período anterior" onClick={()=>move(-1)}>←</button><b>{shortDate(days[0])}{days[0].slice(0,4)!==days.at(-1).slice(0,4)?"/"+start.getFullYear():""} – {shortDate(days.at(-1))} · {days.at(-1).slice(0,4)}</b><button aria-label="Próximo período" onClick={()=>move(1)}>→</button><button onClick={()=>toggle(!month)}>{month?"Ver semana":"Ver mês"}</button><button onClick={()=>change(localDateKey())}>Hoje</button></div>
-        <div className="pz-days">{days.map(day=>{const list=slots.get(day)||[],full=list.length===limit;
-        return <article key={day} data-day={full&&list.every(x=>x.status===11)?"green":full&&list.every(x=>x.status>=10)?"blue":""}><b>{parseDateKey(day).toLocaleDateString("pt-BR",{weekday:"short",day:"numeric"})}</b><small>{full&&list.every(x=>x.status===11)?"Publicado":full&&list.every(x=>x.status>=10)?"Programação completa":list.length+"/"+limit+(cuts&&full?" reservados":"")}</small>{Array.from({length:limit},(_,i)=>tile(list.find(x=>(cuts?Math.ceil(x.slot/2):x.slot)===i+1),i))}</article>})}</div></>:<>
-        {mode==="Estoque"&&<article className="pz-line">{stepsShort.map((s,i)=><b key={s}>{s} · {items.filter(x=>x.status===i+1).length}</b>)}</article>}
-        <div className="pz-line">{items.filter(x=>mode==="Estoque"||x.status===4).map(tile)}{!items.length&&<p>{cuts?"Nenhum corte cadastrado.":"Nenhum Short cadastrado."}</p>}</div></>}
-        {(!cuts||items.some(x=>x.bytes))&&<small>Prévias e capas · {(items.reduce((s,x)=>s+(x.bytes||0),0)/1048576).toFixed(1)} MB</small>}</section>
+      </section>
     }
 
 
