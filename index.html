@@ -3664,7 +3664,7 @@
                         </div>
                         <div className="line-actions">
                           <button className="open-item" aria-expanded={open} onClick={()=>toggleDetails(video.id)}>{open?"Recolher":"Abrir projeto"}<StudioIcon name="arrow" size={14}/></button>
-                          {video.posted?<button onClick={()=>restoreToProduction(video.id)}>Voltar para produção</button>:ready&&<button className="action-solid" disabled={!!postingId} onClick={()=>markAsPosted(video.id)}>Vídeo postado</button>}
+                          {video.posted?<button onClick={()=>restoreToProduction(video.id)}>Voltar para produção</button>:(ready||productionFinished(video))&&<button className="action-solid" disabled={!!postingId} onClick={()=>markAsPosted(video.id)}>Vídeo postado</button>}
                         </div>
                       </div>
                       {upload && <p role="status" className="work-message" data-error={upload.kind==="error"}>{uploadText}</p>}
