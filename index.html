@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=6"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=7"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1912,7 +1912,7 @@
       return <section className="pz integrations"><h1>Integrações e APIs</h1>
         <article><h3>Projetos e produção</h3><p>{status==="synced"?"Nuvem sincronizada":"Confira o indicador de sincronização"} · Agenda, entregas, gravações e tiers.</p>
         <a href={editorPortalUrl()} target="_blank" rel="noopener noreferrer">Abrir área dos editores ↗</a></article>
-        <article><h3>Codex e MCP</h3><p>A API privada e o MCP funcionam no computador de produção. Esta página não verifica a sessão local.</p><p>Para acessar prévias, PDFs protegidos e o estoque completo de Shorts, use Abrir Studio.cmd no Windows.</p></article></section>
+        <div className="flow-team">{[["Shorts","Roteiros, gravação e programação","shorts"],["Cortes","Fonte, trechos e prévias","cuts"],["Editar","Gravações, arquivos e etapas","edit"]].map(([title,description,action])=><div key={title}><h3>{title}</h3><p>{description}</p><code>POST /v1/{action}</code></div>)}</div><article><h3>Codex e MCP</h3><p>A API privada e o MCP funcionam no computador de produção. Esta página não verifica a sessão local.</p><p>Para acessar prévias, PDFs protegidos e o estoque completo de Shorts, use Abrir Studio.cmd no Windows.</p></article></section>
     }
     function WeeklyPlan({videos,onOpenProject}){
       const [week,setWeek]=useState(()=>calendarWeekKey(localDateKey()));
@@ -2760,24 +2760,24 @@
       })}</section>
     }
     const stepsShort=["Ideia","Pesquisado","Roteirizado","Aguardando gravação","Gravado","Em edição","Editado","Aprovado","Upload realizado","Programado","Publicado"];
-    function Shorts({items}){
-      const [month,toggle]=useState(false),[date,change]=useState(localDateKey()),[pick,show]=useState(null),[mode,choose]=useState("Calendário");
+    function Shorts({items,cuts=false}){
+      const [month,toggle]=useState(false),[date,change]=useState(localDateKey()),[pick,show]=useState(null),[mode,choose]=useState(cuts?"Estoque":"Calendário");
       const d=parseDateKey(date),start=month?new Date(d.getFullYear(),d.getMonth(),1):getWeekMonday(d);
       const days=Array.from({length:month?new Date(d.getFullYear(),d.getMonth()+1,0).getDate():7},(_,i)=>localDateKey(new Date(start.getFullYear(),start.getMonth(),start.getDate()+i)));
       const move=n=>change(localDateKey(new Date(start.getFullYear(),start.getMonth()+(month?n:0),start.getDate()+(month?0:n*7))));
       const stock=items.filter(x=>[7,8,9].includes(x.status)).length;
-      function tile(x,i){return x?<button key={x.id} data-state={x.status} onClick={()=>show(x.id)}>{x.time||""} {x.title||x.theme||"Short "+x.id.slice(0,5)}<small>{stepsShort[x.status-1]}</small></button>:<span key={i}>{["Manhã","Tarde","Noite"][Math.floor(i/2)]} · {1+i%2}</span>}
+      function tile(x,i){return x?<button key={x.id} data-state={x.status} onClick={()=>show(x.id)}>{x.time||""} {x.title||x.theme||(cuts?"Corte ":"Short ")+x.id.slice(0,5)}<small>{stepsShort[x.status-1]}</small></button>:<span key={i}>{["Manhã","Tarde","Noite"][Math.floor(i/2)]} · {1+i%2}</span>}
       const slots=React.useMemo(()=>{const map=new Map();for(const item of items){if(!item.date)continue;if(!map.has(item.date))map.set(item.date,[]);map.get(item.date).push(item)}return map},[items]);
       const x=items.find(y=>y.id===pick);
-      return <section className="pz"><div className="pz-line"><h1>Shorts</h1><small>6 por dia · 42 por semana · {Math.floor(stock/6)} dias em estoque</small></div>
+      return <section className="pz"><div className="pz-line"><h1>{cuts?"Cortes":"Shorts"}</h1><small>{cuts?items.length+" cortes · "+stock+" editados ou aprovados":"6 por dia · 42 por semana · "+Math.floor(stock/6)+" dias em estoque"}</small></div>
         <div className="pz-line">{["Calendário","Estoque","Fila de gravação"].map(k=><button key={k} aria-pressed={mode===k} onClick={()=>choose(k)}>{k}</button>)}</div>
-        {x&&<article><button onClick={()=>show(null)}>Fechar</button><h3>{x.title||x.theme||"Short "+x.id.slice(0,5)}</h3>{x.cover&&<img src={x.cover}/>}
-        {Object.entries(x).filter(([k])=>!["cover","preview","log","bytes","id"].includes(k)).map(([k,v])=><p key={k}>{{theme:"Tema",title:"Título",script:"Roteiro",sources:"Fontes",voice:"Narração",edited:"Edição",description:"Descrição",tags:"Tags",date:"Data",time:"Horário",timecodes:"Trechos",owner:"Responsável",status:"Estado",slot:"Posição",duration:"Duração",issue:"Pendência",link:"Publicação"}[k]||k} · {k==="status"?stepsShort[v-1]:typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls preload="none" src={x.preview}/>}</article>}
+        {x&&<article><button onClick={()=>show(null)}>Fechar</button><h3>{x.title||x.theme||(cuts?"Corte ":"Short ")+x.id.slice(0,5)}</h3>{x.cover&&<img src={x.cover}/>}
+        {Object.entries(x).filter(([k])=>!["cover","preview","log","bytes","id"].includes(k)).map(([k,v])=><p key={k}>{{kind:"Fila",sourceId:"Origem",start:"Início (s)",end:"Fim (s)",theme:"Tema",title:"Título",script:"Roteiro",sources:"Fontes",voice:"Narração",edited:"Edição",description:"Descrição",tags:"Tags",date:"Data",time:"Horário",timecodes:"Trechos",owner:"Responsável",status:"Estado",slot:"Posição",duration:"Duração",issue:"Pendência",link:"Publicação"}[k]||k} · {k==="status"?stepsShort[v-1]:typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls preload="none" src={x.preview}/>}</article>}
         {mode==="Calendário"?<><div className="pz-line short-period"><button aria-label="Período anterior" onClick={()=>move(-1)}>←</button><b>{shortDate(days[0])} – {shortDate(days.at(-1))} · {start.getFullYear()}</b><button aria-label="Próximo período" onClick={()=>move(1)}>→</button><button onClick={()=>toggle(!month)}>{month?"Ver semana":"Ver mês"}</button><button onClick={()=>change(localDateKey())}>Hoje</button></div>
         <div className="pz-days">{days.map(day=>{const list=slots.get(day)||[],full=list.length===6;
         return <article key={day} data-day={full&&list.every(x=>x.status===11)?"green":full&&list.every(x=>x.status>=10)?"blue":""}><b>{parseDateKey(day).toLocaleDateString("pt-BR",{weekday:"short",day:"numeric"})}</b><small>{full&&list.every(x=>x.status===11)?"Publicado":full&&list.every(x=>x.status>=10)?"Programação completa":list.length+"/6"}</small>{Array.from({length:6},(_,i)=>tile(list.find(x=>x.slot===i+1),i))}</article>})}</div></>:<>
         {mode==="Estoque"&&<article className="pz-line">{stepsShort.map((s,i)=><b key={s}>{s} · {items.filter(x=>x.status===i+1).length}</b>)}</article>}
-        <div className="pz-line">{items.filter(x=>mode==="Estoque"||x.status===4).map(tile)}{!items.length&&<p>Sem Shorts cadastrados.</p>}</div></>}
+        <div className="pz-line">{items.filter(x=>mode==="Estoque"||x.status===4).map(tile)}{!items.length&&<p>{cuts?"Nenhum corte cadastrado.":"Nenhum Short cadastrado."}</p>}</div></>}
         <small>Prévias e capas · {(items.reduce((s,x)=>s+(x.bytes||0),0)/1048576).toFixed(1)} MB</small></section>
     }
 
@@ -3433,8 +3433,16 @@
       });
       const normalize = value => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
       const search = normalize(query.trim());
-      const displayedVideos = cards.filter(({video,deliveries,ready,today,kind})=>
-        (!inProduction || viewFilter==="all" || (viewFilter==="ready" ? ready : today)) &&
+      const filters=[
+        ["all","Todos",()=>true],
+        ["record","Gravar",c=>!productionFinished(c.video)&&(!c.video.cameraRecorded||!(c.video.audioRecorded||c.recordedByJota)||c.video.introRecorded===false||!!c.video.replacement)],
+        ["delivery","Entregas",c=>!productionFinished(c.video)&&c.deliveries.some(d=>!deliveryIsComplete(d))],
+        ["edit","Em edição",c=>editorial(c.video).editing],
+        ["ready","Prontos",c=>c.ready||productionFinished(c.video)]
+      ];
+      const matches=filters.find(f=>f[0]===viewFilter)?.[2]||filters[0][2];
+      const displayedVideos = cards.filter(({video,deliveries,ready,today,kind,recordedByJota})=>
+        (!inProduction || matches({video,deliveries,ready,today,kind,recordedByJota})) &&
         (!search || normalize([kind,...video.titles,...deliveries.map(row=>row.editor)].join(" ")).includes(search)));
       function finishProject(id,ids) {
         const at = Date.now();
@@ -3622,13 +3630,16 @@
                 else if (video.channel === "jota") setActiveTab("jota");
                 requestAnimationFrame(() => document.getElementById("project-" + video.id)?.scrollIntoView({block:"start"}));
               }} />}
-              <div className="list-tools list-tools-simple">
+              <div className="flow-tools">
                 <h2>{inProduction ? "Em produção" : "Postados"}</h2>
+                {inProduction&&<div className="flow-switch" role="group" aria-label="Filtrar produção">{filters.map(([id,title,test])=>
+                  <button key={id} aria-pressed={id===viewFilter} onClick={()=>setViewFilter(id)}>{title} <span>{cards.filter(test).length}</span></button>)}</div>}
+                <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar vídeo ou editor" aria-label="Buscar vídeo ou editor"/>
               </div>
             {displayedVideos.length === 0 ? (
               <div className="studio-empty text-center py-10">
                 <p className="text-zinc-500 text-sm mb-4 font-semibold">
-                  {inProduction ? "Nenhum vídeo em produção no momento." : "Nenhum vídeo marcado como postado."}
+                  {query||viewFilter!=="all"?<button onClick={()=>{setViewFilter("all");setQuery("")}}>Nenhum resultado · Limpar filtros</button>:inProduction ? "Nenhum vídeo em produção no momento." : "Nenhum vídeo marcado como postado."}
                 </p>
               </div>
             ) : (

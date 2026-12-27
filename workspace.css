@@ -205,3 +205,26 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
 .asset-editors>div{flex-wrap:wrap;overflow-wrap:anywhere}
 .clean .asset-editors a{background:#eef3ff;border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600;text-decoration:none;color:#264bbb}
 .clean .asset-editors a:hover,.clean .asset-doc .asset-version button:hover{background:#dbe6ff}
+
+/* Linha de produção */
+.flow-tools,.flow-switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.flow-tools{margin:30px 0 16px}
+.flow-tools h2{font-size:22px;letter-spacing:-.04em;font-weight:650;margin-right:auto}
+.flow-switch{gap:3px;background:#e9edf4;border-radius:14px;padding:4px}
+.clean .flow-switch button{font:inherit;font-size:12px;font-weight:550;padding:8px 11px;color:#45536c;border:0;background:transparent;border-radius:10px;white-space:nowrap;transition:background .15s}
+.flow-switch span{font-variant-numeric:tabular-nums;margin-left:3px;opacity:.78}
+.clean .flow-switch button[aria-pressed=true]{color:#124ccc;background:white;box-shadow:0 1px 4px #162f5b20}
+.clean .flow-tools input{font-size:13px;border:1px solid #dde3ef;background:white;padding:10px 14px;border-radius:13px;min-width:0}
+.flow-tools :focus-visible{outline:2px solid #3666ef;outline-offset:2px}
+.flow-team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.flow-team>div{background:white;border:1px solid #e0e6f0;border-radius:17px;padding:20px}
+.flow-team code{display:inline-block;font-size:12px;color:#154ab7;background:#edf4ff;padding:6px 9px;border-radius:8px;margin-top:12px}
+.clean .work-card,.clean .pz article,.clean .schedule-card{box-shadow:0 3px 12px #19366106;border-color:#dfe5ef;border-radius:18px}
+.clean .work-card[data-open=true]{border-color:#a8bff4;box-shadow:0 6px 22px #2048820b}
+.clean .work-card .open-item{border-radius:12px;background:#f3f6fc;border-color:transparent;color:#22438a}
+.clean .pz-days article{padding:12px;background:white}
+.clean .pz-days article button{border-radius:9px;text-align:left;overflow-wrap:anywhere}
+.clean .pz-days article button small{display:block;margin-top:4px}
+@media(hover:hover){.clean .flow-switch button:hover,.clean .work-card .open-item:hover{background:#fff;color:#124ccc;box-shadow:0 1px 5px #112f551c}}
+@media(max-width:980px){.flow-switch{order:3;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:thin}.flow-tools{gap:8px}.flow-tools h2{font-size:19px}.clean .flow-tools input{width:min(48%,220px);padding:9px;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.clean .work-card,.clean .open-item,.clean .pz-days article button{transition:box-shadow .18s,background .18s,border-color .18s}}
