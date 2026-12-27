@@ -258,3 +258,48 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
 .daily .daily-preview{max-height:40vh;max-width:100%;object-fit:contain;border-radius:12px}
 @media(max-width:900px){.daily .day-strip .day-col>button{gap:5px;padding:0 5px}.daily .day-col span{font-size:11px}}
 @media(max-width:600px){.daily .day-strip{grid-template-columns:repeat(5,minmax(164px,48%))}.daily .day-head h1{font-size:19px}}
+
+.clean .nav-sync .money-tab,.clean .nav-sync .jota-out{display:inline-flex;justify-content:center;align-items:center;gap:7px;border:0;border-radius:11px;height:36px;white-space:nowrap;text-decoration:none}
+.clean .nav-sync .money-tab{padding:0 14px;background:#e4f7ef;color:#076e50;font-size:13px;font-weight:600}
+.clean .nav-sync .money-tab:is(:hover,[aria-current=page]){background:#08765b;color:white}
+.clean .nav-sync .jota-out{width:34px;color:#40516c;font-size:21px}
+.clean .jota-out:hover{background:#edf2fc}
+.clean .finance-drawer .finance-title{font-size:19px;letter-spacing:-.03em;color:#09654f}
+.clean .finance-drawer .finance-month[open]{border-color:#acdaca;box-shadow:0 4px 18px #19564808}
+.desk-top,.take-status,.idea-options>div,.idea-options form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.clean .desk-top h1{margin:0 auto 0 0;letter-spacing:-.04em}
+.clean .desk-top input{border-radius:12px;min-width:0;max-width:100%;padding:10px 14px}
+.clean .desk-top button{background:#1853d5;color:white;border:0;border-radius:12px;padding:10px 15px}
+.clean .desk-switch{width:fit-content;max-width:100%;margin:18px 0}
+.clean .record-desk article{padding:16px;border-radius:17px!important;background:white}
+.clean .record-desk .pz-main h3{margin:6px 0;font-size:16px;letter-spacing:-.025em}
+.desk-badge{display:inline-block;padding:4px 8px;border-radius:8px;background:#eef2fa;color:#415277;font-weight:600;margin-right:5px}
+.desk-badge[data-group="Gravado"]{background:#e4f7ef;color:#076e50}
+.desk-badge:is([data-group="Regravar"],[data-group="Prioridade alta"],[data-group="Complementar"]){background:#fff1df;color:#904711}
+.clean .record-desk .desk-missing{color:#9b500b;font-weight:550}
+.clean .record-desk .take-status button{border-radius:10px;border:1px solid #dce4f1;padding:8px 11px;background:#fff;color:#415374}
+.clean .record-desk .take-status button[aria-pressed=true]{background:#eaf8f2;color:#066445;border-color:transparent}
+.clean .record-desk .idea-options{margin:0;padding:0;border:0}
+.clean .record-desk .idea-options summary{font-size:13px;font-weight:550;padding:9px 14px;color:#254dac;background:#f0f4ff;border-radius:10px;width:fit-content;cursor:pointer}
+.idea-options[open]{flex-basis:100%}
+.idea-options>div{padding-top:10px}
+.clean .record-desk .idea-options>div>button:last-child{color:#ab3434}
+@media(max-width:1100px){
+.clean .studio-header .nav-line{flex-wrap:wrap;gap:2px;padding-block:5px}
+.clean .studio-header .tabs-clean{padding:0;width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}
+.clean .studio-header .tabs-clean>button,.clean .studio-header .extras>button{height:34px;width:auto;white-space:nowrap}
+.clean .studio-header .nav-sync{position:static;width:100%;display:flex;justify-content:flex-end;gap:9px}
+.clean .studio-header .money-tab{margin-right:auto}
+.clean .studio-header .tabs-clean .extras{position:relative}
+}
+@media(max-width:700px){
+.clean .studio-header .tabs-clean{display:grid;grid-template-columns:repeat(4,auto);gap:0 7px}
+.clean .studio-header .tabs-clean .extras{justify-self:end;grid-column:4}
+.clean .desk-top h1{width:100%;font-size:22px}
+.clean .desk-top input{flex:1;width:145px}
+.clean .record-desk article>.pz-line{display:grid;grid-template-columns:82px minmax(0,1fr);gap:12px}
+.clean .record-desk article>.pz-line>.pz-main{grid-column:2;min-width:0}
+.clean .record-desk .take-status,.clean .record-desk .idea-options{grid-column:1/-1}
+.clean .record-desk .take-status button{flex:1;padding:8px 5px}
+.clean .record-desk .idea-options form{min-width:0;max-width:100%}
+}

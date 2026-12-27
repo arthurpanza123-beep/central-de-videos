@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=9"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=10"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1684,7 +1684,7 @@
               const isCurrent = !isClosed && month === currentKey;
               const isProjection = !isClosed && month > currentKey;
               const hasData = !!values;
-              return <details className="finance-month" key={month}>
+              return <details className="finance-month" open={isCurrent} key={month}>
                 <summary>
                   <span className="finance-month-name">{monthName.format(new Date(month + "-01T12:00:00Z"))}</span>
                   {isClosed && <span className="panel-count">Histórico</span>}
@@ -1902,17 +1902,11 @@
         document.addEventListener("keydown",escape);
         return ()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape)}
       },[open]);
-      const links=[["record","Minhas gravações"],["bank","Banco de pautas"],["finance","Financeiro"],["api","Integrações e APIs"]];
+      const links=[["record","Minhas gravações"],["bank","Banco de pautas"]];
       return <div className="extras" ref={ref} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))set(false)}}>
         <button aria-expanded={open} aria-current={links.some(([k])=>active===k)?"page":undefined} onClick={()=>set(x=>!x)}>Mais <StudioIcon name="arrow" size={13}/></button>
-        {open&&<div className="quick">{links.map(([k,s])=><button key={k} onClick={()=>{set(false);change(k)}}>{s}</button>)}<a href={JOTA_DRIVE_URL} target="_blank" rel="noopener noreferrer">Drive do Jota ↗</a></div>}
+        {open&&<div className="quick">{links.map(([k,s])=><button key={k} onClick={()=>{set(false);change(k)}}>{s}</button>)}</div>}
       </div>
-    }
-    function Integrations({status}){
-      return <section className="pz integrations"><h1>Integrações e APIs</h1>
-        <article><h3>Projetos e produção</h3><p>{status==="synced"?"Nuvem sincronizada":"Confira o indicador de sincronização"} · Agenda, entregas, gravações e tiers.</p>
-        <a href={editorPortalUrl()} target="_blank" rel="noopener noreferrer">Abrir área dos editores ↗</a></article>
-        <div className="flow-team">{[["Shorts","Roteiros, gravação e programação","shorts"],["Cortes","Fonte, trechos e prévias","cuts"],["Editar","Gravações, arquivos e etapas","edit"]].map(([title,description,action])=><div key={title}><h3>{title}</h3><p>{description}</p><code>POST /v1/{action}</code></div>)}</div><article><h3>Codex e MCP</h3><p>A API privada e o MCP funcionam no computador de produção. Esta página não verifica a sessão local.</p><p>Para acessar prévias, PDFs protegidos e o estoque completo de Shorts, use Abrir Studio.cmd no Windows.</p></article></section>
     }
     function WeeklyPlan({videos,onOpenProject}){
       const [week,setWeek]=useState(()=>calendarWeekKey(localDateKey()));
@@ -2619,20 +2613,23 @@
       const rows=videos.filter(v=>!v.posted&&v.channel!=="jota"&&(bank?!!v.agendaArchived:!v.agendaArchived&&!placeholder(v))).sort((a,b)=>(a.scheduledDate||"").localeCompare(b.scheduledDate||""));
       const group=v=>bank?v.trashed?"Lixeira":v.shelf||"Congelados":v.presenter==="João/Jota"?"João":phase(v);
       const matches=(v,g)=>g==="Todos"?!v.trashed:group(v)===g||g==="João"&&videos.some(j=>j.jotaProjectId===v.id);
-      const shown=rows.filter(v=>matches(v,tab)&&agendaTitle(v).toLowerCase().includes(query.toLowerCase()));
-      return <section className="pz record-desk"><div className="pz-line"><h1>{bank?"Banco de pautas":"Minhas gravações"}</h1><input type="search" placeholder="Buscar título" value={query} onChange={e=>search(e.target.value)}/>{bank&&<button onClick={create}>+ Nova pauta</button>}</div>
-        <div className="pz-line pz-tabs">{["Todos",...groups].map(g=><button key={g} aria-pressed={tab===g} onClick={()=>select(g)}>{g} · {rows.filter(v=>matches(v,g)).length}</button>)}</div>
-        {!shown.length&&<p>Nenhum projeto nesta seleção.</p>}
+      const normalize=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+      const rank=v=>bank?groups.indexOf(group(v)):Number(["João","Gravado"].includes(group(v)));
+      const shown=rows.filter(v=>matches(v,tab)&&normalize(agendaTitle(v)).includes(normalize(query))).sort((a,b)=>rank(a)-rank(b));
+      return <section className="pz record-desk"><div className="desk-top"><h1>{bank?"Banco de pautas":"Minhas gravações"}</h1><input type="search" aria-label="Buscar título" placeholder="Buscar título" value={query} onChange={e=>search(e.target.value)}/>{bank&&<button onClick={create}>+ Nova pauta</button>}</div>
+        <div className="flow-switch desk-switch" role="group" aria-label="Filtrar projetos">{["Todos",...groups].filter(g=>g==="Todos"||g===tab||rows.some(v=>matches(v,g))).map(g=><button key={g} aria-pressed={tab===g} onClick={()=>select(g)}>{g} <span>{rows.filter(v=>matches(v,g)).length}</span></button>)}</div>
+        {!shown.length&&<p>Nenhum projeto nesta seleção. <button onClick={()=>{search("");select("Todos")}}>Limpar filtros</button></p>}
         {shown.map(v=>{
           const cover=projectCover(v),j=videos.find(x=>x.jotaProjectId===v.id),joao=v.presenter==="João/Jota"||tab==="João";
           return <article key={v.id}><div className="pz-line">
             {cover?<img decoding="async" loading="lazy" src={cover} alt=""/>:<strong className="pz-cover">{v.channel==="quase"?"QR":planning.kindFor(v)==="falso9"?"F9":"PZ"}</strong>}
-            <div className="pz-main"><small>{v.scheduledDate?shortDate(v.scheduledDate)+" · ":""}{group(v)}{group(v)!=="João"&&!bank?(joao?" · João":" · Arthur"):""}</small><h3>{agendaTitle(v)}</h3>
+            <div className="pz-main"><small><span className="desk-badge" data-group={group(v)}>{group(v)}</span> {bank?(v.channel==="quase"?"Quase":planning.kindFor(v)==="falso9"?"Falso 9":"Panza"):(v.scheduledDate?shortDate(v.scheduledDate):"Sem data")+(group(v)==="João"?"":" · Arthur")}</small><h3>{agendaTitle(v)}</h3>
+            {!bank&&!joao&&group(v)!=="Gravado"&&!v.replacement&&<small className="desk-missing">{group(v)==="Regravar"?"Regravar":"Gravar"} {stages.filter(([k])=>k==="introRecorded"?v[k]===false:!v[k]).map(([,label])=>label).join(" · ")}</small>}
             {j&&<small>João · {j.jotaDeliveredAt?"Material entregue":"Conferir entrega"}{v.retakeBy?" · Preservar intro e partes do João":""}</small>}</div>
-            {bank?<>{v.trashed?<><button onClick={()=>save(v.id,{trashed:false})}>Recuperar</button><button onClick={()=>purge(v)}>Excluir definitivamente</button></>:<>
+            {bank?<details className="idea-options"><summary>Organizar</summary><div>{v.trashed?<><button onClick={()=>save(v.id,{trashed:false})}>Recuperar</button><button onClick={()=>purge(v)}>Excluir definitivamente</button></>:<>
               <select aria-label="Categoria" value={group(v)} onChange={e=>save(v.id,{shelf:e.target.value})}>{groups.slice(0,-1).map(g=><option key={g}>{g}</option>)}</select>
-              <form onSubmit={e=>{e.preventDefault();restore(v,e.target.elements.day.value)}}><input name="day" aria-label="Nova data" required type="date" min={localDateKey()}/><button>Reagendar</button></form><button onClick={()=>save(v.id,{trashed:true})}>Lixeira</button></>}</>:
-            tab==="João"&&j?null:stages.map(([key,label])=><button key={key} title={v[key]==null?"Sem confirmação individual":v[key]?"Gravado":"Pendente"} disabled={(key==="introRecorded"&&v.preserveIntro)||joao||(key==="audioRecorded"&&!!v.offSupplement)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>
+              <form onSubmit={e=>{e.preventDefault();restore(v,e.target.elements.day.value)}}><input name="day" aria-label="Nova data" required type="date" min={localDateKey()}/><button>Reagendar</button></form><button onClick={()=>save(v.id,{trashed:true})}>Lixeira</button></>}</div></details>:
+            tab==="João"&&j?null:<div className="take-status">{stages.map(([key,label])=><button key={key} title={v[key]==null?"Sem confirmação individual":v[key]?"Gravado":"Pendente"} disabled={(key==="introRecorded"&&v.preserveIntro)||joao||(key==="audioRecorded"&&!!v.offSupplement)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{v[key]?"✓ ":v[key]==null?"? ":"○ "}{label}{key==="introRecorded"&&v.preserveIntro?" preservada":""}</button>)}</div>}</div>
             {v.replacement&&<p>{v.replacement} <button onClick={()=>save(v.id,{...(v.offSupplement?{audioRecorded:true,offSupplement:false}:{}),replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button></p>}
             <Fold title="Roteiros e detalhes">
               {tab==="João"&&j?<Docs v={{...j,scriptPdf:j.jotaOffPdf,scriptCameraPdf:j.jotaCameraPdf}} upload={()=>null}/>:<Docs v={v} upload={upload}/>}
@@ -3569,6 +3566,7 @@
                 <Menu active={activeTab} change={navigate}/>
               </nav>
               <div className="nav-sync">
+                <button className="money-tab" aria-current={activeTab==="finance"?"page":undefined} onClick={()=>navigate("finance")}><StudioIcon name="wallet" size={16}/>Financeiro</button>
                 <button type="button" className="nav-bell" aria-label={`Notificações${unreadCount ? `: ${unreadCount} não lidas` : ""}`} aria-expanded={notificationsOpen}
                   onClick={() => setNotificationsOpen(open => !open)}>
                   <StudioIcon name="bell" size={18}/>
@@ -3584,7 +3582,7 @@
                 >
                   <i className="signal"/>{DEMO_MODE?"Teste":cloudStatus==="synced"?<span className="sr-only">Nuvem sincronizada</span>:cloudStatus==="saving"?"Salvando":cloudStatus==="syncing"?"Sincronizando":"Falha · Tentar de novo"}
                 </button>
-
+                <a className="jota-out" href={JOTA_DRIVE_URL} target="_blank" rel="noopener noreferrer" aria-label="Drive do Jota" title="Drive do Jota">↗</a>
               </div>
             </div>
           </header>
@@ -3648,7 +3646,7 @@
           {/* ÁREA DOS VÍDEOS EM TELONA CHEIA */}
           <main className="studio-main flex-1 w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-            {activeTab==="finance"?<FinancialPlanner/>:activeTab==="api"?<Integrations status={cloudStatus}/>:activeTab==="shorts"?<Shorts items={shorts} cuts={cuts} covers={covers}/>:activeTab==="edit"?<Editing items={visibleVideos}/>:["bank","record"].includes(activeTab)?<Desk key={activeTab} bank={activeTab==="bank"} videos={videos} save={saveProductionSettings} upload={pdfImportControl} restore={restoreItem} create={createIdea} purge={purge}/>:activeTab === "editor" ? <ProjectDeliveryBoard entries={editorEntries} actions={deliveryActions} /> : <>
+            {activeTab==="finance"?<FinancialPlanner/>:activeTab==="shorts"?<Shorts items={shorts} cuts={cuts} covers={covers}/>:activeTab==="edit"?<Editing items={visibleVideos}/>:["bank","record"].includes(activeTab)?<Desk key={activeTab} bank={activeTab==="bank"} videos={videos} save={saveProductionSettings} upload={pdfImportControl} restore={restoreItem} create={createIdea} purge={purge}/>:activeTab === "editor" ? <ProjectDeliveryBoard entries={editorEntries} actions={deliveryActions} /> : <>
             {isQuase && <div className="jota-hero"><div><h1>Quase Relevantes</h1></div><nav className="studio-nav jota-subnav" aria-label="Quase Relevantes">
               {[["producao", "Produção"], ["postados", "Postados"]].map(([view,label]) => <button key={view} type="button" className="jota-tab"
                 aria-current={quaseTab === view ? "page" : undefined} onClick={() => setQuaseTab(view)}>{label}</button>)}
