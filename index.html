@@ -1527,7 +1527,7 @@
     }
 
     function editorPortalUrl() {
-      return EDITOR_SITE;
+      return EDITOR_SITE + "?v=7430a4a";
     }
 
     async function uploadFileToDrive(file, token) {
@@ -2354,9 +2354,11 @@
       const [url, setUrl] = useState("");
       const [error, setError] = useState("");
       const editorUrl = editorPortalUrl();
+      const [showAll, setShowAll] = useState(false);
+      const released = new Set(["v-plan-2026-12-18-historia-capita", "v-plan-2026-12-18-historia-wilson"]);
       const grouped = new Map();
       for (const {video, item, log} of entries) {
-        if (video.posted) continue;
+        if (video.posted || (!showAll && !released.has(video.id))) continue;
         if (!grouped.has(video.id)) grouped.set(video.id, {video, items: []});
         grouped.get(video.id).items.push({item, log});
       }
@@ -2392,6 +2394,7 @@
         <div className="simple-delivery-head">
           <h1>Entregas</h1>
           <div className="simple-delivery-links">
+            <button type="button" onClick={()=>setShowAll(value=>!value)}>{showAll ? "Ver fila dos editores" : "Ver todos os projetos"}</button>
             <a href={editorUrl} target="_blank" rel="noopener noreferrer">Abrir área do editor ↗</a>
           </div>
         </div>
