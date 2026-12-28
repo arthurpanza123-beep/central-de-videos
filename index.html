@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=10"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=11"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1847,7 +1847,10 @@
       if(t?.owner==="Panza")return ["Sua vez · "+t.title,"turn"];
       if(e.editorWait)return ["Aguardando editor",""];
       if(e.state==="Em execução"&&e.updated&&!e.ended)return [t?.owner+" · "+t?.title,"live"];
-      if(!v.audioRecorded||!v.cameraRecorded||v.introRecorded===false)return ["Gravar "+(!v.audioRecorded?"OFF":!v.cameraRecorded?"câmera":"intro"),"wait"];
+      if(!v.audioRecorded||!v.cameraRecorded||v.introRecorded===false){
+        const pending=[!v.audioRecorded&&"áudio",!v.cameraRecorded&&"câmera",v.introRecorded===false&&"intro"].filter(Boolean);
+        return ["Gravar "+pending.join(", ").replace(/, ([^,]+)$/," e $1"),"wait"];
+      }
       if(deliveryRows(v).some(r=>!deliveryIsComplete(r)))return ["Aguardando entregas",""];
       if(t)return ["Próxima etapa · "+t.title,""];
       return [!e.exported?"Aguardando exportação":"Conferir capas",""];
@@ -1908,33 +1911,49 @@
         {open&&<div className="quick">{links.map(([k,s])=><button key={k} onClick={()=>{set(false);change(k)}}>{s}</button>)}</div>}
       </div>
     }
+    function CoverArt({channel}){
+      return <span className="cover-art" data-brand={channel} aria-hidden="true">
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor">
+          <g transform="rotate(-28 160 90)">
+            <path d="M160 -120V300M-38 18H26V162H-38M358 18H294V162H358"/>
+            <circle cx="160" cy="90" r="61"/><circle cx="160" cy="90" r="66"/>
+            <path d="M26 55Q60 90 26 125M294 55Q260 90 294 125"/>
+          </g>
+        </svg>
+        <b>{channel==="PANZA"?"PZ":channel}</b>
+      </span>
+    }
     function WeeklyPlan({videos,onOpenProject}){
+      const [compact,setCompact]=useState(()=>localStorage.getItem("pz.schedule.compact")==="1");
+      const weekStrip=useRef(null);
+      function fold(){setCompact(!compact);localStorage.setItem("pz.schedule.compact",compact?"0":"1")}
       const [week,setWeek]=useState(()=>calendarWeekKey(localDateKey()));
+      useEffect(()=>{if(weekStrip.current)weekStrip.current.scrollLeft=0},[week]);
       const first=parseDateKey(week),last=parseDateKey(week);
       last.setDate(last.getDate()+6);
       const fmt=(d,opts)=>d.toLocaleDateString("pt-BR",opts);
       const month=d=>fmt(d,{month:"short"});
       const range=first.getDate()+(first.getMonth()!==last.getMonth()?" "+month(first):"")+" – "+last.getDate()+" "+month(last)+(last.getFullYear()!==new Date().getFullYear()?" "+last.getFullYear():"");
-      function move(n){const d=parseDateKey(week);d.setDate(d.getDate()+n*7);setWeek(localDateKey(d))}
+      function move(n){if(compact)fold();const d=parseDateKey(week);d.setDate(d.getDate()+n*7);setWeek(localDateKey(d))}
       const sorted=videos.filter(v=>v.scheduledDate&&calendarWeekKey(v.scheduledDate)===week&&!v.agendaArchived&&!placeholder(v)).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
       return <section className="schedule">
-        <div className="sched-head"><h1>Agenda da semana</h1><div className="period">
-          {week!==calendarWeekKey(localDateKey())&&<button className="now" onClick={()=>setWeek(calendarWeekKey(localDateKey()))}>Hoje</button>}
+        <div className="sched-head"><h1><button className="week-toggle" onClick={fold} aria-expanded={!compact}>Agenda da semana <StudioIcon name="arrow" size={17}/></button></h1><div className="period">
+          {week!==calendarWeekKey(localDateKey())&&<button className="now" onClick={()=>{if(compact)fold();setWeek(calendarWeekKey(localDateKey()))}}>Hoje</button>}
           <button aria-label="Semana anterior" onClick={()=>move(-1)}>‹</button>
-          <label>{range}<input aria-label="Escolher data" type="date" value={week} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{e.currentTarget.focus()}}} onChange={e=>{if(parseDateKey(e.target.value))setWeek(calendarWeekKey(e.target.value))}}/></label>
+          <label>{range}<input aria-label="Escolher data" type="date" value={week} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{e.currentTarget.focus()}}} onChange={e=>{if(parseDateKey(e.target.value)){if(compact)fold();setWeek(calendarWeekKey(e.target.value))}}}/></label>
           <button aria-label="Próxima semana" onClick={()=>move(1)}>›</button></div></div>
-        {!sorted.length?<p className="empty-week">Sem publicações nesta semana.</p>:<div className="timeline" data-size={Math.min(sorted.length,4)}>
+        {compact?null:!sorted.length?<p className="empty-week">Sem publicações nesta semana.</p>:<div ref={weekStrip} className="timeline" data-size={Math.min(sorted.length,4)}>
           {sorted.map(v=>{
             const thumb=projectCover(v),channel=projectChannel(v),title=agendaTitle(v),date=parseDateKey(v.scheduledDate);
-            const [action,tone]=nextStep(v);
-            return <button className="episode" data-active={!v.posted} key={v.id} onClick={()=>onOpenProject(v)}>
-              <div className="dateline"><b>{fmt(date,{weekday:"short"}).replace(".","")} <span>{shortDate(v.scheduledDate)}</span></b>
+            const [action,tone]=editorial(v).ready?["Pronto para postar","ok"]:nextStep(v);
+            return <button className="episode" data-brand={channel} data-today={v.scheduledDate===localDateKey()} data-active={!v.posted} key={v.id} onClick={()=>onOpenProject(v)}>
+              <div className="dateline"><b>{v.scheduledDate===localDateKey()?"Hoje":fmt(date,{weekday:"short"}).replace(".","")} <span>{shortDate(v.scheduledDate)}</span></b>
               <span>{v.posted?v.scheduledTime:v.scheduledTime||planning.postingTime}</span></div>
-              <div className="still">{thumb?<img decoding="async" src={thumb} alt=""/>:<span>{channel}</span>}</div>
-              {v.posted?<strong className="posted-line">✓ Postado</strong>:<Meter v={v}/>}
+              <div className="still">{thumb?<img decoding="async" src={thumb} alt=""/> :<CoverArt channel={channel}/>}</div>
+              {v.posted?<div className="complete-line" aria-label="Produção concluída"><i/>100%</div>:<Meter v={v}/>}
               <div className="metadata"><b>{channel}</b>{v.series&&<span>{v.series}</span>}</div>
               <h2>{title}</h2>
-              <div className="crew"><span>{teamNames(v)}</span>{tone==="turn"&&<em>Sua vez</em>}<span aria-hidden="true">↗</span></div>
+              <div className="crew"><span className="cue" data-tone={tone}>{action}</span><span aria-hidden="true">↗</span></div>
             </button>
           })}
         </div>}
@@ -3557,7 +3576,7 @@
       };
 
       return (
-        <div className="studio-shell clean min-h-screen flex flex-col">
+        <div className="studio-shell clean min-h-screen flex flex-col" data-view={activeTab}>
           <header className="studio-header sticky top-0 z-30 border-b">
             <div className="nav-line">
               <nav aria-label="Projetos" className="tabs-clean">
@@ -3666,7 +3685,7 @@
                 <h2>{inProduction ? "Em produção" : "Postados"}</h2>
                 {inProduction&&<div className="flow-switch" role="group" aria-label="Filtrar produção">{filters.map(([id,title,test])=>
                   <button key={id} aria-pressed={id===viewFilter} onClick={()=>setViewFilter(id)}>{title} <span>{cards.filter(test).length}</span></button>)}</div>}
-                <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar vídeo ou editor" aria-label="Buscar vídeo ou editor"/>
+                <label className="find-video"><StudioIcon name="search" size={16}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar projeto" aria-label="Buscar vídeo ou editor"/></label>
               </div>
             {displayedVideos.length === 0 ? (
               <div className="studio-empty text-center py-10">
@@ -3691,10 +3710,10 @@
                   return (
                     <section key={video.id} id={"project-" + video.id} aria-label={title}
                       className={"production-card work-card"+(video.posted ? " posted-card" : "")}
-                      data-ready={ready && !video.posted} data-open={open} data-channel={kind} data-quase={isQuase}>
+                      data-brand={projectChannel(video)} data-ready={ready && !video.posted} data-open={open} data-channel={kind} data-quase={isQuase}>
                       <div className="production-line">
                         <button className="still" type="button" aria-label={(open?"Recolher ":"Abrir ")+title} onClick={()=>toggleDetails(video.id)}>
-                          {cover?<img src={cover} decoding="async" loading="lazy" alt=""/>:<span>{projectChannel(video)}</span>}
+                          {cover?<img src={cover} decoding="async" loading="lazy" alt=""/>:<CoverArt channel={projectChannel(video)}/>}
                         </button>
                         {!video.posted&&!isQuase&&<Meter v={video}/>}
                         <div className="line-info">
@@ -3707,7 +3726,8 @@
                           {!video.posted&&<div className="line-facts">
                             <span data-ok={audio}><StudioIcon name="audio" size={14}/> {audio?"Áudio gravado":video.offSupplement?"OFF parcial":"Áudio pendente"}</span>
                             <span data-ok={camera}><StudioIcon name="camera" size={14}/> {camera?"Câmera gravada":"Câmera pendente"}</span>
-                            {!!deliveries.length&&!isQuase&&<span data-ok={done===deliveries.length}>{done}/{deliveries.length} entregas</span>}
+                            {!!deliveries.length&&!isQuase&&<span data-ok={done===deliveries.length}><StudioIcon name="inbox" size={14}/>{done}/{deliveries.length} entregas</span>}
+                            {!isQuase&&<span data-ok={thumbCount>=3}><StudioIcon name="image" size={14}/>{thumbCount}/3 capas</span>}
                           </div>}
                         </div>
                         <div className="line-actions">
