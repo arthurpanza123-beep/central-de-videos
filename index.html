@@ -2345,7 +2345,7 @@
       const editorUrl = editorPortalUrl();
       const [showAll, setShowAll] = useState(false);
       const [term,search]=useState("");
-      const released = new Set(["v-plan-2026-12-18-historia-capita", "v-plan-2026-12-18-historia-wilson"]);
+      const released = new Set(["v-plan-2026-12-18-historia-capita", "v-plan-2026-12-18-historia-wilson", "v-022b6ac9-5107-4780-a3e5-641ca8c5b22c"]);
       const grouped = new Map();
       for (const {video, item, log} of entries) {
         if (video.posted || (!showAll && !released.has(video.id))) continue;
