@@ -249,10 +249,11 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
 .daily details summary{cursor:pointer;color:#52617a;font-size:13px}
 @media(max-width:600px){.day-strip{grid-template-columns:repeat(5,minmax(154px,47%));gap:8px}.day-col{padding:8px}.daily .day-strip .day-col>button,.day-empty{padding:0 7px;gap:7px;font-size:12px}}
 
-.daily .day-col h3{margin:5px 4px 1px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:650;color:#58667d}
-.daily .day-col h3:nth-of-type(2){padding-top:10px;border-top:1px solid #e6ebf3}
-.daily .day-strip .day-col>button,.daily .day-empty{height:51px;gap:8px;padding:0 9px}
-.daily .day-strip .day-col>button img{width:32px;height:45px;object-fit:contain;background:#142038;border-radius:6px;flex:none}
+.daily .day-col{gap:5px;--row-height:clamp(36px,4.7vh,46px)}
+.daily .day-col h3{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 2px;font-size:12px;line-height:18px;font-weight:650;color:#36445c}
+.daily .day-col h3:not(:first-of-type){padding-top:9px;border-top:1px solid #e6ebf3}
+.daily .day-strip .day-col>button,.daily .day-empty{height:var(--row-height);gap:8px;padding:0 9px}
+.daily .day-strip .day-col>button img{width:26px;height:calc(var(--row-height) - 4px);object-fit:contain;background:#142038;border-radius:5px;flex:none}
 .daily .day-col span{font-size:12px}
 .daily .day-col button span{margin-left:auto}
 .daily .daily-preview{max-height:40vh;max-width:100%;object-fit:contain;border-radius:12px}
@@ -473,8 +474,8 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
 .clean .work-detail .project-pane{min-width:0}
 .clean .studio-main .work-card .line-facts{row-gap:8px}
 .clean .day-col[data-today=true]{border-color:#adc4ff!important}
-.clean .daily .day-col h3{display:flex;justify-content:space-between;align-items:center}
-.daily .day-col h3 span{font-variant-numeric:tabular-nums;font-size:11px;color:#64738b;letter-spacing:0}
+.daily .day-col h3 span{font-variant-numeric:tabular-nums;font-size:11px;color:#53617a;letter-spacing:0;background:#f0f3f8;border-radius:6px;padding:0 6px}
+.daily .day-col h3 span[data-full=true]{background:#e7f7ef;color:#10674a}
 .daily .day-col .day-empty{background:#f7f9fc;color:#7a8797}
 .daily .day-strip button[data-status="11"]{box-shadow:inset 3px 0 #0ca578}
 .daily .day-strip button[data-status="10"]{box-shadow:inset 3px 0 #4778eb}

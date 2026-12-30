@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=15"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=16"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -2821,9 +2821,14 @@
       useEffect(()=>{const node=ref.current;node.showModal();return()=>node.close()},[]);
       return <dialog ref={ref} className="day-detail" aria-label="Detalhes do vídeo" onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>{children}</dialog>
     }
+    const dailyGroups=[
+      {title:"Shorts com rosto",label:"Short com rosto",start:1,hours:["10:00","12:00","14:00","16:00","18:00","20:00"]},
+      {title:"Shorts sem rosto",label:"Short sem rosto",start:7,hours:["09:00","17:00"]},
+      {title:"Cortes",label:"Corte",start:1,hours:["11:00","15:00","19:00","21:00"]}
+    ];
     function Shorts({items:shorts,cuts=[],covers={}}){
       const items=React.useMemo(()=>[...shorts,...cuts],[shorts,cuts]);
-      const cutHours=["11:00","15:00","19:00"],hours=["10:00","12:00","14:00","16:00","18:00","20:00"];
+      const groupFor=item=>cuts.includes(item)?dailyGroups[2]:item.slot>=7?dailyGroups[1]:dailyGroups[0];
       const requested=new URLSearchParams(location.search).get("date");
       const dayInBrazil=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
       const [today,setToday]=useState(dayInBrazil),[pick,show]=useState(null);
@@ -2834,29 +2839,44 @@
       const strip=React.useRef(null);
       function move(n){show(null);change(n?shift(first,n):null);strip.current.scrollLeft=0}
       function cover(item){return item?.date && item.date>=today && (item.cover || (covers[item.id]?.date===item.date && covers[item.id].image))}
-      function tile(item,i,hours){
+      function tile(item,i,{hours,label}){
         if(!item)return <div className="day-empty" key={i}><time>{hours[i]}</time><span>—</span></div>;
-        return <button type="button" key={item.id} data-status={item.status} onClick={()=>show(pick===item.id?null:item.id)} aria-expanded={pick===item.id}>
+        return <button type="button" key={item.id} data-status={item.status} aria-label={label+" · "+(item.time||hours[i])+" · "+(stepsShort[item.status-1]||"Reservado")} onClick={()=>show(pick===item.id?null:item.id)} aria-expanded={pick===item.id}>
           {cover(item)&&<img loading="lazy" alt="" src={cover(item)}/>}<time>{item.time||hours[i]}</time><span>{stepsShort[item.status-1]||"Reservado"}</span></button>
       }
-      const slots=React.useMemo(()=>{const map=new Map();for(const item of items){if(!item.date)continue;if(!map.has(item.date))map.set(item.date,[]);map.get(item.date).push(item)}return map},[items]);
+      const slots=React.useMemo(()=>{
+        const map=new Map();
+        for(const item of items){
+          if(!item.date)continue;
+          if(!map.has(item.date))map.set(item.date,new Map());
+          const day=map.get(item.date),group=groupFor(item);
+          if(!day.has(group))day.set(group,[]);
+          // A API reserva uma vaga de corte por par de posições.
+          const slot=group===dailyGroups[2]?Math.ceil(item.slot/2):item.slot;
+          day.get(group)[slot-group.start]=item;
+        }
+        return map;
+      },[items,cuts]);
       const x=items.find(y=>y.id===pick);
       return <section className="pz daily">
         <div className="day-head"><h1>Shorts e cortes</h1>
           <div><button aria-label="Dia anterior" onClick={()=>move(-1)}>‹</button><button onClick={()=>move(0)}>Hoje</button><button aria-label="Próximo dia" onClick={()=>move(1)}>›</button></div>
         </div>
         <div className="day-strip" ref={strip}>{days.map(day=>{
-          const list=slots.get(day)||[];
           return <div className="day-col" key={day} data-today={day===today}>
             <div><strong>{day===today?"Hoje":day===shift(today,1)?"Amanhã":parseDateKey(day).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")}</strong><small>{shortDate(day)}</small></div>
-            <h3>Shorts <span>{list.filter(y=>shorts.includes(y)).length}/6</span></h3>
-            {hours.map((_,i)=>tile(list.find(y=>shorts.includes(y)&&y.slot===i+1),i,hours))}
-            <h3>Cortes <span>{list.filter(y=>cuts.includes(y)).length}/3</span></h3>
-            {cutHours.map((_,i)=>tile(list.find(y=>cuts.includes(y)&&Math.ceil(y.slot/2)===i+1),i,cutHours))}
+            {dailyGroups.map(group=>{
+              const rows=slots.get(day)?.get(group)||[];
+              const count=rows.filter(Boolean).length;
+              return <React.Fragment key={group.title}>
+                <h3>{group.title}<span data-full={count===group.hours.length}>{count}/{group.hours.length}</span></h3>
+                {group.hours.map((_,i)=>tile(rows[i],i,group))}
+              </React.Fragment>
+            })}
           </div>
         })}</div>
         {items.some(y=>!y.date)&&<details><summary>Sem data</summary>{items.filter(y=>!y.date).map(y=><button key={y.id} onClick={()=>show(y.id)}>{y.title||y.theme||stepsShort[y.status-1]}</button>)}</details>}
-        {x&&<DayDetail close={()=>show(null)}><article><div className="day-head"><span className="cue" data-tone="live">{cuts.includes(x)?"Corte":"Short"} · {stepsShort[x.status-1]}</span><button onClick={()=>show(null)} aria-label="Fechar">×</button></div><h3>{x.title||x.theme||(cuts.includes(x)?"Corte · ":"Short · ")+(x.time||"Sem horário")}</h3>{cover(x)&&<img className="daily-preview" alt="Capa" src={cover(x)}/>}
+        {x&&<DayDetail close={()=>show(null)}><article><div className="day-head"><span className="cue" data-tone="live">{x.date||cuts.includes(x)?groupFor(x).label:"Short"} · {stepsShort[x.status-1]}</span><button onClick={()=>show(null)} aria-label="Fechar">×</button></div><h3>{x.title||x.theme||(cuts.includes(x)?"Corte · ":"Short · ")+(x.time||"Sem horário")}</h3>{cover(x)&&<img className="daily-preview" alt="Capa" src={cover(x)}/>}
         {Object.entries(x).filter(([k])=>!["cover","preview","log","bytes","id","kind","status","slot","title"].includes(k)).map(([k,v])=><p key={k}>{{kind:"Fila",sourceId:"Origem",start:"Início (s)",end:"Fim (s)",theme:"Tema",title:"Título",script:"Roteiro",sources:"Fontes",voice:"Narração",edited:"Edição",description:"Descrição",tags:"Tags",date:"Data",time:"Horário",timecodes:"Trechos",owner:"Responsável",status:"Estado",slot:"Posição",duration:"Duração",review:"Conferência",issue:"Pendência",link:"Publicação"}[k]||k} · {k==="date"?shortDate(v):typeof v==="boolean"?v?"Sim":"Não":typeof v==="object"?JSON.stringify(v):v}</p>)}{x.preview&&<video controls preload="none" src={x.preview}/>}</article></DayDetail>}
       </section>
     }
