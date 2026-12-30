@@ -2547,11 +2547,19 @@
       return {at:new Date().toISOString(),salt:pack(salt),iv:pack(iv),cipher:pack(new Uint8Array(bytes))};
     }
     function Docs({v,upload}){
+      const [privateHint,showPrivateHint]=useState(false);
       const [preview,setPreview]=useState(null),[locked,setLocked]=useState(null);
       useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview)},[preview]);
       async function open(pdf,label,download,secret){
         if(pdf.cipher&&!secret&&pdf.managed&&location.origin==="http://127.0.0.1:8766"){const url="/pdf/"+encodeURIComponent(v.id)+"/"+pdf.iv.replaceAll("/","_").replaceAll("+","-");if(download){const a=document.createElement("a");a.href=url;a.download=label+".pdf";a.click()}else setPreview(url);return}
-        if(pdf.cipher&&!secret&&pdf.managed){alert("PDF protegido pelo Codex. Abra na Central privada deste computador.");return}
+        if(pdf.cipher&&!secret&&pdf.managed){
+          // Keep the private session and the document inside the local viewer.
+          const iv=pdf.iv.replaceAll("/","_").replaceAll("+","-");
+          const action=download?"baixar":"ver";
+          window.open("http://127.0.0.1:8766/documento#"+action+"/"+encodeURIComponent(v.id)+"/"+iv,"_blank","noopener,noreferrer");
+          showPrivateHint(true);
+          return;
+        }
         if(pdf.cipher&&!secret){setLocked({pdf,label,download});return}
         try{
           const bytes=pdf.cipher?await crypto.subtle.decrypt({name:"AES-GCM",iv:unpack(pdf.iv)},await vaultKey(secret,unpack(pdf.salt)),unpack(pdf.cipher)):unpack(pdf.data.split(",")[1]);
@@ -2561,7 +2569,12 @@
           setLocked(null)
         }catch{alert("Senha incorreta ou arquivo inválido.")}
       }
-      return <div className="pz-docs">{pdfSlots(v).map(([key,label])=>{
+      return <div className="pz-docs">
+        {privateHint&&<div role="status" style={{gridColumn:"1/-1",fontSize:13}}>
+          Se a nova aba não abrir, execute <b>Abrir Studio.cmd</b> neste PC e tente novamente.{" "}
+          <button type="button" onClick={()=>showPrivateHint(false)}>Fechar</button>
+        </div>}
+        {pdfSlots(v).map(([key,label])=>{
         const versions=[...(v[key]?.data?[v[key]]:[]),...(v.pdfVault?.[key]||[])];
         const control=upload(v,key,label);
         const rows=versions.slice().reverse().map((pdf,i)=><div className="asset-version" key={i}><span title={pdf.name}>v{versions.length-i} · {pdf.at?new Date(pdf.at).toLocaleDateString("pt-BR"):pdf.name}</span><button onClick={()=>open(pdf,label,false)}>Ver</button><button onClick={()=>open(pdf,label,true)}>Baixar</button></div>);
