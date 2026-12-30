@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=14"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=15"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -2489,7 +2489,35 @@
       </section>;
     }
 
-    const stages=[["introRecorded","Intro"],["audioRecorded","OFF"],["cameraRecorded","Câmera"]];
+    const takeButtons=[
+      ["audioRecorded","áudio","Áudio gravado","audio"],
+      ["cameraRecorded","câmera","Câmera gravada","camera"],
+      ["introRecorded","intro","Intro gravada","play"]
+    ];
+    function RecordingButtons({video,onToggle}){
+      return <div className="take-buttons" role="group" aria-label={"Gravações de "+agendaTitle(video)}>
+        {takeButtons.map(([field,noun,finished,icon])=>{
+          if(field==="introRecorded"&&(video.preserveIntro||video[field]==null))return null;
+          const partial=field==="audioRecorded"&&video.offSupplement;
+          const checked=!!video[field]&&!partial;
+          const verb=video.retakeBy&&field!=="introRecorded"?"Regravar":"Gravar";
+          const label=partial?"Completar áudio":checked?finished:verb+" "+noun;
+          return <button type="button" key={field} data-part={field} aria-pressed={checked}
+            title={partial?"Ver trecho pendente":checked?"Desmarcar "+noun:"Marcar "+noun+(field==="audioRecorded"?" como gravado":" como gravada")}
+            onClick={e=>{
+              if(partial){
+                const drawer=e.currentTarget.closest(".rec-item").querySelector(".rec-drawer");
+                drawer.open=true;
+                drawer.querySelector(".rec-cut button")?.focus();
+              }else onToggle(video,field,checked,finished);
+            }}>
+            <StudioIcon name={icon} size={17}/><span>{label}</span>
+            <i aria-hidden="true">{checked&&<StudioIcon name="check" size={13}/>}</i>
+          </button>
+        })}
+      </div>
+    }
+
     const logged=(v,patch,event)=>({...v,...patch,studioLog:[...(v.studioLog||[]),{at:new Date().toISOString(),event}]});
     function phase(v){
       if(v.replacement?.trim())return "Complementar";
@@ -2544,6 +2572,21 @@
     }
     function Desk({videos,save,upload}){
       const [tab,select]=useState("Pendentes"),[query,search]=useState("");
+      const [undo,setUndo]=useState(null);
+      useEffect(()=>{
+        if(!undo)return;
+        const timer=setTimeout(()=>setUndo(null),8000);
+        return ()=>clearTimeout(timer);
+      },[undo]);
+      function toggleTake(v,field,checked,finished){
+        const patch={[field]:!checked};
+        save(v.id,patch);
+        const moved=tab==="Pendentes"&&phase({...v,...patch})==="Gravado"&&!v.offSupplement;
+        setUndo({id:v.id,field,previous:v[field],message:moved?"Vídeo movido para Gravados":checked?"Gravação desmarcada":finished});
+      }
+      const changed=undo&&videos.find(v=>v.id===undo.id&&!v.posted&&!v.trashed&&!v.agendaArchived&&v[undo.field]===!undo.previous
+        &&!(undo.field==="introRecorded"&&v.preserveIntro)&&!(undo.field==="audioRecorded"&&v.offSupplement));
+
       const paired=new Map(videos.filter(v=>v.jotaProjectId).map(j=>[j.jotaProjectId,j]));
       const rows=videos.filter(v=>!v.posted&&!v.trashed&&!v.agendaArchived&&v.channel!=="jota"&&!placeholder(v)
         &&!(untitled(v)&&!v.audioRecorded&&!v.cameraRecorded&&!v.introRecorded&&!v.scriptPdf&&!v.scriptCameraPdf&&!Object.keys(v.pdfVault||{}).length&&!v.materials?.length))
@@ -2571,8 +2614,7 @@
         else if(!v.audioRecorded)parts.push("a narração");
         if(!v.cameraRecorded)parts.push("as falas na câmera");
         if(v.replacement?.trim()&&!v.offSupplement)parts.push("o trecho indicado");
-        const action=joao?(done?"João já entregou o material.":j?"Aguardando a entrega do João.":"João precisa gravar "+words.format(parts)+"."):
-          done?"Gravações concluídas.":(key==="new"?"Gravar ":state==="Complementar"?"Completar ":"Regravar ")+words.format(parts)+".";
+        const action=done?"João já entregou o material.":j?"Aguardando a entrega do João.":"João precisa gravar "+words.format(parts)+".";
         const keep=[];
         if(v.preserveIntro)keep.push("a introdução");
         if(j?.jotaDeliveredAt)keep.push("as partes do João");
@@ -2588,37 +2630,43 @@
           <SearchBox value={query} onChange={search} label="Buscar título"/>
         </div>
         {!sections.length&&<div className="empty-week">{tab==="Pendentes"&&!query?"Nenhuma gravação pendente.":"Nenhum vídeo nesta seleção."} <button onClick={()=>{search("");select("Todos")}}>Ver todos</button></div>}
+        {tab!=="João"&&sections.length>0&&<p className="rec-guide">Clique no que você já gravou. Clique de novo para desmarcar.</p>}
         <div className="rec-board">{sections.map(({key,title,icon,items})=><section className="rec-group" data-mode={key} key={key}>
           <h2><StudioIcon name={icon} size={19}/>{title}<span>{items.length}</span></h2>
           {items.map(({v,j,joao,action,note})=>{
             const channel=projectChannel(v),date=v.scheduledDate&&parseDateKey(v.scheduledDate);
-            return <details className="rec-item" key={v.id} data-brand={channel}>
-              <summary>
-                <span className="rec-meta"><b>{channel}</b>
+            return <div className="rec-item" key={v.id} data-brand={channel}>
+              <div className="rec-head">
+                <div className="rec-meta"><b>{channel}</b>
                   <span>{date?"Publicação em "+shortDate(v.scheduledDate)+" · "+date.toLocaleDateString("pt-BR",{weekday:"long"}):"Sem data de publicação"}</span>
-                </span>
-                <strong>{agendaTitle(v)}</strong>
-                <span className="rec-action">{action}</span>
+                </div>
+                <h3>{agendaTitle(v)}</h3>
+                {joao?<span className="rec-action">{action}</span>:<RecordingButtons video={v} onToggle={toggleTake}/>}
                 {note&&<span className="rec-note">{note}</span>}
-                <span className="rec-open"><StudioIcon name="pdf" size={15}/>Roteiros e detalhes<StudioIcon name="arrow" size={15}/></span>
-              </summary>
-              <div className="rec-body">
-                {!joao&&<div className="rec-controls"><b>Estado das gravações</b>{stages.map(([key,s])=>{
-                  const keep=key==="introRecorded"&&v.preserveIntro,partial=key==="audioRecorded"&&v.offSupplement;
-                  const status=keep?"preservada":partial?"parcial":v[key]?"gravado":v[key]==null?"sem confirmação":"pendente";
-                  return <button key={key} type="button" disabled={!!(keep||partial)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{s==="OFF"?"Narração":s==="Intro"?"Introdução":"Câmera"} · {status==="gravado"?"gravada":status}</button>
-                })}</div>}
-                {v.replacement&&<p>{v.replacement} {!joao&&<button onClick={()=>save(v.id,{...(v.offSupplement?{audioRecorded:true,offSupplement:false}:{}),replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button>}</p>}
-                {tab==="João"&&j?<Docs v={{...j,scriptPdf:j.jotaOffPdf,scriptCameraPdf:j.jotaCameraPdf}} upload={()=>null}/>:<Docs v={v} upload={upload}/>}
-                <div className="rec-notes">{[["recordingNote","Observações"],["replacement","Trecho a substituir · página ou frase"]].map(([key,s])=><label key={key}>{s}<textarea key={v[key]} defaultValue={v[key]||""} onBlur={e=>{if(e.target.value!==(v[key]||""))save(v.id,{[key]:e.target.value})}}/></label>)}</div>
-                {(v.completedCuts||[]).map((s,i)=><p key={i}>✓ {s}</p>)}
-                <details><summary>Histórico</summary>{(v.studioLog||[]).slice().reverse().map((x,i)=><p key={i}>{new Date(x.at).toLocaleString("pt-BR")} · {x.event}</p>)}</details>
               </div>
-            </details>
+              <details className="rec-drawer">
+                <summary className="rec-open"><StudioIcon name="pdf" size={15}/>Roteiros e detalhes<StudioIcon name="arrow" size={15}/></summary>
+                <div className="rec-body">
+                  {!joao&&v.introRecorded==null&&!v.preserveIntro&&<button type="button" className="rec-add" onClick={()=>save(v.id,{introRecorded:false})}>+ Incluir intro nas pendências</button>}
+                  {(v.replacement||v.offSupplement)&&<p className="rec-cut">{v.replacement||"Trecho de áudio pendente"} {!joao&&<button type="button" onClick={()=>save(v.id,{...(v.offSupplement?{audioRecorded:true,offSupplement:false}:{}),replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement||"Trecho de áudio"]})}>Concluir trecho</button>}</p>}
+
+                  {tab==="João"&&j?<Docs v={{...j,scriptPdf:j.jotaOffPdf,scriptCameraPdf:j.jotaCameraPdf}} upload={()=>null}/>:<Docs v={v} upload={upload}/>}
+                  <div className="rec-notes">{[["recordingNote","Observações"],["replacement","Trecho a substituir · página ou frase"]].map(([key,s])=><label key={key}>{s}<textarea key={v[key]} defaultValue={v[key]||""} onBlur={e=>{if(e.target.value!==(v[key]||""))save(v.id,{[key]:e.target.value})}}/></label>)}</div>
+                  {(v.completedCuts||[]).map((s,i)=><p key={i}>✓ {s}</p>)}
+                  <details><summary>Histórico</summary>{(v.studioLog||[]).slice().reverse().map((x,i)=><p key={i}>{new Date(x.at).toLocaleString("pt-BR")} · {x.event}</p>)}</details>
+                </div>
+              </details>
+            </div>
           })}
         </section>)}</div>
+        {changed&&<div className="rec-undo" role="status">
+          <span><b>{undo.message}</b><small>{agendaTitle(changed)}</small></span>
+          <button type="button" onClick={()=>{save(undo.id,{[undo.field]:undo.previous});setUndo(null)}}>Desfazer</button>
+        </div>}
       </section>
     }
+
+
     const tiers=window.PZ_TIERS;
     function editorial(v){
       const rows=deliveryRows(v),caps=(v.thumbs||[]).slice(0,3).filter(Boolean).length;
