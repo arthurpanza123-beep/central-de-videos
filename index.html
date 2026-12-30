@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=13"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=14"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1353,6 +1353,7 @@
         layers:"M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
         inbox:"M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5",
         bell:"M6 10a6 6 0 1 1 12 0c0 4 2 5 2 7H4c0-2 2-3 2-7M10 20q2 2 4 0",
+        again:"M3 4v6h6M3 10a9 9 0 1 1 2 8",
         posted:"M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M8 12l3 3 5-6",
         wallet:"M4 7h15a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2l12-2v4M21 11h-5v5h5",
         search:"M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0",
@@ -2554,18 +2555,31 @@
         João:v=>byJoao(v)||paired.has(v.id),
         Todos:()=>true
       };
-      const weeks=new Map();
+      const buckets=[
+        ["retake","Regravar","again"],["new","Gravar","audio"],["done","Gravados","posted"],["joao","João","camera"]
+      ].map(([key,title,icon])=>({key,title,icon,items:[]}));
+      const words=new Intl.ListFormat("pt-BR",{style:"long",type:"conjunction"});
       for(const v of rows){
         if(!filters[tab](v)||!plainText(agendaTitle(v)).includes(plainText(query)))continue;
-        const week=v.scheduledDate?calendarWeekKey(v.scheduledDate):"";
-        if(!weeks.has(week))weeks.set(week,[]);
-        weeks.get(week).push(v);
+        const j=paired.get(v.id),joao=byJoao(v)||tab==="João";
+        const state=v.offSupplement?"Complementar":phase(v);
+        const done=joao&&j?!!j.jotaDeliveredAt:state==="Gravado";
+        const key=joao?"joao":done?"done":state==="Gravar"?"new":"retake";
+        const parts=[];
+        if(v.introRecorded===false&&!v.preserveIntro)parts.push("a introdução");
+        if(v.offSupplement)parts.push("o trecho que falta da narração");
+        else if(!v.audioRecorded)parts.push("a narração");
+        if(!v.cameraRecorded)parts.push("as falas na câmera");
+        if(v.replacement?.trim()&&!v.offSupplement)parts.push("o trecho indicado");
+        const action=joao?(done?"João já entregou o material.":j?"Aguardando a entrega do João.":"João precisa gravar "+words.format(parts)+"."):
+          done?"Gravações concluídas.":(key==="new"?"Gravar ":state==="Complementar"?"Completar ":"Regravar ")+words.format(parts)+".";
+        const keep=[];
+        if(v.preserveIntro)keep.push("a introdução");
+        if(j?.jotaDeliveredAt)keep.push("as partes do João");
+        const note=joao?"":v.replacement?.trim()||(!done&&keep.length?"Manter "+words.format(keep)+".":"");
+        buckets.find(group=>group.key===key).items.push({v,j,joao,action,note});
       }
-      function range(key){
-        if(!key)return "Sem data";
-        const end=parseDateKey(key);end.setDate(end.getDate()+6);
-        return shortDate(key)+" a "+shortDate(localDateKey(end));
-      }
+      const sections=buckets.filter(group=>group.items.length);
       return <section className="pz recordings">
         <div className="page-bar"><h1>Minhas gravações</h1>
           <div className="flow-switch" role="group" aria-label="Filtrar gravações">
@@ -2573,38 +2587,26 @@
           </div>
           <SearchBox value={query} onChange={search} label="Buscar título"/>
         </div>
-        {!weeks.size&&<div className="empty-week">{tab==="Pendentes"&&!query?"Nenhuma gravação pendente.":"Nenhum vídeo nesta seleção."} <button onClick={()=>{search("");select("Todos")}}>Ver todos</button></div>}
-        {[...weeks].map(([week,items])=><section className="rec-week" key={week}>
-          <h2><StudioIcon name="date" size={15}/>{range(week)}</h2>
-          <div className="rec-list">{items.map(v=>{
-            const cover=projectCover(v),j=paired.get(v.id),joao=byJoao(v)||tab==="João";
-            const state=v.offSupplement?"Complementar":phase(v),done=joao&&j?!!j.jotaDeliveredAt:state==="Gravado";
-            const label=joao?(done?"Entregue":"João"):done?"Gravado":state;
-            const parts=stages.filter(([k])=>k==="introRecorded"?v[k]===false&&!v.preserveIntro:!v[k]||k==="audioRecorded"&&v.offSupplement);
-            const channel=projectChannel(v);
-            const date=v.scheduledDate&&parseDateKey(v.scheduledDate);
+        {!sections.length&&<div className="empty-week">{tab==="Pendentes"&&!query?"Nenhuma gravação pendente.":"Nenhum vídeo nesta seleção."} <button onClick={()=>{search("");select("Todos")}}>Ver todos</button></div>}
+        <div className="rec-board">{sections.map(({key,title,icon,items})=><section className="rec-group" data-mode={key} key={key}>
+          <h2><StudioIcon name={icon} size={19}/>{title}<span>{items.length}</span></h2>
+          {items.map(({v,j,joao,action,note})=>{
+            const channel=projectChannel(v),date=v.scheduledDate&&parseDateKey(v.scheduledDate);
             return <details className="rec-item" key={v.id} data-brand={channel}>
               <summary>
-                <span className="rec-date">{date?<><b>{date.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")}</b>{shortDate(v.scheduledDate)}</>:"—"}</span>
-                <span className="still">{cover?<img decoding="async" loading="lazy" src={cover} alt=""/>:<CoverArt channel={channel}/>}</span>
-                <span className="rec-title"><span className="rec-meta"><b>{channel}</b>
-                  {v.retakeBy&&!done&&!joao&&<span>Só {v.retakeBy}</span>}
-                  {v.preserveIntro&&!joao&&<span>Intro preservada</span>}
-                  {j&&!joao&&<span>{j.jotaDeliveredAt?"João entregou":"Aguardando João"}</span>}
-                </span><strong>{agendaTitle(v)}</strong></span>
-                <span className="rec-needs" data-state={done?"done":joao?"joao":state}>
-                  <b>{done&&<StudioIcon name="check" size={14}/>}{label}</b>
-                  {!done&&(!joao||!j)&&parts.map(([k,s])=><span key={k}><StudioIcon name={k==="cameraRecorded"?"camera":k==="audioRecorded"?"audio":"play"} size={15}/>{s}</span>)}
-                  {!done&&joao&&j&&<span>Conferir entrega</span>}
-                  {!done&&!joao&&v.replacement&&!parts.length&&<span>Trecho</span>}
+                <span className="rec-meta"><b>{channel}</b>
+                  <span>{date?"Publicação em "+shortDate(v.scheduledDate)+" · "+date.toLocaleDateString("pt-BR",{weekday:"long"}):"Sem data de publicação"}</span>
                 </span>
-                <span className="rec-open"><span>Roteiros</span><StudioIcon name="arrow" size={15}/></span>
+                <strong>{agendaTitle(v)}</strong>
+                <span className="rec-action">{action}</span>
+                {note&&<span className="rec-note">{note}</span>}
+                <span className="rec-open"><StudioIcon name="pdf" size={15}/>Roteiros e detalhes<StudioIcon name="arrow" size={15}/></span>
               </summary>
               <div className="rec-body">
-                {!joao&&<div className="rec-controls"><b>Gravações</b>{stages.map(([key,s])=>{
+                {!joao&&<div className="rec-controls"><b>Estado das gravações</b>{stages.map(([key,s])=>{
                   const keep=key==="introRecorded"&&v.preserveIntro,partial=key==="audioRecorded"&&v.offSupplement;
                   const status=keep?"preservada":partial?"parcial":v[key]?"gravado":v[key]==null?"sem confirmação":"pendente";
-                  return <button key={key} type="button" disabled={!!(keep||partial)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{s} · {status==="gravado"&&s!=="OFF"?"gravada":status}</button>
+                  return <button key={key} type="button" disabled={!!(keep||partial)} aria-pressed={!!v[key]} onClick={()=>save(v.id,{[key]:!v[key]})}>{s==="OFF"?"Narração":s==="Intro"?"Introdução":"Câmera"} · {status==="gravado"?"gravada":status}</button>
                 })}</div>}
                 {v.replacement&&<p>{v.replacement} {!joao&&<button onClick={()=>save(v.id,{...(v.offSupplement?{audioRecorded:true,offSupplement:false}:{}),replacement:"",completedCuts:[...(v.completedCuts||[]),v.replacement]})}>Concluir trecho</button>}</p>}
                 {tab==="João"&&j?<Docs v={{...j,scriptPdf:j.jotaOffPdf,scriptCameraPdf:j.jotaCameraPdf}} upload={()=>null}/>:<Docs v={v} upload={upload}/>}
@@ -2613,8 +2615,8 @@
                 <details><summary>Histórico</summary>{(v.studioLog||[]).slice().reverse().map((x,i)=><p key={i}>{new Date(x.at).toLocaleString("pt-BR")} · {x.event}</p>)}</details>
               </div>
             </details>
-          })}</div>
-        </section>)}
+          })}
+        </section>)}</div>
       </section>
     }
     const tiers=window.PZ_TIERS;
@@ -3352,8 +3354,10 @@
       }
 
       function markAsPosted(id) {
-        if (!window.confirm("Marcar como postado? O projeto irá para Postados com os materiais preservados. Nenhum vídeo será enviado ao YouTube.")) return;
-        if (postingId || !videosRef.current.some(video => video.id === id && !video.posted)) return;
+        const project=videosRef.current.find(video=>video.id===id);
+        if(!project||project.posted||postingId)return;
+        const destination=project.channel==="quase"?"Quase → Postados":"Postados";
+        if(!window.confirm("Marcar “"+agendaTitle(project)+"” como postado?\n\nO projeto irá para "+destination+". Isso só atualiza o painel."))return;
         playSound("victory");
         setPostingId(id);
         setTimeout(() => {
@@ -3718,7 +3722,7 @@
                         </div>
                         <div className="line-actions">
                           <button className="open-item" aria-expanded={open} onClick={()=>toggleDetails(video.id)}>{open?"Recolher":"Abrir projeto"}<StudioIcon name="arrow" size={14}/></button>
-                          {video.posted?(open&&<button onClick={()=>restoreToProduction(video.id)}>Voltar para produção</button>):(ready||productionFinished(video))&&<button className="action-solid" disabled={!!postingId} onClick={()=>markAsPosted(video.id)}>Vídeo postado</button>}
+                          {video.posted?(open&&<button onClick={()=>restoreToProduction(video.id)}>Voltar para produção</button>):(isQuase||ready||productionFinished(video))&&<button className="action-solid" disabled={!!postingId} onClick={()=>markAsPosted(video.id)}>Vídeo postado</button>}
                         </div>
                       </div>
                       {upload && <p role="status" className="work-message" data-error={upload.kind==="error"}>{uploadText}</p>}
