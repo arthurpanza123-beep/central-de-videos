@@ -2333,7 +2333,11 @@
       const released = new Set(["v-plan-2026-12-18-historia-capita", "v-plan-2026-12-18-historia-wilson", "v-022b6ac9-5107-4780-a3e5-641ca8c5b22c"]);
       const grouped = new Map();
       for (const {video, item, log} of entries) {
-        if (video.posted || (!showAll && !released.has(video.id))) continue;
+        const zeWilson = video.id === "v-18dddc8d-e784-4c5d-9cda-8eb9cce0d564";
+        const inQueue = zeWilson
+          ? !video.trashed && !video.agendaArchived && item.id === "Intro:Luiz" && item.editor === "Luiz"
+          : released.has(video.id);
+        if (video.posted || (!showAll && !inQueue)) continue;
         if (!grouped.has(video.id)) grouped.set(video.id, {video, items: []});
         grouped.get(video.id).items.push({item, log});
       }
