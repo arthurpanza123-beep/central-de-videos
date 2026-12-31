@@ -473,6 +473,20 @@ body .studio-main{max-width:1480px}.studio-main .work-row{gap:16px;padding:16px}
 .clean .project-switch button{border-radius:10px}
 .clean .work-detail .project-pane{min-width:0}
 .clean .studio-main .work-card .line-facts{row-gap:8px}
+.work-card .ai-cuts{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.work-card .ai-cuts strong{font-size:12px;font-weight:550;color:#596682}
+.work-card .ai-cuts .task-people{display:flex;gap:6px;flex-wrap:wrap}
+.work-card .ai-cuts .task-toggle{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;background:#eef3ff;color:#254eb8;font-size:12px;min-height:32px}
+.work-card .ai-cuts .task-toggle i{display:grid;place-items:center;border:1px solid currentColor;width:15px;height:15px;border-radius:50%}
+.work-card .ai-cuts .task-toggle[data-done=true]{background:#e5f8ef;color:#057452}
+.work-card .ai-cuts .task-toggle{margin:0}
+.work-card .ai-cuts .task-toggle[data-done=true] i{border:none;color:white}
+@media(max-width:650px){
+  .work-card .ai-cuts{grid-area:4/1/5/3;margin:0}
+  .work-card .ai-cuts .task-people{flex:1}
+  .work-card .ai-cuts .task-toggle{flex:1;justify-content:center;white-space:nowrap;min-height:40px;padding-inline:6px}
+  .line-info:has(.ai-cuts)+.line-actions{grid-row:5}
+}
 .clean .day-col[data-today=true]{border-color:#adc4ff!important}
 .daily .day-col h3 span{font-variant-numeric:tabular-nums;font-size:11px;color:#53617a;letter-spacing:0;background:#f0f3f8;border-radius:6px;padding:0 6px}
 .daily .day-col h3 span[data-full=true]{background:#e7f7ef;color:#10674a}

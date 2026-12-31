@@ -562,7 +562,7 @@
 <body>
   <div id="root"></div>
 
-  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=16"/><script type="text/babel">
+  <script src="./tiers.js?v=1"></script><link rel="stylesheet" href="./workspace.css?v=17"/><script type="text/babel">
     const { useState, useEffect, useRef, useCallback } = React;
     const STORAGE_KEY = "producao_videos_sonora_v11";
     const NOTIFICATIONS_KEY = STORAGE_KEY + "_notifications_read";
@@ -1397,22 +1397,24 @@
       return {...video, deliveryReviews:reviews};
     }
 
-    function DeliverySummary({rows, onFinish, onToggle, enabled}) {
+    const isAiCut=row=>row.editor==="IA" && row.role==="edition" && !!row.subject;
+    function DeliverySummary({rows, onFinish, onToggle, enabled, compact=false}) {
       const [confirm,setConfirm] = useState(null);
       if (!rows.length) return null;
       const pending = rows.filter(row => !deliveryIsComplete(row));
       const ids = pending.map(row=>row.id);
       const confirming = confirm && JSON.stringify(confirm) === JSON.stringify(ids);
-      return <div className="project-tasks">
+      return <div className={compact?"project-tasks ai-cuts":"project-tasks"}>
+        {compact&&<strong>Decupagem</strong>}
         <div className="task-people">{rows.map(row => {
           const done = deliveryIsComplete(row);
           const links = done ? deliveryFiles(row) : [];
-          const taskLabel = row.task + " · " + row.editor;
+          const taskLabel = isAiCut(row) ? "IA " + row.subject : row.task + " · " + row.editor;
           if (!links.length) return <button key={row.id} type="button" className="task-toggle" data-done={done}
             aria-pressed={done} disabled={!enabled} title={done ? "Clique para desmarcar esta entrega" : "Clique para marcar esta entrega"}
             onClick={()=>onToggle(row.id)}>
             <i>{done && <StudioIcon name="check" size={13}/>}</i>
-            {taskLabel}{done && <small>Concluída</small>}
+            {taskLabel}{done && !compact && <small>Concluída</small>}
           </button>;
           return <span key={row.id} className="task-drive-wrap">
             {links.map(({label,href}) => {
@@ -1428,7 +1430,7 @@
               onClick={()=>onToggle(row.id)}>Desmarcar</button>
           </span>;
         })}</div>
-        {pending.length > 0 && (confirming ? <div className="task-confirm">
+        {!compact && !rows.some(isAiCut) && pending.length > 0 && (confirming ? <div className="task-confirm">
           <span>Concluir {pending.length === 1 ? "esta entrega" : "as "+pending.length+" entregas"} como administrador?</span>
           <button type="button" onClick={()=>setConfirm(null)}>Cancelar</button>
           <button type="button" className="action-solid" disabled={!enabled} onClick={()=>{onFinish(ids);setConfirm(null);}}>Confirmar conclusão</button>
@@ -3804,6 +3806,8 @@
                             {!!deliveries.length&&!isQuase&&<span data-ok={done===deliveries.length}><StudioIcon name="inbox" size={14}/>{done}/{deliveries.length} entregas</span>}
                             {<span data-ok={thumbCount>=3}><StudioIcon name="image" size={14}/>{thumbCount}/3 capas</span>}
                           </div>}
+                          {!video.posted && !isQuase && <DeliverySummary compact rows={deliveries.filter(isAiCut)}
+                            enabled={loaded && (DEMO_MODE || cloudStatus==="synced")} onToggle={rowId=>toggleProjectDelivery(video.id,rowId)}/>}
                         </div>
                         <div className="line-actions">
                           <button className="open-item" aria-expanded={open} onClick={()=>toggleDetails(video.id)}>{open?"Recolher":"Abrir projeto"}<StudioIcon name="arrow" size={14}/></button>
