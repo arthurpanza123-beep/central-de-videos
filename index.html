@@ -2338,7 +2338,7 @@
         const zeWilson = video.id === "v-18dddc8d-e784-4c5d-9cda-8eb9cce0d564";
         const inQueue = zeWilson
           ? !video.trashed && !video.agendaArchived && item.id === "Intro:Luiz" && item.editor === "Luiz"
-          : released.has(video.id);
+          : released.has(video.id) || (item.editor && item.releasedToEditor === item.editor && !video.trashed && !video.agendaArchived);
         if (video.posted || (!showAll && !inQueue)) continue;
         if (!grouped.has(video.id)) grouped.set(video.id, {video, items: []});
         grouped.get(video.id).items.push({item, log});
